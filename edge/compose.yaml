@@ -1,0 +1,24 @@
+name: artlens-edge
+
+services:
+  edge:
+    build: { context: ., target: runtime }
+    image: artlens-edge
+    init: true
+    env_file:
+      # Without the file the node starts anyway and lists the missing values.
+      - { path: .env, required: false }
+    ports:
+      # Only this computer can reach the node, unless EDGE_BIND says otherwise.
+      - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8000}:8000"
+
+  # docker compose run --rm --build test
+  test:
+    profiles: [test]
+    build: { context: ., target: test }
+    image: artlens-edge-test
+    network_mode: none
+    volumes:
+      - ../contracts:/contracts:ro
+    environment:
+      CONTRACTS_DIR: /contracts
