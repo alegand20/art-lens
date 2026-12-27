@@ -1,4 +1,4 @@
-package it.artlens.mobile.orb
+package it.artlens.mobile.benchmark.orb
 
 import org.opencv.core.Mat
 import org.opencv.core.MatOfKeyPoint

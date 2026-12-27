@@ -19,6 +19,8 @@ android {
     }
 
     buildFeatures { compose = true }
+    // The model is already compact: compressing it would only make the first start slower.
+    androidResources { noCompress += "onnx" }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,10 +37,9 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)
     implementation(libs.opencv)
+    implementation(libs.onnxruntime.android)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
-    // Only for the benchmark: the app does not use DINOv2 yet.
-    androidTestImplementation(libs.onnxruntime.android)
 }

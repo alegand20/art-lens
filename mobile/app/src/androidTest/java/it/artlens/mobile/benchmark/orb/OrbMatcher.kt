@@ -1,4 +1,4 @@
-package it.artlens.mobile.orb
+package it.artlens.mobile.benchmark.orb
 
 import org.opencv.calib3d.Calib3d
 import org.opencv.core.Core

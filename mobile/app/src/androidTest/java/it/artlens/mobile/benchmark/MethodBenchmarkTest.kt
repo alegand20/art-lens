@@ -1,11 +1,14 @@
 package it.artlens.mobile.benchmark
 
-import ai.onnxruntime.OrtSession
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import it.artlens.mobile.orb.ImagePreprocessor
-import it.artlens.mobile.orb.OrbExtractor
-import it.artlens.mobile.orb.OrbMatcher
+import it.artlens.mobile.benchmark.orb.ImagePreprocessor
+import it.artlens.mobile.benchmark.orb.OrbExtractor
+import it.artlens.mobile.benchmark.orb.OrbMatcher
+import it.artlens.mobile.recognition.CandidateScore
+import it.artlens.mobile.recognition.ImageEmbedder
+import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.recognition.RecognitionDecision
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -20,7 +23,7 @@ import kotlin.time.measureTimedValue
 
 /**
  * Compares ORB, SIFT and DINOv2 Small on the same photos, references and phone.
- * Needs the folders `test-photos` and `models` of the app; writes `benchmark.csv` next to them.
+ * Needs the folder `test-photos` of the app; writes `benchmark.csv` next to it.
  * The acceptance rules were fixed before looking at the results of the new photos.
  */
 @RunWith(AndroidJUnit4::class)
@@ -31,18 +34,17 @@ class MethodBenchmarkTest {
     @Test
     fun compareMethods() {
         val photos = File(folder, "test-photos").listFiles().orEmpty().sortedBy { it.name }
-        val model = File(folder, "models/dinov2s_224_int8.onnx")
-        assumeTrue("No photos or model", photos.isNotEmpty() && model.exists())
+        assumeTrue("No photos", photos.isNotEmpty())
         assertTrue(OpenCVLoader.initLocal())
         keepAppInForeground()
 
-        ImageEncoder(model.path, side = 224, OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }).use { encoder ->
+        ImageEmbedder(context.assets.open(ImageEmbedder.MODEL_ASSET).use { it.readBytes() }).use { embedder ->
             val orb = OrbMatcher()
             val methods = listOf(
                 Method("orb_500", ::gray, { OrbExtractor.extract(it, 500) }, { a, b -> orb.match(a, b).inliers.toFloat() }, ::acceptPoints),
                 Method("orb_1500", ::gray, { OrbExtractor.extract(it, 1500) }, { a, b -> orb.match(a, b).inliers.toFloat() }, ::acceptPoints),
                 Method("sift_1500", ::gray, SiftBaseline::extract, { a, b -> SiftBaseline.inliers(a, b).toFloat() }, ::acceptPoints),
-                Method("dinov2_small", encoder::preprocess, encoder::encode, ::dot, { best, second -> best >= 0.65f && best - second >= 0.10f }),
+                Method("dinov2_small", embedder::preprocess, embedder::embed, ::dot, ::acceptSimilarity),
             )
             val references = referenceFiles()
             methods.forEach { it.loadReferences(references) }
@@ -56,8 +58,12 @@ class MethodBenchmarkTest {
         }
     }
 
-    /** Same rule as `RecognitionDecision`. */
     private fun acceptPoints(best: Float, second: Float) = best >= 15f && best >= 1.5f * second
+
+    /** Thresholds of the published benchmark. The app now uses stricter ones, see benchmark/RESULTS.md. */
+    private fun acceptSimilarity(best: Float, second: Float): Boolean =
+        RecognitionDecision(minSimilarity = 0.65f, minMargin = 0.10f)
+            .decide(listOf(CandidateScore("best", best), CandidateScore("second", second))) is LocalDecision.Recognized
 
     private fun gray(photo: ByteArray): Mat = ImagePreprocessor.preprocess(photo)
 
@@ -68,7 +74,7 @@ class MethodBenchmarkTest {
     }
 
     private fun referenceFiles(): List<Pair<String, List<ByteArray>>> {
-        fun asset(name: String) = context.assets.open("orb_references/$name").use { it.readBytes() }
+        fun asset(name: String) = context.assets.open("reference_photos/$name").use { it.readBytes() }
         val artworks = JSONObject(asset("manifest.json").decodeToString()).getJSONArray("artworks")
         return List(artworks.length()) { i ->
             val artwork = artworks.getJSONObject(i)

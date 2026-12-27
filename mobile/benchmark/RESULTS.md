@@ -73,6 +73,21 @@ is riskier: a church that is not in the catalogue, Sant'Eustachio, already reach
 SIFT accepts two of those five photos (Moses and Santa Maria degli Angeli), so it could be a useful second check on
 the edge.
 
+## Thresholds used by the app
+
+After this benchmark the group chose stricter provisional thresholds for the app: similarity 0.75 and margin 0.05. The
+reason is a larger test by the edge developer, with more artworks close to each other, where the first thresholds
+accepted too many photos of artworks missing from the catalogue. Effect on the photos of this benchmark:
+
+| Similarity and margin | Accepted and right | Accepted but wrong |
+|---|---|---|
+| 0.65 and 0.10 (tables above) | 22 of 33 | 0 of 54 |
+| 0.70 and 0.05 | 16 of 33 | 0 of 54 |
+| **0.75 and 0.05 (app)** | **11 of 33** | **0 of 54** |
+
+The phone recognizes fewer artworks by itself, but a rejected photo can still be recognized by the edge, while a wrong
+artwork accepted by the phone is never corrected.
+
 ## Limitations
 
 - **Small dataset.** The results show a clear difference between the methods, but they are not precise estimates:

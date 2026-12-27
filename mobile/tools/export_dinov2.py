@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export DINOv2 Small to ONNX with 8-bit weights, for the benchmark on the phone.
+"""Export DINOv2 Small to ONNX with 8-bit weights: it is the model of the app.
 
 Needs: pip install torch==2.16.0 timm==1.0.32 onnx onnxscript onnxruntime==1.32.0
 Usage: python3 tools/export_dinov2.py OUTPUT_FOLDER

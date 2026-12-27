@@ -1,31 +1,24 @@
-package it.artlens.mobile.orbtest
+package it.artlens.mobile.testscreen
 
 import android.content.res.AssetManager
-import it.artlens.mobile.orb.ImagePreprocessor
-import it.artlens.mobile.orb.OrbExtractor
-import it.artlens.mobile.orb.OrbFeatures
+import it.artlens.mobile.recognition.ImageEmbedder
 import org.json.JSONObject
 import java.io.FileNotFoundException
 
-data class ReferenceImage(
-    val file: String,
-    val author: String,
-    val license: String,
-    val features: Map<OrbVariant, OrbFeatures>,
-)
+class ReferenceImage(val file: String, val author: String, val license: String, val vector: FloatArray)
 
 data class ReferenceArtwork(val artworkId: String, val name: String, val references: List<ReferenceImage>)
 
 /**
- * TEST ONLY. Reads the photos bundled by tools/download_references.py and computes their features on
+ * TEST ONLY. Reads the photos bundled by tools/download_references.py and computes their vectors on
  * the phone. In the real app the edge computes them and the phone only downloads the result.
  */
-class ReferenceCatalog(private val assets: AssetManager) {
+class ReferenceCatalog(private val assets: AssetManager, private val embedder: ImageEmbedder) {
 
     /** Empty when the photos were not downloaded before building the app. */
     fun load(): List<ReferenceArtwork> {
         val manifest = try {
-            assets.open("$FOLDER/manifest.json").use { it.readBytes().decodeToString() }
+            read("manifest.json").decodeToString()
         } catch (_: FileNotFoundException) {
             return emptyList()
         }
@@ -43,23 +36,16 @@ class ReferenceCatalog(private val assets: AssetManager) {
                         file = file,
                         author = reference.getString("author"),
                         license = reference.getString("license"),
-                        features = extract(file),
+                        vector = embedder.embed(embedder.preprocess(read(file))),
                     )
                 },
             )
         }
     }
 
-    private fun extract(file: String): Map<OrbVariant, OrbFeatures> {
-        val gray = ImagePreprocessor.preprocess(assets.open("$FOLDER/$file").use { it.readBytes() })
-        return try {
-            OrbVariant.entries.associateWith { OrbExtractor.extract(gray, it.maxFeatures) }
-        } finally {
-            gray.release()
-        }
-    }
+    private fun read(name: String): ByteArray = assets.open("$FOLDER/$name").use { it.readBytes() }
 
     private companion object {
-        const val FOLDER = "orb_references"
+        const val FOLDER = "reference_photos"
     }
 }

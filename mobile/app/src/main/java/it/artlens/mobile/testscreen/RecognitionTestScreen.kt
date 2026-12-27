@@ -1,4 +1,4 @@
-package it.artlens.mobile.orbtest
+package it.artlens.mobile.testscreen
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,11 +27,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import it.artlens.mobile.orb.LocalDecision
+import it.artlens.mobile.recognition.LocalDecision
 
-/** Temporary screen of the ORB test. It will not be part of the final app. */
+/** Temporary screen to try the recognition on photos of the gallery. It will not be part of the final app. */
 @Composable
-fun OrbTestScreen(viewModel: OrbTestViewModel = viewModel()) {
+fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(), viewModel::analyze)
 
@@ -50,9 +50,9 @@ fun OrbTestScreen(viewModel: OrbTestViewModel = viewModel()) {
 }
 
 @Composable
-private fun Header(state: OrbTestUiState, onPick: () -> Unit) {
+private fun Header(state: RecognitionTestUiState, onPick: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Prova di ORB", style = MaterialTheme.typography.headlineSmall)
+        Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
         Text(
             when {
                 state.loading -> "Preparo le immagini di riferimento…"
@@ -88,22 +88,18 @@ private fun ResultCard(result: PhotoResult) {
 }
 
 @Composable
-private fun ReportText(number: Int, report: OrbReport) {
-    Text("Foto $number", style = MaterialTheme.typography.titleMedium)
-    report.variants.forEach { run ->
-        Text("${run.variant.label}: ${run.outcomeText()}", style = MaterialTheme.typography.titleSmall)
-        run.ranking.take(2).forEachIndexed { index, artwork ->
-            Text("${index + 1}. ${artwork.name}: ${artwork.inliers} punti concordi su ${artwork.goodMatches}")
-        }
-        val total = report.prepareTime + run.extractTime + run.matchTime
-        Text(
-            "${total.inWholeMilliseconds} ms in totale, ${report.comparisons} confronti",
-            style = MaterialTheme.typography.bodySmall,
-        )
+private fun ReportText(number: Int, report: PhotoReport) {
+    Text("Foto $number: ${report.outcomeText()}", style = MaterialTheme.typography.titleSmall)
+    report.ranking.take(2).forEachIndexed { index, artwork ->
+        Text("${index + 1}. ${artwork.name}: somiglianza ${"%.2f".format(artwork.similarity)}")
     }
+    Text(
+        "${report.totalTime.inWholeMilliseconds} ms in totale, di cui ${report.embedTime.inWholeMilliseconds} per il modello",
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
-private fun VariantReport.outcomeText(): String = when (val outcome = decision) {
+private fun PhotoReport.outcomeText(): String = when (val outcome = decision) {
     is LocalDecision.Recognized -> "riconosciuta, ${ranking.first().name}"
     is LocalDecision.AskEdge -> when (outcome.reason) {
         LocalDecision.Reason.NO_CANDIDATES -> "da mandare all'edge (nessun candidato)"

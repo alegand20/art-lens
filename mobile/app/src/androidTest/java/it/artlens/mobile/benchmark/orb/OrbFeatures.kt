@@ -1,4 +1,4 @@
-package it.artlens.mobile.orb
+package it.artlens.mobile.benchmark.orb
 
 const val ORB_VERSION = "orb-v1"
 const val DESCRIPTOR_BYTES = 32

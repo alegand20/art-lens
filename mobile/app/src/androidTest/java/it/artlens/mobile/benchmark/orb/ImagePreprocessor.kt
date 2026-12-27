@@ -1,4 +1,4 @@
-package it.artlens.mobile.orb
+package it.artlens.mobile.benchmark.orb
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
