@@ -1,0 +1,12 @@
+{
+  "request_id": "16fd2706-8baf-433b-82eb-8c7fada847da",
+  "captured_at": "2026-12-27T10:00:00Z",
+  "mode": "image_only",
+  "location": null,
+  "heading_deg": null,
+  "heading_accuracy_deg": null,
+  "candidate_ids": [],
+  "excluded_ids": [],
+  "ocr_text": null,
+  "language": "it"
+}

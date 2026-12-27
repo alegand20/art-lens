@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {
+      "node_id": "rome",
+      "center": {
+        "lat": 41.9,
+        "lon": 12.5
+      },
+      "radius_m": 10000,
+      "base_url": "https://edge.example.org",
+      "last_seen": "2026-12-27T10:00:00Z",
+      "enabled": true
+    }
+  ]
+}

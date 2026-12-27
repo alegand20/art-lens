@@ -1,0 +1,800 @@
+openapi: 3.1.0
+
+info:
+  title: Art Lens API
+  version: 1.0.0
+  description: |
+    Shared contract between the mobile app, the edge node and the cloud backend.
+
+    Conventions:
+    - JSON is UTF-8 with `snake_case` keys; missing values are `null`, never fake values such as `0,0`.
+    - Dates are UTC ISO 8601 and end with `Z`.
+    - Coordinates are WGS84 decimal degrees, distances are metres, headings are degrees from
+      geographic north in `[0, 360)`.
+    - The same `request_id` follows a request through every tier and appears in the logs.
+    - Photos and tokens are never logged. User photos are deleted after recognition.
+    - Clients must ignore unknown fields and must not fail on unknown error codes.
+
+    Tags tell which server implements an operation. `POST /v1/recognize` and `GET /v1/health`
+    are implemented by both, with the same contract.
+
+    Files in `fixtures/` are SYNTHETIC examples for tests and mocks, not real inference results.
+
+servers:
+  - url: "{base_url}"
+    description: Cloud or edge base URL, always configurable in the clients.
+    variables:
+      base_url:
+        default: http://localhost:8000
+
+tags:
+  - name: edge
+    description: Implemented by the edge node.
+  - name: cloud
+    description: Implemented by the cloud backend.
+
+security:
+  - userToken: []
+
+paths:
+  /v1/health:
+    get:
+      tags: [edge, cloud]
+      operationId: getHealth
+      summary: Health check. Never calls Gemini.
+      security: []
+      responses:
+        "200":
+          description: The server is up.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              examples:
+                ok: { externalValue: fixtures/health.json }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/nodes:
+    get:
+      tags: [cloud]
+      operationId: listNodes
+      summary: Registry of the edge nodes. The app picks one by geography.
+      responses:
+        "200":
+          description: Known nodes. The app must still check the health of the chosen node.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeList" }
+              examples:
+                one_node: { externalValue: fixtures/nodes.json }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/artworks:
+    get:
+      tags: [edge]
+      operationId: listNearbyArtworks
+      summary: Nearby catalogue, sorted from the closest artwork.
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: lon
+          in: query
+          required: true
+          schema: { type: number, minimum: -180, maximum: 180 }
+        - name: radius_m
+          in: query
+          description: The app sends 300 m plus the estimated GPS error, up to 100 m extra.
+          schema: { type: number, exclusiveMinimum: 0, default: 300 }
+        - name: limit
+          in: query
+          description: Maximum number of artworks to return.
+          schema: { type: integer, minimum: 1, default: 50 }
+      responses:
+        "200":
+          description: Artworks in the radius. An empty list is a valid result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NearbyCatalog" }
+              examples:
+                nearby: { externalValue: fixtures/artworks.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/references/{image_id}/orb:
+    get:
+      tags: [edge]
+      operationId: getReferenceOrb
+      summary: ORB keypoints and descriptors of a reference image.
+      description: The app caches them by `image_id`, `revision` and `orb_version`. Gzip is optional.
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: ORB features.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrbFeatures" }
+              examples:
+                two_keypoints: { externalValue: fixtures/orb.json }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/references/{image_id}/thumbnail:
+    get:
+      tags: [edge]
+      operationId: getReferenceThumbnail
+      summary: Small preview of a reference image.
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: JPEG preview.
+          content:
+            image/jpeg: {}
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/recognize:
+    post:
+      tags: [edge, cloud]
+      operationId: recognize
+      summary: Recognize the artwork in a photo.
+      description: |
+        Same contract on edge and cloud. An unknown artwork is a 200 result, not an HTTP error.
+
+        A retry uses the same `request_id` and the same photo. The cloud deduplicates by
+        `(user_id, request_id)`. A new attempt with `excluded_ids` uses a new `request_id`.
+
+        When the app finds the artwork first, it closes the connection. The edge must check that the
+        client is still connected before it calls the cloud.
+
+        When the edge has no match and no outcome from the cloud, it answers 503 with
+        `cloud_unavailable` or `cloud_timeout`, never `unknown`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, metadata]
+              properties:
+                image:
+                  description: JPEG, orientation already normalized, at most 5 MB (5,000,000 bytes).
+                metadata:
+                  $ref: "#/components/schemas/RecognitionMetadata"
+            encoding:
+              image: { contentType: image/jpeg }
+              metadata: { contentType: application/json }
+      responses:
+        "200":
+          description: Final result, `recognized`, `uncertain` or `unknown`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecognitionResult" }
+              examples:
+                recognized: { externalValue: fixtures/recognition_recognized.json }
+                uncertain: { externalValue: fixtures/recognition_uncertain.json }
+                unknown: { externalValue: fixtures/recognition_unknown.json }
+        "202":
+          description: |
+            The same request is already being processed. Poll
+            `GET /v1/recognitions/{request_id}` on the cloud with backoff.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecognitionResult" }
+              examples:
+                processing: { externalValue: fixtures/recognition_processing.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413":
+          description: The photo is too large (`image_too_large`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: The server is saturated (`busy`). Retry later, with a limit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: |
+            - `cloud_unavailable` (edge only): the cloud was not reached. The app tries the cloud
+              directly once, with the same `request_id` and photo.
+            - `cloud_timeout` (edge only): the cloud got the request but did not answer in time. The app
+              polls `GET /v1/recognitions/{request_id}` and does not send the photo again.
+            - `unavailable`: any other temporary problem.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                cloud_unavailable: { externalValue: fixtures/error_cloud_unavailable.json }
+                cloud_timeout: { externalValue: fixtures/error_cloud_timeout.json }
+
+  /v1/recognitions/{request_id}:
+    get:
+      tags: [cloud]
+      operationId: getRecognition
+      summary: Outcome of a request already sent to the cloud by the same user.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: Current state. `processing` means that the client must poll again with backoff.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecognitionResult" }
+              examples:
+                recognized: { externalValue: fixtures/recognition_recognized.json }
+                processing: { externalValue: fixtures/recognition_processing.json }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/history:
+    get:
+      tags: [cloud]
+      operationId: listHistory
+      summary: History of the authenticated user, most recent first.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, default: 50 }
+        - name: cursor
+          in: query
+          description: Opaque `next_cursor` of the previous page. Omit it for the first page.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page of history.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoryPage" }
+              examples:
+                one_item: { externalValue: fixtures/history_page.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/history/{request_id}:
+    parameters:
+      - $ref: "#/components/parameters/RequestId"
+    put:
+      tags: [cloud]
+      operationId: putHistoryEntry
+      summary: Save a history entry. Repeating the call does not create duplicates.
+      description: |
+        Always called by the app, whichever tier found the artwork. The user comes from the token.
+        The data comes from the client, so it must never change the global catalogue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HistoryEntry" }
+            examples:
+              found_on_mobile: { externalValue: fixtures/history_entry.json }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [cloud]
+      operationId: deleteHistoryEntry
+      summary: Remove a history entry, for example after "it is not this artwork".
+      responses:
+        "204": { description: "Removed, or already missing." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/nodes/{node_id}/sync:
+    post:
+      tags: [cloud]
+      operationId: syncNode
+      summary: Heartbeat and catalogue synchronization, called by the edge every 30 s or so.
+      security:
+        - nodeToken: []
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/NodeId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyncRequest" }
+            examples:
+              second_sync: { externalValue: fixtures/sync_request.json }
+      responses:
+        "200":
+          description: |
+            With `unchanged: true` the empty list does NOT mean "delete everything".
+            With `unchanged: false` the list is the full snapshot of the node: local artworks that are
+            not in the list must be removed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncResponse" }
+              examples:
+                unchanged: { externalValue: fixtures/sync_unchanged.json }
+                changed: { externalValue: fixtures/sync_changed.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/assets/{image_id}:
+    get:
+      tags: [cloud]
+      operationId: getAsset
+      summary: Download a reference image. Reserved to the nodes.
+      security:
+        - nodeToken: []
+      parameters:
+        - $ref: "#/components/parameters/ImageId"
+      responses:
+        "200":
+          description: Image bytes. The edge verifies them against `sha256`.
+          content:
+            image/jpeg: {}
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  securitySchemes:
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase ID token (email and password sign-in). The edge verifies it and forwards it to the cloud.
+    nodeToken:
+      type: http
+      scheme: bearer
+      description: Secret of a single edge node, stored outside the code.
+
+  parameters:
+    ImageId:
+      name: image_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ImageId" }
+    RequestId:
+      name: request_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/RequestId" }
+
+  responses:
+    BadRequest:
+      description: Invalid data (`invalid_request`). FastAPI answers 422 by default and must be configured.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token (`unauthorized`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            expired: { externalValue: fixtures/error_unauthorized.json }
+    Forbidden:
+      description: Valid credential without permission on this resource (`forbidden`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Missing resource (`not_found`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: Temporary problem (`unavailable`). Retry later, with a limit.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    # ---- Shared values
+    RequestId:
+      type: string
+      format: uuid
+      examples: ["550e8400-e29b-41d4-a716-446655440000"]
+    ArtworkId:
+      type: string
+      description: Immutable. Wikidata ID when known at creation, otherwise a UUID.
+      pattern: "^(wd:Q[1-9][0-9]*|art:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+    ImageId:
+      type: string
+      pattern: "^[A-Za-z0-9_-]+$"
+    NodeId:
+      type: string
+      pattern: "^[a-z0-9-]+$"
+    Timestamp:
+      type: string
+      format: date-time
+      pattern: "Z$"
+    CatalogVersion:
+      type: integer
+      minimum: 0
+      description: Increasing number. It changes when the catalogue of the node changes.
+    Point:
+      type: object
+      required: [lat, lon]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lon: { type: number, minimum: -180, maximum: 180 }
+    Mode:
+      type: string
+      enum: [on_site, image_only]
+      description: With `image_only` the GPS position is not a constraint on the artwork.
+    Tier:
+      type: string
+      enum: [mobile, edge, cloud]
+    ArtworkType:
+      type: string
+      enum: [monument, statue, fountain, painting, building, other]
+    VerificationStatus:
+      type: string
+      enum: [verified, pending, hidden]
+      description: State of the card, not of the recognition. `hidden` never leaves the cloud.
+
+    # ---- Artwork card
+    WebImage:
+      type: object
+      description: Web picture to show to the user, always with author and licence.
+      required: [url, source_url, author, license]
+      properties:
+        url: { type: string, format: uri }
+        source_url: { type: string, format: uri, description: Page of origin. }
+        author: { type: [string, "null"] }
+        license: { type: string }
+    Source:
+      type: object
+      required: [url, title]
+      properties:
+        url: { type: string, format: uri }
+        title: { type: string }
+    Reference:
+      type: object
+      description: Reference image used for recognition.
+      required: [image_id, revision, sha256, source_url, author, license]
+      properties:
+        image_id: { $ref: "#/components/schemas/ImageId" }
+        revision: { type: integer, minimum: 1 }
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: Hash of the image file.
+        source_url: { type: string, format: uri }
+        author: { type: [string, "null"] }
+        license: { type: string }
+    CloudReference:
+      description: Reference in the sync snapshot.
+      allOf:
+        - $ref: "#/components/schemas/Reference"
+        - type: object
+          required: [asset_path]
+          properties:
+            asset_path: { type: string, pattern: "^/v1/assets/", description: Relative to the cloud base URL. }
+    EdgeReference:
+      description: Reference in the nearby catalogue.
+      allOf:
+        - $ref: "#/components/schemas/Reference"
+        - type: object
+          required: [orb_path, thumbnail_path]
+          properties:
+            orb_path: { type: string, pattern: "^/v1/references/", description: Relative to the edge base URL. }
+            thumbnail_path: { type: string, pattern: "^/v1/references/", description: Relative to the edge base URL. }
+    Artwork:
+      type: object
+      description: |
+        Common card. Optional extra details (`author`, `period`, ...) may be present: the UI must not
+        depend on them.
+      required:
+        - artwork_id
+        - name
+        - description
+        - type
+        - location
+        - verification_status
+        - sources
+        - image
+        - node_id
+        - revision
+        - references
+      properties:
+        artwork_id: { $ref: "#/components/schemas/ArtworkId" }
+        name: { type: string, minLength: 1 }
+        description: { type: [string, "null"], description: Null only when the card is not verified. }
+        type: { $ref: "#/components/schemas/ArtworkType" }
+        location:
+          description: Position of the artwork, null when it is not known.
+          anyOf:
+            - $ref: "#/components/schemas/Point"
+            - type: "null"
+        verification_status: { $ref: "#/components/schemas/VerificationStatus" }
+        sources:
+          type: array
+          description: Empty only when the card is not verified.
+          items: { $ref: "#/components/schemas/Source" }
+        image:
+          description: Filled by the cloud; the edge gets it with the sync.
+          anyOf:
+            - $ref: "#/components/schemas/WebImage"
+            - type: "null"
+        node_id:
+          description: Node in charge of the artwork, null when there is none.
+          anyOf:
+            - $ref: "#/components/schemas/NodeId"
+            - type: "null"
+        revision: { type: integer, minimum: 1 }
+        references:
+          type: array
+          description: May be empty in recognition results; always empty in the history.
+          items: { $ref: "#/components/schemas/Reference" }
+      if:
+        properties:
+          verification_status: { const: verified }
+      then:
+        properties:
+          description: { type: string }
+          sources: { minItems: 1 }
+    ReplicatedArtwork:
+      description: Card in a node replica. Always verified, located and with usable references.
+      allOf:
+        - $ref: "#/components/schemas/Artwork"
+        - type: object
+          properties:
+            verification_status: { const: verified }
+            location: { $ref: "#/components/schemas/Point" }
+            node_id: { $ref: "#/components/schemas/NodeId" }
+            references: { minItems: 1 }
+
+    # ---- Responses and bodies
+    Health:
+      type: object
+      required: [status, api_version]
+      properties:
+        status: { type: string, const: ok }
+        api_version: { type: string, const: v1 }
+    Node:
+      type: object
+      required: [node_id, center, radius_m, base_url, last_seen, enabled]
+      properties:
+        node_id: { $ref: "#/components/schemas/NodeId" }
+        center: { $ref: "#/components/schemas/Point" }
+        radius_m: { type: number, exclusiveMinimum: 0 }
+        base_url: { type: string, format: uri, description: Stable Tailscale address of the node. }
+        last_seen:
+          description: Last sync, null if the node never connected.
+          anyOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+        enabled: { type: boolean }
+    NodeList:
+      type: object
+      required: [nodes]
+      properties:
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/Node" }
+    NearbyCatalog:
+      type: object
+      required: [node_id, catalog_version, total_in_radius, artworks]
+      properties:
+        node_id: { $ref: "#/components/schemas/NodeId" }
+        catalog_version: { $ref: "#/components/schemas/CatalogVersion" }
+        total_in_radius:
+          type: integer
+          minimum: 0
+          description: All the artworks in the radius, including those cut by `limit`.
+        artworks:
+          type: array
+          description: Sorted from the closest.
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ReplicatedArtwork"
+              - type: object
+                properties:
+                  references:
+                    type: array
+                    maxItems: 4
+                    items: { $ref: "#/components/schemas/EdgeReference" }
+    OrbFeatures:
+      type: object
+      description: |
+        `orb-v1` is OpenCV ORB with nfeatures=500, scaleFactor=1.2, nlevels=8, edgeThreshold=31,
+        firstLevel=0, WTA_K=2, scoreType=HARRIS_SCORE, patchSize=31, fastThreshold=20.
+        Input: EXIF orientation applied, grayscale, longest side at most 800 px, never enlarged,
+        resized with INTER_AREA. Set every value explicitly. Any change needs a new `orb_version`.
+      required: [image_id, revision, orb_version, width, height, n, keypoints_xy, descriptors_b64]
+      properties:
+        image_id: { $ref: "#/components/schemas/ImageId" }
+        revision: { type: integer, minimum: 1 }
+        orb_version: { type: string, examples: [orb-v1] }
+        width: { type: integer, minimum: 1, description: Width of the preprocessed image. }
+        height: { type: integer, minimum: 1, description: Height of the preprocessed image. }
+        n: { type: integer, minimum: 0, description: Number of keypoints. }
+        keypoints_xy:
+          type: array
+          description: "`n` pairs `[x, y]`, in pixels of the preprocessed image."
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: { type: number, minimum: 0 }
+        descriptors_b64:
+          type: string
+          contentEncoding: base64
+          description: Base64 of an `n x 32` uint8 matrix, row-major. Compare with the Hamming distance.
+    RecognitionMetadata:
+      type: object
+      required: [request_id, captured_at, mode]
+      properties:
+        request_id: { $ref: "#/components/schemas/RequestId" }
+        captured_at: { $ref: "#/components/schemas/Timestamp" }
+        mode: { $ref: "#/components/schemas/Mode" }
+        location:
+          default: null
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/Point"
+                - type: object
+                  properties:
+                    accuracy_m: { type: [number, "null"], minimum: 0 }
+            - type: "null"
+        heading_deg:
+          type: [number, "null"]
+          minimum: 0
+          exclusiveMaximum: 360
+          default: null
+          description: Horizontal direction of the camera. A hint, never a proof of identity.
+        heading_accuracy_deg: { type: [number, "null"], minimum: 0, default: null }
+        candidate_ids:
+          type: array
+          default: []
+          description: Suggestions, not constraints.
+          items: { $ref: "#/components/schemas/ArtworkId" }
+        excluded_ids:
+          type: array
+          default: []
+          description: Artworks rejected by the user. They must not be returned.
+          items: { $ref: "#/components/schemas/ArtworkId" }
+        ocr_text: { type: [string, "null"], default: null }
+        language: { type: string, default: it }
+    Metrics:
+      type: object
+      description: Diagnostic times.
+      properties:
+        edge_ms: { type: [number, "null"], minimum: 0 }
+        cloud_ms: { type: [number, "null"], minimum: 0 }
+    RecognitionResult:
+      type: object
+      description: The app builds the same object for its local matches.
+      required: [request_id, status, resolved_by, artwork]
+      properties:
+        request_id: { $ref: "#/components/schemas/RequestId" }
+        status:
+          type: string
+          enum: [recognized, uncertain, unknown, processing]
+          description: |
+            About the photo. `recognized`: verified card. `uncertain`: possible unconfirmed proposal,
+            `artwork` may be null. `unknown`: searched and not found. `processing`: not finished yet.
+        resolved_by:
+          description: Tier that gave the final outcome, null only while `processing`.
+          anyOf:
+            - $ref: "#/components/schemas/Tier"
+            - type: "null"
+        artwork:
+          anyOf:
+            - $ref: "#/components/schemas/Artwork"
+            - type: "null"
+        reason:
+          type: [string, "null"]
+          description: Diagnostic code. The app must not interpret it.
+        metrics:
+          anyOf:
+            - $ref: "#/components/schemas/Metrics"
+            - type: "null"
+      allOf:
+        - if:
+            properties: { status: { const: recognized } }
+          then:
+            properties:
+              artwork:
+                type: object
+                properties: { verification_status: { const: verified } }
+        - if:
+            properties: { status: { enum: [unknown, processing] } }
+          then:
+            properties: { artwork: { type: "null" } }
+        - if:
+            properties: { status: { const: processing } }
+          then:
+            properties: { resolved_by: { type: "null" } }
+          else:
+            properties: { resolved_by: { type: string } }
+    HistoryEntry:
+      type: object
+      description: Copy of a result. It never contains the user's photo or position.
+      required: [recognized_at, mode, status, resolved_by, artwork]
+      properties:
+        recognized_at: { $ref: "#/components/schemas/Timestamp" }
+        mode: { $ref: "#/components/schemas/Mode" }
+        status:
+          type: string
+          enum: [recognized, uncertain]
+          description: "`uncertain` entries are shown as unconfirmed."
+        resolved_by: { $ref: "#/components/schemas/Tier" }
+        artwork:
+          description: Full copy of the card, readable even if the catalogue changes.
+          allOf:
+            - $ref: "#/components/schemas/Artwork"
+            - type: object
+              properties:
+                references: { maxItems: 0 }
+    HistoryPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/HistoryEntry"
+              - type: object
+                required: [request_id]
+                properties:
+                  request_id: { $ref: "#/components/schemas/RequestId" }
+        next_cursor: { type: [string, "null"], description: Null on the last page. }
+    SyncRequest:
+      type: object
+      required: [applied_version]
+      properties:
+        applied_version:
+          description: Version in use on the node, null before the first sync.
+          anyOf:
+            - $ref: "#/components/schemas/CatalogVersion"
+            - type: "null"
+    SyncResponse:
+      type: object
+      required: [node_id, catalog_version, unchanged, artworks]
+      properties:
+        node_id: { $ref: "#/components/schemas/NodeId" }
+        catalog_version: { $ref: "#/components/schemas/CatalogVersion" }
+        unchanged: { type: boolean }
+        artworks:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ReplicatedArtwork"
+              - type: object
+                properties:
+                  references:
+                    type: array
+                    items: { $ref: "#/components/schemas/CloudReference" }
+      if:
+        properties: { unchanged: { const: true } }
+      then:
+        properties: { artworks: { maxItems: 0 } }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                Known codes: `invalid_request`, `unauthorized`, `forbidden`, `not_found`,
+                `image_too_large`, `busy`, `unavailable`, `cloud_unavailable`, `cloud_timeout`.
+            message:
+              type: string
+              description: For developers, in English. Never contains tokens or personal data.

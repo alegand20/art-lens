@@ -1,0 +1,18 @@
+{
+  "request_id": "6fa459ea-ee8a-4ca4-894e-db77e160355e",
+  "captured_at": "2026-12-27T10:00:00Z",
+  "mode": "on_site",
+  "location": {
+    "lat": 41.8902,
+    "lon": 12.4922,
+    "accuracy_m": 12.0
+  },
+  "heading_deg": 120.0,
+  "heading_accuracy_deg": null,
+  "candidate_ids": [],
+  "excluded_ids": [
+    "wd:Q10285"
+  ],
+  "ocr_text": null,
+  "language": "it"
+}

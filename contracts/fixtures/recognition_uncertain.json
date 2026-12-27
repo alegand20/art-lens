@@ -1,0 +1,23 @@
+{
+  "request_id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "uncertain",
+  "resolved_by": "cloud",
+  "artwork": {
+    "artwork_id": "art:7d9f3c52-1b0e-4c8a-9a55-2f6f0c1e8b34",
+    "name": "Proposta di esempio",
+    "description": null,
+    "type": "statue",
+    "location": null,
+    "verification_status": "pending",
+    "sources": [],
+    "image": null,
+    "node_id": null,
+    "revision": 1,
+    "references": []
+  },
+  "reason": "synthetic_sources_not_verified",
+  "metrics": {
+    "edge_ms": 180,
+    "cloud_ms": 6200
+  }
+}

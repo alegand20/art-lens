@@ -1,0 +1,36 @@
+{
+  "request_id": "550e8400-e29b-41d4-a716-446655440000",
+  "status": "recognized",
+  "resolved_by": "edge",
+  "artwork": {
+    "artwork_id": "wd:Q10285",
+    "name": "Colosseo (esempio)",
+    "description": "Scheda sintetica per i test, non una descrizione verificata.",
+    "type": "monument",
+    "location": {
+      "lat": 41.8902,
+      "lon": 12.4922
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://www.wikidata.org/wiki/Q10285",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/colosseo.jpg",
+      "source_url": "https://example.org/synthetic/colosseo",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "node_id": "rome",
+    "revision": 1,
+    "references": []
+  },
+  "reason": null,
+  "metrics": {
+    "edge_ms": 180,
+    "cloud_ms": null
+  }
+}

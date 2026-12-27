@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "cloud_timeout",
+    "message": "Cloud did not answer in time"
+  }
+}

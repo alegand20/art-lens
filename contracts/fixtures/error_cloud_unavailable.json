@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "cloud_unavailable",
+    "message": "Cloud not reachable from edge"
+  }
+}
