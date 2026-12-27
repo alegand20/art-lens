@@ -87,26 +87,38 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun analyze(photos: List<Uri>) {
+    fun analyzeGallery(photos: List<Uri>) = analyze(photos.map { uri -> suspend { read(uri) } })
+
+    /** The photo stays in memory only until the end of the analysis: then just the thumbnail is left. */
+    fun analyzeShot(photo: ByteArray) = analyze(listOf(suspend { photo }))
+
+    private fun analyze(photos: List<suspend () -> ByteArray>) {
         val recognizer = PhotoRecognizer(embedder ?: return)
         val catalog = _state.value.catalog ?: return
         if (photos.isEmpty() || _state.value.analyzing) return
         _state.update { it.copy(analyzing = true, results = emptyList()) }
         viewModelScope.launch {
             // One at a time, so that the measured times are not affected by the other photos.
-            photos.forEachIndexed { index, uri ->
-                val result = analyzeOne(index + 1, uri, recognizer, catalog)
+            photos.forEachIndexed { index, photo ->
+                val result = analyzeOne(index + 1, photo, recognizer, catalog)
                 _state.update { it.copy(results = it.results + result) }
             }
             _state.update { it.copy(analyzing = false) }
         }
     }
 
-    private suspend fun analyzeOne(number: Int, uri: Uri, recognizer: PhotoRecognizer, catalog: LocalCatalog): PhotoResult = try {
-        val bytes = withContext(Dispatchers.IO) {
-            getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IOException("Foto non leggibile")
-        }
+    private suspend fun read(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: throw IOException("Foto non leggibile")
+    }
+
+    private suspend fun analyzeOne(
+        number: Int,
+        photo: suspend () -> ByteArray,
+        recognizer: PhotoRecognizer,
+        catalog: LocalCatalog,
+    ): PhotoResult = try {
+        val bytes = photo()
         withContext(Dispatchers.Default) {
             val report = recognizer.recognize(bytes, catalog)
             log(number, report)

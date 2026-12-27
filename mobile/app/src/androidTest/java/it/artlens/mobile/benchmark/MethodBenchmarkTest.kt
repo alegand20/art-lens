@@ -8,6 +8,7 @@ import it.artlens.mobile.benchmark.orb.OrbMatcher
 import it.artlens.mobile.recognition.CandidateScore
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.keepAppInForeground
 import it.artlens.mobile.loadReferencePhotos
 import it.artlens.mobile.recognition.RecognitionDecision
 import org.junit.Assert.assertTrue

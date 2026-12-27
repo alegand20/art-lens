@@ -1,11 +1,10 @@
-package it.artlens.mobile.benchmark
+package it.artlens.mobile
 
 import android.content.Intent
 import android.view.WindowManager
 import androidx.test.platform.app.InstrumentationRegistry
-import it.artlens.mobile.MainActivity
 
-/** Some phones freeze a test without a visible activity, or when the screen goes off. */
+/** Some phones freeze or close a test without a visible activity, or when the screen goes off. */
 fun keepAppInForeground() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val intent = Intent(instrumentation.targetContext, MainActivity::class.java)

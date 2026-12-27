@@ -42,8 +42,8 @@ when it uses it.
    adb reverse tcp:8000 tcp:8000
    ```
 
-3. In the app press "Aggiorna catalogo", then choose some photos. The mock can now be stopped: the catalogue stays on
-   the phone.
+3. In the app press "Aggiorna catalogo", then take a photo or choose some from the gallery. The mock can now be
+   stopped: the catalogue stays on the phone.
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
 
@@ -56,6 +56,15 @@ when it uses it.
 - A wrong vector refuses the whole answer.
 
 Still missing: GPS (the position is fixed, in the test screen), login, choice of the node, sending photos to the edge.
+
+## How the camera works
+
+- CameraX 1.7.0 shows the preview and takes a JPEG of about 1920x1440, a provisional size to be agreed with edge and
+  cloud. The preview shows exactly what ends up in the photo.
+- The camera screen stays in portrait and only the buttons turn. The photo is upright however the phone is held.
+- The photo is not saved in the gallery and contains no position. CameraX writes a temporary file in the private folder
+  of the app and deletes it right after the shot; then the photo is only in memory until the end of the recognition.
+- The camera permission is asked when the camera is opened. Without it the gallery still works.
 
 ## How the recognition works
 
@@ -74,6 +83,8 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue | Phone or emulator |
+| `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
+| `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |
 | `ExportSampleVectorTest` | Nothing: it writes the vector of `sample.jpg`, to compare phone and edge | Phone |
@@ -99,6 +110,7 @@ Times measured on the emulator are not results.
 |---|---|
 | `app/src/main/.../recognition` | Model, ranking and acceptance rule. It stays in the final app |
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
+| `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
 | `app/src/main/.../testscreen` | Temporary test screen |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |

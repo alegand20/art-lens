@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,22 +19,39 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.recognition.LocalDecision
 
-/** Temporary screen to try the recognition on photos of the gallery. It will not be part of the final app. */
+/** Temporary screen to try the recognition on photos of the camera or of the gallery. It will not be part of the final app. */
 @Composable
 fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(), viewModel::analyze)
+    val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(), viewModel::analyzeGallery)
+    var cameraOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (cameraOpen) {
+        CameraScreen(
+            onPhoto = {
+                cameraOpen = false
+                viewModel.analyzeShot(it)
+            },
+            onClose = { cameraOpen = false },
+        )
+        return
+    }
 
     Scaffold { insets ->
         LazyColumn(
@@ -42,9 +60,12 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Header(state, viewModel::refreshCatalog) {
-                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                }
+                Header(
+                    state,
+                    onRefresh = viewModel::refreshCatalog,
+                    onShoot = { cameraOpen = true },
+                    onPick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                )
             }
             items(state.results, key = { it.number }) { ResultCard(it) }
         }
@@ -52,20 +73,24 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
 }
 
 @Composable
-private fun Header(state: RecognitionTestUiState, onRefresh: () -> Unit, onPick: () -> Unit) {
+private fun Header(state: RecognitionTestUiState, onRefresh: () -> Unit, onShoot: () -> Unit, onPick: () -> Unit) {
     val busy = !state.ready || state.downloading || state.analyzing
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRefresh, enabled = !busy) {
-                Text(if (state.downloading) "Scarico…" else "Aggiorna catalogo")
-            }
-            Button(onClick = onPick, enabled = !busy && state.catalog != null) {
-                Text(if (state.analyzing) "Analisi…" else "Scegli le foto")
-            }
+        OutlinedButton(onClick = onRefresh, enabled = !busy) {
+            Text(if (state.downloading) "Scarico…" else "Aggiorna catalogo")
         }
+        // The second button goes below when the text of the phone is large.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(onClick = onShoot, enabled = !busy && state.catalog != null) { Text("Scatta una foto") }
+            Button(onClick = onPick, enabled = !busy && state.catalog != null) { Text("Scegli le foto") }
+        }
+        if (state.analyzing) Text("Analisi in corso…")
     }
 }
 

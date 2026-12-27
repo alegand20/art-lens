@@ -8,6 +8,7 @@ coroutines = "1.11.0"
 # The app only uses it to resize images. ORB and SIFT are in the benchmark.
 opencv = "4.14.0"
 onnxruntime = "1.32.0"
+camera = "1.7.0"
 serialization = "1.13.0"
 okhttp = "5.5.1"
 room = "2.8.5"
@@ -27,6 +28,9 @@ lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-com
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camera" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-coroutines = { module = "com.squareup.okhttp3:okhttp-coroutines", version.ref = "okhttp" }

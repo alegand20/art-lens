@@ -1,0 +1,205 @@
+package it.artlens.mobile.camera
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import android.view.Surface
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.SurfaceRequest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/** Asks for the permission, then shows the camera. The gallery stays available without permission. */
+@Composable
+fun CameraScreen(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(context.hasCameraPermission()) }
+    var denied by remember { mutableStateOf(false) }
+    val request = rememberLauncherForActivityResult(RequestPermission()) {
+        granted = it
+        denied = !it
+    }
+    LaunchedEffect(Unit) { if (!granted) request.launch(Manifest.permission.CAMERA) }
+    // The user can change the permission in the settings and come back.
+    LifecycleResumeEffect(Unit) {
+        granted = context.hasCameraPermission()
+        onPauseOrDispose { }
+    }
+    BackHandler(onBack = onClose)
+
+    if (granted) {
+        CameraContent(onPhoto, onClose)
+    } else if (denied) {
+        PermissionDenied(onClose)
+    }
+}
+
+@Composable
+private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val camera = remember { PhotoCapture(context.applicationContext) }
+    val surfaceRequest by camera.surfaceRequest.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var taking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(owner) {
+        try {
+            camera.run(owner)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Cannot start the camera", e)
+            error = "la fotocamera non si avvia"
+        }
+    }
+
+    val shoot: () -> Unit = {
+        taking = true
+        error = null
+        scope.launch {
+            try {
+                onPhoto(camera.takePhoto())
+            } catch (e: ImageCaptureException) {
+                Log.e(TAG, "Photo failed", e)
+                error = "scatto non riuscito, riprova"
+            } finally {
+                taking = false
+            }
+        }
+    }
+    val canShoot = surfaceRequest != null && !taking
+
+    // Like the camera of the phone: the screen never turns, only the buttons do.
+    KeepPortrait()
+    val rotation by camera.rotation.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        Viewfinder(surfaceRequest, Modifier.weight(1f).fillMaxWidth())
+        error?.let { Text("Errore: $it", Modifier.padding(16.dp), color = Color.White) }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+            Upright(rotation) {
+                OutlinedButton(onClose, Modifier.fillMaxWidth().height(BUTTON_HEIGHT), contentPadding = BUTTON_PADDING) {
+                    ButtonText("Annulla", Color.White)
+                }
+            }
+            Upright(rotation) {
+                Button(
+                    shoot,
+                    Modifier.fillMaxWidth().height(BUTTON_HEIGHT),
+                    enabled = canShoot,
+                    contentPadding = BUTTON_PADDING,
+                ) { ButtonText(if (taking) "Scatto…" else "Scatta") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeepPortrait() {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity) {
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose {
+            // Android may recreate the activity when it turns: the new one must stay portrait too. For the same reason
+            // the value to restore cannot be read above: the new activity would read the portrait of the old one.
+            if (!activity.isChangingConfigurations) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+}
+
+/** Turns [content] so that it can be read however the phone is held. The square has room for every position. */
+@Composable
+private fun Upright(rotation: Int, content: @Composable () -> Unit) {
+    val degrees = when (rotation) {
+        Surface.ROTATION_90 -> 90f
+        Surface.ROTATION_180 -> 180f
+        Surface.ROTATION_270 -> -90f
+        else -> 0f
+    }
+    Box(Modifier.size(144.dp).rotate(degrees), contentAlignment = Alignment.Center) { content() }
+}
+
+/** Always on one line, also with the large text of the phone settings. */
+@Composable
+private fun ButtonText(text: String, color: Color = Color.Unspecified) =
+    Text(text, color = color, maxLines = 1, softWrap = false, style = MaterialTheme.typography.titleMedium)
+
+/** Fit and not crop: the preview shows exactly what ends up in the photo. */
+@Composable
+private fun Viewfinder(request: SurfaceRequest?, modifier: Modifier) = Box(modifier) {
+    request?.let { CameraXViewfinder(it, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+}
+
+@Composable
+private fun PermissionDenied(onClose: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text("Per scattare serve il permesso della fotocamera. Puoi attivarlo nelle impostazioni, oppure scegliere una foto dalla galleria.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { context.openAppSettings() }) { Text("Apri le impostazioni") }
+            OutlinedButton(onClick = onClose) { Text("Torna indietro") }
+        }
+    }
+}
+
+private fun Context.hasCameraPermission(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.openAppSettings() =
+    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+private val BUTTON_HEIGHT = 56.dp
+private val BUTTON_PADDING = PaddingValues(horizontal = 12.dp)
+private const val TAG = "Camera"

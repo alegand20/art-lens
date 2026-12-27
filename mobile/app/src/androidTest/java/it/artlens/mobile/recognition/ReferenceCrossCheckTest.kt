@@ -3,6 +3,7 @@ package it.artlens.mobile.recognition
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import it.artlens.mobile.keepAppInForeground
 import it.artlens.mobile.loadReferencePhotos
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -23,6 +24,7 @@ class ReferenceCrossCheckTest {
         assertTrue(OpenCVLoader.initLocal())
         val references = loadReferencePhotos()
         assumeTrue("Reference photos not downloaded", references.isNotEmpty())
+        keepAppInForeground()
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val catalog = ImageEmbedder(assets.open(ImageEmbedder.MODEL_ASSET).use { it.readBytes() }).use { embedder ->
             references.map { artwork ->
