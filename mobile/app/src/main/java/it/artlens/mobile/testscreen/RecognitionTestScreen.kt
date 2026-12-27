@@ -42,7 +42,9 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Header(state) { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                Header(state, viewModel::refreshCatalog) {
+                    picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                }
             }
             items(state.results, key = { it.number }) { ResultCard(it) }
         }
@@ -50,20 +52,41 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
 }
 
 @Composable
-private fun Header(state: RecognitionTestUiState, onPick: () -> Unit) {
+private fun Header(state: RecognitionTestUiState, onRefresh: () -> Unit, onPick: () -> Unit) {
+    val busy = !state.ready || state.downloading || state.analyzing
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            when {
-                state.loading -> "Preparo le immagini di riferimento…"
-                state.error != null -> "Errore: ${state.error}"
-                state.catalog.isEmpty() ->
-                    "Mancano le foto di riferimento: esegui tools/download_references.py e reinstalla l'app."
-                else -> "${state.catalog.size} opere, ${state.catalog.sumOf { it.references.size }} foto di riferimento"
-            },
-        )
-        Button(onClick = onPick, enabled = state.catalog.isNotEmpty() && !state.analyzing) {
-            Text(if (state.analyzing) "Analisi in corso…" else "Scegli le foto")
+        CatalogText(state)
+        state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onRefresh, enabled = !busy) {
+                Text(if (state.downloading) "Scarico…" else "Aggiorna catalogo")
+            }
+            Button(onClick = onPick, enabled = !busy && state.catalog != null) {
+                Text(if (state.analyzing) "Analisi…" else "Scegli le foto")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogText(state: RecognitionTestUiState) {
+    val catalog = state.catalog
+    when {
+        !state.ready -> if (state.error == null) Text("Preparo il modello…")
+        catalog == null -> Text("Nessun catalogo salvato: tocca \"Aggiorna catalogo\".")
+        else -> {
+            if (catalog.nodeId.startsWith("mock")) {
+                Text("EDGE FINTO, solo per le prove", color = MaterialTheme.colorScheme.error)
+            }
+            Text("${catalog.cards.size} opere, ${catalog.vectors.sumOf { it.vectors.size }} immagini di riferimento")
+            Text(
+                "Nodo ${catalog.nodeId}, versione ${catalog.catalogVersion}, scaricato ${catalog.downloadedAt}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (!catalog.isComparable) {
+                Text("I vettori sono di un altro modello: ogni foto va mandata all'edge.")
+            }
         }
     }
 }

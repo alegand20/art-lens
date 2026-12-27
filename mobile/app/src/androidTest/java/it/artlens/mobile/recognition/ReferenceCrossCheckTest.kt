@@ -3,7 +3,7 @@ package it.artlens.mobile.recognition
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import it.artlens.mobile.testscreen.ReferenceCatalog
+import it.artlens.mobile.loadReferencePhotos
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -21,22 +21,24 @@ class ReferenceCrossCheckTest {
     @Test
     fun noReferenceIsTakenForAnotherArtwork() {
         assertTrue(OpenCVLoader.initLocal())
+        val references = loadReferencePhotos()
+        assumeTrue("Reference photos not downloaded", references.isNotEmpty())
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
-        val catalog = ImageEmbedder(assets.open(ImageEmbedder.MODEL_ASSET).use { it.readBytes() })
-            .use { ReferenceCatalog(assets, it).load() }
-        assumeTrue("Reference photos not downloaded", catalog.isNotEmpty())
+        val catalog = ImageEmbedder(assets.open(ImageEmbedder.MODEL_ASSET).use { it.readBytes() }).use { embedder ->
+            references.map { artwork ->
+                ArtworkVectors(artwork.artworkId, artwork.photos.map { embedder.embed(embedder.preprocess(it)) })
+            }
+        }
 
         val outcomes = catalog.flatMap { artwork ->
-            artwork.references.map { photo ->
-                val others = catalog.map { other ->
-                    ArtworkVectors(other.artworkId, (other.references - photo).map { it.vector })
-                }
-                val ranking = rankArtworks(photo.vector, others)
+            artwork.vectors.map { photo ->
+                val others = catalog.map { other -> ArtworkVectors(other.artworkId, other.vectors.filter { it !== photo }) }
+                val ranking = rankArtworks(photo, others)
                 val outcome = when (val decision = RecognitionDecision().decide(ranking)) {
                     is LocalDecision.AskEdge -> "ask_edge"
                     is LocalDecision.Recognized -> if (decision.artworkId == artwork.artworkId) "correct" else "WRONG"
                 }
-                Log.i(TAG, "$outcome ${artwork.name} | ${photo.file} | ${ranking.take(2)}")
+                Log.i(TAG, "$outcome ${artwork.artworkId} | ${ranking.take(2)}")
                 outcome
             }
         }

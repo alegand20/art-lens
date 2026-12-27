@@ -92,6 +92,9 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
 
     companion object {
         const val DIMENSIONS = 384
+
+        /** `embedding_version` of the API contract: model file and preprocessing of this class. */
+        const val VERSION = "dinov2s-224-v1"
         const val MODEL_ASSET = "models/dinov2s_224_int8.onnx"
         private const val SIDE = 224
         private const val THREADS = 4

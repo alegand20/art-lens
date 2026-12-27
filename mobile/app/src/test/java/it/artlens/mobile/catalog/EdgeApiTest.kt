@@ -1,0 +1,70 @@
+package it.artlens.mobile.catalog
+
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+class EdgeApiTest {
+    private val server = MockWebServer()
+    private val position = PointDto(lat = 41.8902, lon = 12.4922)
+    private val fixture = File("../../contracts/fixtures/artworks.json").readText()
+
+    @Before
+    fun start() = server.start()
+
+    @After
+    fun stop() = server.close()
+
+    @Test
+    fun `the request follows the contract`() {
+        server.enqueue(MockResponse(body = fixture))
+        val catalog = call(token = "test-token")
+        val request = server.takeRequest()
+        assertEquals("/v1/artworks", request.url.encodedPath)
+        assertEquals(
+            mapOf("lat" to "41.8902", "lon" to "12.4922", "radius_m" to "300", "limit" to "50"),
+            request.url.queryParameterNames.associateWith { request.url.queryParameter(it) },
+        )
+        assertEquals("Bearer test-token", request.headers["Authorization"])
+        assertEquals(2, catalog.artworks.size)
+    }
+
+    @Test
+    fun `without a token there is no authorization header`() {
+        server.enqueue(MockResponse(body = fixture))
+        call()
+        assertNull(server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun `every error has its own meaning`() {
+        listOf(
+            MockResponse(code = 401) to EdgeException.Unauthorized::class.java,
+            MockResponse(code = 429) to EdgeException.Unavailable::class.java,
+            MockResponse(code = 503) to EdgeException.Unavailable::class.java,
+            MockResponse(code = 500) to EdgeException.InvalidAnswer::class.java,
+            MockResponse(body = "<html>login</html>") to EdgeException.InvalidAnswer::class.java,
+            MockResponse(body = "{\"node_id\":\"rome\"}") to EdgeException.InvalidAnswer::class.java,
+        ).forEach { (response, expected) ->
+            server.enqueue(response)
+            assertThrows(expected) { call() }
+        }
+    }
+
+    @Test
+    fun `a server that is off is unreachable`() {
+        val api = EdgeApi(server.url("/"))
+        server.close()
+        assertThrows(EdgeException.Unreachable::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
+    }
+
+    private fun call(token: String? = null) =
+        runBlocking { EdgeApi(server.url("/"), token = { token }).nearbyArtworks(position, 300) }
+}

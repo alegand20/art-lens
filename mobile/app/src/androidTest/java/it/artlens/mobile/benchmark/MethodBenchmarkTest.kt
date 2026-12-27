@@ -8,8 +8,8 @@ import it.artlens.mobile.benchmark.orb.OrbMatcher
 import it.artlens.mobile.recognition.CandidateScore
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.loadReferencePhotos
 import it.artlens.mobile.recognition.RecognitionDecision
-import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -46,7 +46,7 @@ class MethodBenchmarkTest {
                 Method("sift_1500", ::gray, SiftBaseline::extract, { a, b -> SiftBaseline.inliers(a, b).toFloat() }, ::acceptPoints),
                 Method("dinov2_small", embedder::preprocess, embedder::embed, ::dot, ::acceptSimilarity),
             )
-            val references = referenceFiles()
+            val references = loadReferencePhotos().map { it.name to it.photos }
             methods.forEach { it.loadReferences(references) }
 
             val csv = File(folder, "benchmark.csv")
@@ -71,16 +71,6 @@ class MethodBenchmarkTest {
         var sum = 0f
         for (i in a.indices) sum += a[i] * b[i]
         return sum
-    }
-
-    private fun referenceFiles(): List<Pair<String, List<ByteArray>>> {
-        fun asset(name: String) = context.assets.open("reference_photos/$name").use { it.readBytes() }
-        val artworks = JSONObject(asset("manifest.json").decodeToString()).getJSONArray("artworks")
-        return List(artworks.length()) { i ->
-            val artwork = artworks.getJSONObject(i)
-            val files = artwork.getJSONArray("references")
-            artwork.getString("name") to List(files.length()) { j -> asset(files.getJSONObject(j).getString("file")) }
-        }
     }
 
     private class Method<I, F>(

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Download the reference photos of the test screen from Wikimedia Commons.
+"""Download the reference photos of the tests and of the mock edge from Wikimedia Commons.
 
 The list is tools/references.json, copied from cloud/lens/rome.json. Photos and manifest go into
-app/src/debug/assets/reference_photos, which is not in Git. Author and license come from Commons.
+app/src/androidTest/assets/reference_photos, which is not in Git. Author and license come from Commons.
 Files already downloaded are skipped.
 """
 
@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT.parent / "app/src/debug/assets/reference_photos"
+OUTPUT = ROOT.parent / "app/src/androidTest/assets/reference_photos"
 API = "https://commons.wikimedia.org/w/api.php"
 HEADERS = {"User-Agent": "reference-photo-downloader/1.0"}
 WIDTH_PX = 1280

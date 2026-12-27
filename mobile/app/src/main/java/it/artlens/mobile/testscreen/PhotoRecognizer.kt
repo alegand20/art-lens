@@ -1,6 +1,6 @@
 package it.artlens.mobile.testscreen
 
-import it.artlens.mobile.recognition.ArtworkVectors
+import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.recognition.RecognitionDecision
@@ -21,16 +21,13 @@ data class PhotoReport(
 }
 
 /** Runs the local recognition on one photo and measures every step. */
-class PhotoRecognizer(private val embedder: ImageEmbedder, catalog: List<ReferenceArtwork>) {
-    private val names = catalog.associate { it.artworkId to it.name }
-    private val vectors = catalog.map { artwork ->
-        ArtworkVectors(artwork.artworkId, artwork.references.map { it.vector })
-    }
+class PhotoRecognizer(private val embedder: ImageEmbedder) {
 
-    fun recognize(photo: ByteArray): PhotoReport {
+    fun recognize(photo: ByteArray, catalog: LocalCatalog): PhotoReport {
+        val names = catalog.cards.associate { it.artworkId to it.name }
         val input = measureTimedValue { embedder.preprocess(photo) }
         val vector = measureTimedValue { embedder.embed(input.value) }
-        val ranking = measureTimedValue { rankArtworks(vector.value, vectors) }
+        val ranking = measureTimedValue { rankArtworks(vector.value, catalog.vectors) }
         return PhotoReport(
             ranking = ranking.value.map { RankedArtwork(it.artworkId, names.getValue(it.artworkId), it.similarity) },
             decision = RecognitionDecision().decide(ranking.value),
