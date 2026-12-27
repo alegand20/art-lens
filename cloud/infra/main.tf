@@ -1,7 +1,23 @@
 locals {
-  project  = "project-mobile-1"
-  region   = "europe-west1"
-  services = toset(["run.googleapis.com", "artifactregistry.googleapis.com", "storage.googleapis.com", "firestore.googleapis.com", "iam.googleapis.com", "aiplatform.googleapis.com", "logging.googleapis.com", "monitoring.googleapis.com"])
+  project        = "project-mobile-1"
+  region         = "europe-west1"
+  gemini_enabled = var.gemini_call_limit > 0
+  services = setunion(
+    toset([
+      "run.googleapis.com",
+      "artifactregistry.googleapis.com",
+      "storage.googleapis.com",
+      "firestore.googleapis.com",
+      "iam.googleapis.com",
+      "logging.googleapis.com",
+      "monitoring.googleapis.com",
+    ]),
+    local.gemini_enabled ? toset(["aiplatform.googleapis.com"]) : toset([]),
+  )
+  runtime_roles = setunion(
+    toset(["roles/datastore.user"]),
+    local.gemini_enabled ? toset(["roles/aiplatform.user"]) : toset([]),
+  )
 }
 provider "google" {
   project = local.project
@@ -32,8 +48,9 @@ variable "node_hashes" {
   }
 }
 variable "gemini_call_limit" {
-  type    = number
-  default = 0
+  description = "Cumulative Gemini call limit. A positive value also enables the Vertex AI API and grants the runtime role."
+  type        = number
+  default     = 0
   validation {
     condition     = var.gemini_call_limit >= 0 && var.gemini_call_limit <= 200 && floor(var.gemini_call_limit) == var.gemini_call_limit
     error_message = "Set a total cap between 0 and 200 calls."
@@ -58,7 +75,7 @@ resource "google_service_account" "runtime" {
 resource "google_project_iam_member" "runtime" {
   depends_on = [google_project_service.api]
   project    = local.project
-  for_each   = toset(["roles/datastore.user", "roles/aiplatform.user"])
+  for_each   = local.runtime_roles
   role       = each.key
   member     = "serviceAccount:${google_service_account.runtime.email}"
 }

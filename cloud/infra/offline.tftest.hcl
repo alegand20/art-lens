@@ -3,6 +3,23 @@ run "no_approval" {
   command         = plan
   expect_failures = [var.billing_verified]
 }
+run "base_without_vertex" {
+  command = plan
+  variables {
+    billing_verified = true
+  }
+  assert {
+    condition = (
+      !contains(keys(google_project_service.api), "aiplatform.googleapis.com") &&
+      !contains(keys(google_project_iam_member.runtime), "roles/aiplatform.user") &&
+      contains(keys(google_project_iam_member.runtime), "roles/datastore.user") &&
+      length(google_cloud_run_v2_service.api) == 0 &&
+      length(google_cloud_run_v2_job.populate) == 0
+    )
+    error_message = "The initial plan must keep Firestore access without Vertex AI or Cloud Run workloads."
+  }
+}
+
 run "demo_configuration" {
   command = plan
   variables {
@@ -15,8 +32,33 @@ run "demo_configuration" {
     error_message = "Check autoscaling limits."
   }
   assert {
+    condition = (
+      !contains(keys(google_project_service.api), "aiplatform.googleapis.com") &&
+      !contains(keys(google_project_iam_member.runtime), "roles/aiplatform.user")
+    )
+    error_message = "Deploying the backend alone must not enable Vertex AI or grant access to it."
+  }
+  assert {
     condition     = var.gemini_call_limit == 0 && google_storage_bucket.refs.public_access_prevention == "enforced"
     error_message = "Private assets and disabled inference are required at bootstrap."
+  }
+}
+
+run "gemini_enabled" {
+  command = plan
+  variables {
+    billing_verified  = true
+    image             = "europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    node_hashes       = { rome = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+    gemini_call_limit = 2
+  }
+  assert {
+    condition = (
+      google_project_service.api["aiplatform.googleapis.com"].service == "aiplatform.googleapis.com" &&
+      google_project_iam_member.runtime["roles/aiplatform.user"].role == "roles/aiplatform.user" &&
+      contains(keys(google_project_iam_member.runtime), "roles/datastore.user")
+    )
+    error_message = "A positive limit must enable Vertex AI and grant its role alongside Firestore access."
   }
 }
 

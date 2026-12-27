@@ -35,6 +35,8 @@ terraform -chdir=infra validate
 terraform -chdir=infra test
 ```
 
+Con `gemini_call_limit = 0` il piano iniziale esclude l’API Vertex AI e il ruolo `roles/aiplatform.user`, anche se pubblichi il backend. Un limite positivo include entrambi nel piano. Se in seguito riporti il limite a zero e applichi il piano, il backend blocca le chiamate e Terraform revoca il ruolo che aveva assegnato. L’API già abilitata resta disponibile per il progetto condiviso perché `disable_on_destroy = false`.
+
 Gli ultimi test usano un provider simulato. Copia `infra/terraform.tfvars.example` in `infra/terraform.tfvars`. Solo a controlli completati cambia `billing_verified` in true. Lascia immagine vuota e limite a zero. Il primo piano prepara API, repository, bucket, Firestore, service account e IAM. Serve accesso adeguato al progetto. Il file di stato locale va protetto e mantenuto da un unico responsabile. Se il database già esiste, dopo aver adattato la regione esegui l’import una sola volta.
 
 ```sh
