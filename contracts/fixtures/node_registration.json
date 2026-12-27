@@ -4,5 +4,6 @@
     "lon": 103.8198
   },
   "radius_m": 10000,
-  "base_url": "https://edge-singapore.example.org"
+  "base_url": "https://edge-singapore.example.org",
+  "compute_level": 2
 }

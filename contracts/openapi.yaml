@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Art Lens API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Shared contract between the mobile app, the edge node and the cloud backend.
 
@@ -61,6 +61,25 @@ paths:
       description: |
         The number of nodes is variable: a node appears here as soon as it registers. Clients must not
         assume a fixed number of nodes, a fixed `node_id` or a fixed address.
+
+        With `lat` and `lon` the nodes are sorted by preference and disabled nodes are left out:
+        1. nodes whose area contains the position: higher `compute_level` first, then closest centre;
+        2. all the other nodes, from the closest centre.
+
+        Without a position the order has no meaning.
+
+        The app contacts the nodes directly, in this order, and uses only those whose area contains the
+        position. It moves to the next one when a node does not accept the connection within 2 s, or
+        answers 429 `busy` or 503 `unavailable`. After the last one it calls the cloud.
+      parameters:
+        - name: lat
+          in: query
+          description: Send it together with `lon`, or omit both. Three decimals are enough. Never saved in the database.
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: lon
+          in: query
+          description: Send it together with `lat`, or omit both. Three decimals are enough. Never saved in the database.
+          schema: { type: number, minimum: -180, maximum: 180 }
       responses:
         "200":
           description: Known nodes. The app must still check the health of the chosen node.
@@ -70,6 +89,8 @@ paths:
               examples:
                 one_node: { externalValue: fixtures/nodes.json }
                 several_nodes: { externalValue: fixtures/nodes_multiple.json }
+                sorted_for_a_position_in_rome: { externalValue: fixtures/nodes_sorted.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
@@ -199,7 +220,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
-          description: The server is saturated (`busy`). Retry later, with a limit.
+          description: |
+            The server is saturated (`busy`). An edge answers at once, without a long wait. After a 429
+            from an edge the app tries the next node, then the cloud, with the same `request_id` and
+            photo. After a 429 from the cloud it retries later, with a limit.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -209,7 +233,8 @@ paths:
               directly once, with the same `request_id` and photo.
             - `cloud_timeout` (edge only): the cloud got the request but did not answer in time. The app
               polls `GET /v1/recognitions/{request_id}` and does not send the photo again.
-            - `unavailable`: any other temporary problem.
+            - `unavailable`: any other temporary problem. If it comes from an edge, the app tries the next
+              node, then the cloud.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -300,8 +325,8 @@ paths:
       summary: Registration of an edge node, called by the edge at every start before the first sync.
       description: |
         The node says who it is, which area it covers and where it can be reached. Repeating the call
-        does not create duplicates: it replaces `center`, `radius_m` and `base_url`, and it does not
-        change `enabled` or delete artworks from the global catalogue.
+        does not create duplicates: it replaces the data of the node, and it does not change `enabled`
+        or delete artworks from the global catalogue.
 
         The cloud saves the node and answers at once. It assigns to the node the artworks of the global
         catalogue that are in its area. Areas can overlap: the same artwork can be in several nodes, and
@@ -472,7 +497,9 @@ components:
     CatalogVersion:
       type: integer
       minimum: 0
-      description: Increasing number. It changes when the catalogue of the node changes.
+      description: |
+        Increasing number. It changes when the catalogue of the node changes. Versions of different
+        nodes cannot be compared.
     Point:
       type: object
       required: [lat, lon]
@@ -631,12 +658,18 @@ components:
         enabled: { type: boolean }
     NodeRegistration:
       type: object
-      description: Data that the node reads from its own configuration.
-      required: [center, radius_m, base_url]
+      description: Area and address come from the configuration of the node, `compute_level` from the hardware check at start.
+      required: [center, radius_m, base_url, compute_level]
       properties:
         center: { $ref: "#/components/schemas/Point" }
         radius_m: { type: number, exclusiveMinimum: 0 }
         base_url: { type: string, format: uri, description: Stable Tailscale address of the node. }
+        compute_level:
+          type: integer
+          minimum: 1
+          description: |
+            Generic power of the node: higher is more powerful. Today 1 = CPU only, 2 = GPU. The cloud
+            only compares the numbers and does not know which model the node runs.
     NodeList:
       type: object
       required: [nodes]
