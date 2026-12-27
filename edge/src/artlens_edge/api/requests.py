@@ -40,7 +40,7 @@ class RequestLog:
             response = error_response(503, "unavailable", "Unexpected error in the edge node")
             await response(scope, receive, send_and_note)
         finally:
-            # The route is a template such as `/v1/references/{image_id}/orb`; no query string.
+            # The route is a template such as `/v1/references/{image_id}/thumbnail`; no query string.
             route = getattr(scope.get("route"), "path", None)
             log(
                 "request",

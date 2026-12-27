@@ -33,9 +33,9 @@ def test_invalid_data_is_400_and_not_422(client, auth, params):
 
 
 def test_missing_resource(client):
-    response = client.get("/v1/references/unknown/orb")
+    response = client.get("/v1/references/unknown/thumbnail")
     check_error(response, 404, "not_found")
-    check_response("get", "/v1/references/{image_id}/orb", response)
+    check_response("get", "/v1/references/{image_id}/thumbnail", response)
 
 
 @pytest.mark.parametrize(

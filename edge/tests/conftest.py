@@ -37,8 +37,8 @@ def app(env) -> FastAPI:
     ) -> dict[str, str]:
         return {"user_id": user.user_id}
 
-    @app.get("/v1/references/{image_id}/orb")
-    async def orb(image_id: str) -> None:
+    @app.get("/v1/references/{image_id}/thumbnail")
+    async def thumbnail(image_id: str) -> None:
         raise ApiError("not_found", "Unknown image")
 
     @app.post("/v1/recognize")
