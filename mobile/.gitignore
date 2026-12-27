@@ -1,0 +1,4 @@
+# Reference photos downloaded by tools/download_references.py
+app/src/debug/assets/orb_references/
+# Photos taken for the tests
+test-photos/
