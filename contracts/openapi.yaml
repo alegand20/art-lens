@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Art Lens API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Shared contract between the mobile app, the edge node and the cloud backend.
 
@@ -58,6 +58,9 @@ paths:
       tags: [cloud]
       operationId: listNodes
       summary: Registry of the edge nodes. The app picks one by geography.
+      description: |
+        The number of nodes is variable: a node appears here as soon as it registers. Clients must not
+        assume a fixed number of nodes, a fixed `node_id` or a fixed address.
       responses:
         "200":
           description: Known nodes. The app must still check the health of the chosen node.
@@ -66,6 +69,7 @@ paths:
               schema: { $ref: "#/components/schemas/NodeList" }
               examples:
                 one_node: { externalValue: fixtures/nodes.json }
+                several_nodes: { externalValue: fixtures/nodes_multiple.json }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
@@ -289,11 +293,55 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/nodes/{node_id}:
+    put:
+      tags: [cloud]
+      operationId: registerNode
+      summary: Registration of an edge node, called by the edge at every start before the first sync.
+      description: |
+        The node says who it is, which area it covers and where it can be reached. Repeating the call
+        does not create duplicates: it replaces `center`, `radius_m` and `base_url`, and it does not
+        change `enabled` or delete artworks from the global catalogue.
+
+        The cloud saves the node and answers at once. It assigns to the node the artworks of the global
+        catalogue that are in its area. Areas can overlap: the same artwork can be in several nodes, and
+        a new node never takes artworks away from the others.
+
+        If the artworks are fewer than a minimum configured in the cloud, it searches for the missing
+        ones outside this request. The node never waits for this work: it gets the artworks with the
+        normal sync, as soon as they are ready.
+      security:
+        - nodeToken: []
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/NodeId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeRegistration" }
+            examples:
+              new_node: { externalValue: fixtures/node_registration.json }
+      responses:
+        "204": { description: Registered or updated. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/nodes/{node_id}/sync:
     post:
       tags: [cloud]
       operationId: syncNode
       summary: Heartbeat and catalogue synchronization, called by the edge every 30 s or so.
+      description: |
+        With `applied_version: null` the answer is always `unchanged: false`. While the catalogue of a
+        new node is still empty, the answer is `catalog_version: 0` with an empty list; the version
+        grows as artworks are added.
+
+        404 means that the node is not registered: it calls `PUT /v1/nodes/{node_id}` and syncs again.
       security:
         - nodeToken: []
       parameters:
@@ -320,6 +368,7 @@ paths:
               examples:
                 unchanged: { externalValue: fixtures/sync_unchanged.json }
                 changed: { externalValue: fixtures/sync_changed.json }
+                new_node_still_empty: { externalValue: fixtures/sync_empty.json }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -355,7 +404,9 @@ components:
     nodeToken:
       type: http
       scheme: bearer
-      description: Secret of a single edge node, stored outside the code.
+      description: |
+        Secret of a single edge node, stored outside the code. The cloud creates it before the node is
+        started for the first time. It is valid only for its own `node_id`, otherwise the answer is 403.
 
   parameters:
     ImageId:
@@ -528,7 +579,9 @@ components:
             - $ref: "#/components/schemas/WebImage"
             - type: "null"
         node_id:
-          description: Node in charge of the artwork, null when there is none.
+          description: |
+            Among the nodes whose area contains the artwork, the one with the closest centre; null when
+            there is none. Informative only: every node that covers the artwork has a copy.
           anyOf:
             - $ref: "#/components/schemas/NodeId"
             - type: "null"
@@ -571,11 +624,19 @@ components:
         radius_m: { type: number, exclusiveMinimum: 0 }
         base_url: { type: string, format: uri, description: Stable Tailscale address of the node. }
         last_seen:
-          description: Last sync, null if the node never connected.
+          description: Last sync, null before the first one.
           anyOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
         enabled: { type: boolean }
+    NodeRegistration:
+      type: object
+      description: Data that the node reads from its own configuration.
+      required: [center, radius_m, base_url]
+      properties:
+        center: { $ref: "#/components/schemas/Point" }
+        radius_m: { type: number, exclusiveMinimum: 0 }
+        base_url: { type: string, format: uri, description: Stable Tailscale address of the node. }
     NodeList:
       type: object
       required: [nodes]

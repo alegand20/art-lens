@@ -1,0 +1,37 @@
+{
+  "nodes": [
+    {
+      "node_id": "rome",
+      "center": {
+        "lat": 41.9,
+        "lon": 12.5
+      },
+      "radius_m": 10000,
+      "base_url": "https://edge-rome.example.org",
+      "last_seen": "2026-12-27T10:00:00Z",
+      "enabled": true
+    },
+    {
+      "node_id": "new-york",
+      "center": {
+        "lat": 40.758,
+        "lon": -73.9855
+      },
+      "radius_m": 10000,
+      "base_url": "https://edge-new-york.example.org",
+      "last_seen": "2026-12-27T10:00:00Z",
+      "enabled": true
+    },
+    {
+      "node_id": "singapore",
+      "center": {
+        "lat": 1.3521,
+        "lon": 103.8198
+      },
+      "radius_m": 10000,
+      "base_url": "https://edge-singapore.example.org",
+      "last_seen": null,
+      "enabled": true
+    }
+  ]
+}

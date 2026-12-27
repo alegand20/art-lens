@@ -1,0 +1,8 @@
+{
+  "center": {
+    "lat": 1.3521,
+    "lon": 103.8198
+  },
+  "radius_m": 10000,
+  "base_url": "https://edge-singapore.example.org"
+}

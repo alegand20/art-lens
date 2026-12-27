@@ -71,5 +71,7 @@ crash.log
 
 # Local project notes, never published
 local/
+.local/
+ARCHITECTURE*.md
 CLAUDE.local.md
 .claude/settings.local.json
