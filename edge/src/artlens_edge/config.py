@@ -1,0 +1,63 @@
+"""Configuration of the node, read from environment variables."""
+
+import os
+from collections.abc import Mapping
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, AnyHttpUrl, BaseModel, ConfigDict, Field, SecretStr, TypeAdapter, ValidationError
+
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+
+_url = TypeAdapter(AnyHttpUrl)
+
+
+def _base_url(value: str) -> str:
+    """Check the address and remove the final slash, so that `/v1/...` can be appended."""
+    try:
+        url = _url.validate_python(value)
+    except ValidationError:
+        raise ValueError("must be an http or https address") from None
+    # These addresses are logged and sent to the other tiers.
+    if url.username or url.password or url.query or url.fragment:
+        raise ValueError("must not contain credentials, query or fragment")
+    return str(url).rstrip("/")
+
+
+BaseUrl = Annotated[str, AfterValidator(_base_url)]
+
+
+class ConfigError(Exception):
+    """The configuration is not usable. The message never contains the values."""
+
+
+class Settings(BaseModel):
+    """The aliases are the names of the environment variables."""
+
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    # `\Z` and not `$`, which would accept a final newline.
+    node_id: str = Field(alias="NODE_ID", pattern=r"^[a-z0-9-]+\z")
+    center_lat: Latitude = Field(alias="NODE_LAT")
+    center_lon: Longitude = Field(alias="NODE_LON")
+    radius_m: float = Field(alias="NODE_RADIUS_M", gt=0, allow_inf_nan=False)
+    base_url: BaseUrl = Field(alias="NODE_BASE_URL")
+    node_token: SecretStr = Field(alias="NODE_TOKEN", min_length=1)
+    cloud_url: BaseUrl = Field(alias="CLOUD_URL")
+    # No default: the test mode must always be a visible choice.
+    auth_mode: Literal["test", "firebase"] = Field(alias="AUTH_MODE")
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(alias="LOG_LEVEL", default="INFO")
+
+
+def load_settings(env: Mapping[str, str] | None = None) -> Settings:
+    """Read the settings. An empty variable counts as missing."""
+    source = os.environ if env is None else env
+    values = {name: value.strip() for name, value in source.items() if value.strip()}
+    try:
+        return Settings.model_validate(values)
+    except ValidationError as error:
+        problems = []
+        for item in error.errors(include_input=False, include_url=False, include_context=False):
+            name = str(item["loc"][0])
+            problems.append(f"{name}: {'missing' if item['type'] == 'missing' else item['msg']}")
+        raise ConfigError("\n".join(problems)) from None
