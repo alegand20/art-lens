@@ -27,6 +27,9 @@ class LocalCatalog(
     val isComplete: Boolean = totalInRadius <= cards.size,
 ) {
     val isComparable: Boolean get() = embeddingVersion == ImageEmbedder.VERSION
+
+    /** The nodes of the mocks have this name. The real ones never do. */
+    val isMock: Boolean get() = nodeId.startsWith("mock")
 }
 
 /** The edge is the source, the database is a copy of the last downloaded area. */

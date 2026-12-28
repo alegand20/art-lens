@@ -102,7 +102,7 @@ abstract class CatalogDao {
 /** Copies of what the edge and the cloud have. */
 @Database(
     entities = [CatalogEntity::class, ArtworkEntity::class, ReferenceEntity::class, NodeEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class CatalogDatabase : RoomDatabase() {

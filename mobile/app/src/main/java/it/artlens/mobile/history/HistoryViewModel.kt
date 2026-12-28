@@ -1,0 +1,58 @@
+package it.artlens.mobile.history
+
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import it.artlens.mobile.auth.accounts
+import it.artlens.mobile.network.ApiException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * @property items null until the database is read.
+ * @property upToDate false when the cloud did not answer: then [items] are only the ones of this phone.
+ */
+data class HistoryUiState(val items: List<HistoryItem>? = null, val refreshing: Boolean = false, val upToDate: Boolean = true)
+
+class HistoryViewModel(application: Application) : AndroidViewModel(application) {
+    private val history = appHistory(application)
+    private val exchange = MutableStateFlow(HistoryUiState())
+    private var refreshing: Job? = null
+
+    /** It follows the user: after a sign-out nobody sees the entries of the previous one. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<HistoryUiState> = accounts.user
+        .flatMapLatest { user -> if (user == null) flowOf(null) else history.observe(user.id) }
+        .combine(exchange) { items, exchange -> exchange.copy(items = items) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), HistoryUiState())
+
+    fun refresh() {
+        val user = accounts.user.value ?: return
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch {
+            exchange.value = HistoryUiState(refreshing = true)
+            val done = try {
+                history.refresh(user.id)
+                true
+            } catch (e: ApiException) {
+                Log.w(TAG, "history not updated: ${e.message}")
+                false
+            }
+            exchange.value = HistoryUiState(upToDate = done)
+        }
+    }
+
+    private companion object {
+        const val TAG = "History"
+    }
+}

@@ -1,6 +1,9 @@
 package it.artlens.mobile.nodes
 
 import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.history.HistoryEntryDto
+import it.artlens.mobile.history.HistoryPageDto
+import it.artlens.mobile.history.toRequestJson
 import it.artlens.mobile.network.ApiClient
 import it.artlens.mobile.network.decode
 import it.artlens.mobile.search.RecognitionResultDto
@@ -11,8 +14,10 @@ import it.artlens.mobile.search.toAnswer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
@@ -66,6 +71,24 @@ class CloudApi(
             it.decode<RecognitionResultDto>().toAnswer(request, isMock)
         }
     }
+
+    /** Repeating it replaces the entry. */
+    suspend fun saveHistoryEntry(requestId: String, entry: HistoryEntryDto) {
+        val body = entry.toRequestJson().toRequestBody("application/json".toMediaType())
+        api.execute(Request.Builder().url(historyUrl(requestId)).put(body), SHORT_TIMEOUT) { }
+    }
+
+    /** It succeeds also when the entry does not exist. */
+    suspend fun removeHistoryEntry(requestId: String) =
+        api.execute(Request.Builder().url(historyUrl(requestId)).delete(), SHORT_TIMEOUT) { }
+
+    /** @param cursor of the previous page, null for the most recent entries. */
+    suspend fun history(cursor: String?): HistoryPageDto {
+        val url = api.url("v1/history").apply { cursor?.let { addQueryParameter("cursor", it) } }.build()
+        return api.execute(Request.Builder().url(url), SHORT_TIMEOUT) { it.decode<HistoryPageDto>() }
+    }
+
+    private fun historyUrl(requestId: String) = api.url("v1/history").addPathSegment(requestId).build()
 
     private fun Double.rounded(): String = BigDecimal(this).setScale(3, RoundingMode.HALF_UP).toPlainString()
 

@@ -1,5 +1,6 @@
 package it.artlens.mobile.testscreen
 
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
@@ -11,12 +12,18 @@ import kotlin.time.measureTimedValue
 
 data class RankedArtwork(val artworkId: String, val name: String, val similarity: Float)
 
+/**
+ * @property bestCard card of the first artwork of [ranking], for the history.
+ * @property mock true when the catalogue comes from a mock.
+ */
 data class PhotoReport(
     val ranking: List<RankedArtwork>,
     val decision: LocalDecision,
     val openTime: Duration,
     val embedTime: Duration,
     val compareTime: Duration,
+    val bestCard: ArtworkCardDto? = null,
+    val mock: Boolean = false,
 ) {
     val totalTime: Duration get() = openTime + embedTime + compareTime
 
@@ -45,6 +52,8 @@ class PhotoRecognizer(private val embedder: ImageEmbedder) {
             openTime = input.duration,
             embedTime = vector.duration,
             compareTime = ranking.duration,
+            bestCard = ranking.value.firstOrNull()?.let { best -> catalog.cards.find { it.artworkId == best.artworkId } }?.toCard(),
+            mock = catalog.isMock,
         )
     }
 }

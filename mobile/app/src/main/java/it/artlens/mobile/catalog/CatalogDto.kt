@@ -22,10 +22,31 @@ data class ArtworkDto(
     /** A string and not an enum, so that a new type does not make the whole catalogue unreadable. */
     val type: String,
     val location: PointDto?,
+    @SerialName("verification_status") val verificationStatus: String,
     val sources: List<SourceDto>,
     val image: WebImageDto?,
+    @SerialName("node_id") val nodeId: String?,
     val revision: Int,
     val references: List<ReferenceDto>,
+) {
+    fun toCard() = ArtworkCardDto(
+        artworkId, name, description, type, location, verificationStatus, sources, image, nodeId, revision,
+    )
+}
+
+/** The whole card without references: in the results and in the history. A proposal may have no description and sources. */
+@Serializable
+data class ArtworkCardDto(
+    @SerialName("artwork_id") val artworkId: String,
+    val name: String,
+    val description: String?,
+    val type: String,
+    val location: PointDto?,
+    @SerialName("verification_status") val verificationStatus: String,
+    val sources: List<SourceDto>,
+    val image: WebImageDto?,
+    @SerialName("node_id") val nodeId: String?,
+    val revision: Int,
 )
 
 @Serializable

@@ -72,6 +72,9 @@ For the photos the mock cloud has `--photo unknown` (or `uncertain`, `unavailabl
 search and `--busy 2` to refuse the first two photos. To try an edge that did not wait for the cloud, start the edge with
 `--photo cloud_timeout` and the cloud with `--edge-photos 10`: the outcome is ready 10 seconds after the first question.
 
+The mock cloud keeps the history of each user only in memory: when it stops, the history is empty. `--history 503` (or
+`401`, `400`) makes only the history fail, `--history-page 2` gives it in pages of 2 entries.
+
 Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
 `http` except towards `localhost` in the debug version.
 
@@ -94,6 +97,8 @@ the edge, `edge/README.md`, is on the branch `edge` until it is merged.
 
 Tried on 28 December 2026 with an Oppo A72 and a Mac: account accepted, drawing recognized by the edge, another photo
 passed on to the mock cloud. The sample catalogue contains only drawings, so this says nothing about real artworks.
+
+The mock cloud of the edge has no history: the entries stay on the phone as "Da inviare al cloud".
 
 An answer of the mock cloud shows "CLOUD FINTO" also when it comes through the edge.
 
@@ -130,7 +135,7 @@ For the photos see "How a photo is searched".
 - The edge sends at most the 50 closest artworks, but it also says how many there are (`total_in_radius`). When there are
   more, the list is incomplete: see "How the recognition works".
 
-Still missing: compass, address of the edge typed by hand, history.
+Still missing: compass, address of the edge typed by hand.
 
 ## How a photo is searched
 
@@ -179,6 +184,36 @@ These values are provisional. The code is in `search/PhotoSearch.kt`.
 
 More photos are sent one at a time. A photo is never saved: if the app is closed while waiting, it must be taken again.
 For gallery photos `captured_at` is the moment in which they are chosen, because the app does not read their date.
+
+## How the history works
+
+The history contains the artworks found by the user, never the photos nor the position. The phone saves each entry first
+in its database, then sends it to the cloud, so nothing is lost without network and the same history is on every phone.
+What was not sent is sent again when the app opens, at the next change or when the history is opened. Nothing is sent
+while the app is closed.
+
+| Case | What the app does |
+|---|---|
+| Recognized by phone, edge or cloud | Saves it |
+| "Forse è…" with a card | Saves it as `uncertain`, not confirmed |
+| Not found, or uncertain without a card | Saves nothing |
+| "Riprova" gives the real answer | Replaces the proposal, same `request_id`. Without an artwork the proposal is removed |
+| "Non è quest'opera", "Era la foto di un'immagine" | Removes the entry. The new search may save another one |
+| Fake position, photo of a picture, or artwork farther than 5 km (provisional) | Saves it as `image_only`: not a visit |
+| Entry removed without network | It disappears at once, the cloud is told later |
+| Entry changed while it is being sent | The last change wins |
+| The cloud refuses an entry (400) | It stays on this phone and is not sent again |
+| Entry removed from another phone | It disappears here too, when the history is updated |
+| The history arrives only in part | Nothing changes on the phone |
+| Another user signs in | Everybody sees and sends only their own entries |
+| Answer or catalogue of a mock | "Dati finti". It is never sent to a real cloud |
+
+The database is `history.db`, separate from the one of the catalogue: that one is deleted and downloaded again when its
+tables change, the history cannot be. Its tables are described in `app/schemas`; a change needs a Room migration.
+
+The screen is still a simple list. Images, sources and the button to remove an entry are missing.
+
+Tried on the emulator with the mock cloud and with the code of the real cloud running on the computer, not on Cloud Run.
 
 ## How the login works
 
@@ -297,6 +332,8 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
 | `UnconfirmedProposalTest` | When "Forse è…, non confermato" is shown | Computer |
+| `HistoryRepositoryTest`, `HistoryNoteTest` | What is saved, sending, removing, pages, errors, two users | Computer |
+| `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |
@@ -326,6 +363,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../network` | Token, times and errors, the same for edge and cloud. It stays in the final app |
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
+| `app/src/main/.../history` | Saved history and exchange with the cloud. The list is temporary, the rest stays |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |

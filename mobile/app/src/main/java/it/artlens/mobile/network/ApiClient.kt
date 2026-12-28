@@ -60,7 +60,7 @@ class ApiClient(
         return withContext(Dispatchers.IO) {
             try {
                 client.newCall(request.build()).executeAsync().use { response ->
-                    if (response.code == 200) read(response) else throw response.toException()
+                    if (response.code == 200 || response.code == 204) read(response) else throw response.toException()
                 }
             } catch (e: ApiException) {
                 throw e

@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.camera.CameraScreen
+import it.artlens.mobile.history.HistoryScreen
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Temporary screen to try the recognition on photos of the camera or of the gallery. It will not be part of the final app. */
@@ -45,6 +46,7 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(), viewModel::analyzeGallery)
     var cameraOpen by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
     // Also while the camera is open: the position must be ready at the shot.
     LifecycleStartEffect(viewModel) {
         viewModel.startFollowing()
@@ -59,6 +61,11 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
             },
             onClose = { cameraOpen = false },
         )
+        return
+    }
+
+    if (historyOpen) {
+        HistoryScreen(onClose = { historyOpen = false })
         return
     }
 
@@ -95,6 +102,7 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
                     onTestPlace = viewModel::useTestPlace,
                     onPermission = viewModel::startFollowing,
                     onRefresh = viewModel::refreshCatalog,
+                    onHistory = { historyOpen = true },
                 )
             }
             items(state.results, key = { it.number }) { ResultCard(it, actions) }
@@ -119,6 +127,7 @@ private fun Header(
     onTestPlace: (TestPlace?) -> Unit,
     onPermission: () -> Unit,
     onRefresh: () -> Unit,
+    onHistory: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
@@ -127,6 +136,7 @@ private fun Header(
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
         ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = !state.busy)
+        ActionButton("Cronologia", onHistory)
         if (state.analyzing) Text("Analisi in corso…")
     }
 }

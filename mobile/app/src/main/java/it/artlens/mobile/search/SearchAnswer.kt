@@ -1,5 +1,6 @@
 package it.artlens.mobile.search
 
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.network.ApiException
 
 /**
@@ -10,13 +11,13 @@ import it.artlens.mobile.network.ApiException
  */
 data class SearchAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Boolean) {
     sealed interface Outcome {
-        val artwork: FoundArtworkDto?
+        val artwork: ArtworkCardDto?
     }
 
-    data class Recognized(override val artwork: FoundArtworkDto) : Outcome
+    data class Recognized(override val artwork: ArtworkCardDto) : Outcome
 
     /** Never shown as certain. The proposal may be missing. */
-    data class Uncertain(override val artwork: FoundArtworkDto?) : Outcome
+    data class Uncertain(override val artwork: ArtworkCardDto?) : Outcome
 
     data object Unknown : Outcome {
         override val artwork = null

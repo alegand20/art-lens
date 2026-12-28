@@ -19,6 +19,8 @@ import it.artlens.mobile.catalog.CatalogRepository
 import it.artlens.mobile.catalog.EdgeApi
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.history.HistoryNote
+import it.artlens.mobile.history.appHistory
 import it.artlens.mobile.location.GoogleLocationSource
 import it.artlens.mobile.location.PositionStatus
 import it.artlens.mobile.location.PositionTracker
@@ -43,6 +45,7 @@ import it.artlens.mobile.search.uploadJpeg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,6 +119,20 @@ data class PhotoResult(
             is SearchState.Answered -> search.answer.outcome.artwork?.let { ArtworkName(it.artworkId, it.name) }
             else -> unconfirmed
         }
+
+    /** The same artwork, with its card. Null when nothing must be in the history. */
+    fun toHistoryNote(): HistoryNote? {
+        if (request == null) return null
+        if (search is SearchState.Answered) {
+            val outcome = search.answer.outcome
+            val card = outcome.artwork ?: return null
+            val confirmed = outcome is SearchAnswer.Recognized
+            return HistoryNote(request.requestId, card, confirmed, search.answer.resolvedBy, request.area, search.answer.mock)
+        }
+        if (shownArtwork == null) return null
+        val card = report?.bestCard ?: return null
+        return HistoryNote(request.requestId, card, confirmed = search == null, "mobile", request.area, report.mock)
+    }
 }
 
 data class RecognitionTestUiState(
@@ -149,6 +166,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private val cloud = CloudApi(BuildConfig.CLOUD_URL.toHttpUrl(), client, token = token)
     private val directory = NodeDirectory(cloud, database.nodes(), ::now)
     private val photoSearch = PhotoSearch(cloud, ::edge, ::nodeFailed)
+    private val history = appHistory(application)
     private val repository = CatalogRepository(database.catalog(), ::edge)
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
@@ -205,6 +223,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
 
     /** While the screen is visible. Call it again after a change of the permission. */
     fun startFollowing() {
+        sendHistory()
         following?.cancel()
         following = viewModelScope.launch {
             launch { tracker.run() }
@@ -328,6 +347,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
             photos.forEachIndexed { index, photo ->
                 val result = analyzeOne(index + 1, photo, recognizer, area, direct, capturedAt)
                 _state.update { it.copy(results = it.results + result) }
+                if (result.shownArtwork != null) updateHistory(result.number)
             }
             _state.update { it.copy(analyzing = false) }
             // After all the local results, not to slow them down.
@@ -357,13 +377,52 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     /** Also when the phone recognized it. After the first tap nothing is shown, so a second one does nothing. */
     fun refuseArtwork(number: Int) {
         val result = result(number) ?: return
-        search(number, result.request?.without(result.shownArtwork ?: return) ?: return)
+        val request = result.request ?: return
+        val refused = result.shownArtwork ?: return
+        forgetInHistory(request.requestId)
+        search(number, request.without(refused))
     }
 
     /** The user forgot to turn "Dal vivo" off. */
     fun declarePicture(number: Int) {
         val request = result(number)?.request ?: return
-        if (request.mode == CaptureMode.ON_SITE) search(number, request.asPicture())
+        if (request.mode != CaptureMode.ON_SITE) return
+        forgetInHistory(request.requestId)
+        search(number, request.asPicture())
+    }
+
+    /** The history has what the screen shows for this photo: a better answer replaces the proposal, no artwork removes it. */
+    private suspend fun updateHistory(number: Int) {
+        val userId = user.value?.id ?: return
+        val result = result(number) ?: return
+        val requestId = result.request?.requestId ?: return
+        // A new photo closes the old searches, but what they found must not be lost.
+        withContext(NonCancellable) {
+            val note = result.toHistoryNote()
+            if (note != null) history.save(userId, note) else history.remove(userId, requestId)
+        }
+        sendHistory()
+    }
+
+    /** The answer was wrong, and the new search has another `request_id`. */
+    private fun forgetInHistory(requestId: String) {
+        val userId = user.value?.id ?: return
+        viewModelScope.launch {
+            history.remove(userId, requestId)
+            sendHistory()
+        }
+    }
+
+    /** What is not sent now stays on the phone until the next time. */
+    private fun sendHistory() {
+        val userId = user.value?.id ?: return
+        viewModelScope.launch {
+            try {
+                history.send(userId)
+            } catch (e: ApiException) {
+                Log.w(TAG, "history not sent: ${e.message}")
+            }
+        }
     }
 
     private fun result(number: Int): PhotoResult? = _state.value.results.find { it.number == number }
@@ -387,6 +446,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                 SearchState.Failed("la foto non è leggibile", canRetry = false, failure = null)
             }
             change(number) { it.copy(search = outcome) }
+            updateHistory(number)
         }
     }
 

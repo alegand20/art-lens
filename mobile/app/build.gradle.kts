@@ -45,6 +45,9 @@ android {
     }
 }
 
+// The tables of the history are written in schemas/, to change them later without losing the entries.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

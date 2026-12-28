@@ -1,6 +1,6 @@
 package it.artlens.mobile.search
 
-import it.artlens.mobile.catalog.SourceDto
+import it.artlens.mobile.catalog.ArtworkCardDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -28,17 +28,7 @@ data class RecognitionResultDto(
     @SerialName("request_id") val requestId: String,
     val status: String,
     @SerialName("resolved_by") val resolvedBy: String?,
-    val artwork: FoundArtworkDto?,
-)
-
-/** Unlike the ones of the catalogue, it may be a proposal without description and sources. */
-@Serializable
-data class FoundArtworkDto(
-    @SerialName("artwork_id") val artworkId: String,
-    val name: String,
-    val description: String?,
-    @SerialName("verification_status") val verificationStatus: String,
-    val sources: List<SourceDto>,
+    val artwork: ArtworkCardDto?,
 )
 
 @Serializable
