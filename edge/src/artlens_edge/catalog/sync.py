@@ -2,10 +2,13 @@
 
 import asyncio
 import logging
+import time
 
 from ..cloud import CloudClient, CloudError, NodeNotRegistered
 from ..logs import log
-from .store import Catalog, CatalogStore
+from ..vision.images import UnreadableImage
+from .models import SyncAnswer
+from .store import CatalogStore, references_of
 
 # 1 = CPU only. The hardware check arrives with the recognition model.
 _COMPUTE_LEVEL = 1
@@ -62,26 +65,32 @@ class Synchronizer:
 
         if answer.unchanged:
             return
-        catalog = Catalog(answer.catalog_version, tuple(answer.artworks))
-        if catalog != self._store.current:  # An empty node receives the same empty list every time.
-            await self._apply(catalog)
-        self._applied_version = catalog.version
+        current = self._store.current
+        # An empty node receives the same empty list every time.
+        if (answer.catalog_version, tuple(answer.artworks)) != (current.version, current.artworks):
+            await self._apply(answer)
+        self._applied_version = answer.catalog_version
 
     async def _register(self) -> None:
         await self._cloud.register(_COMPUTE_LEVEL)
         self._registered = True
         log("node_registered", compute_level=_COMPUTE_LEVEL)
 
-    async def _apply(self, catalog: Catalog) -> None:
+    async def _apply(self, answer: SyncAnswer) -> None:
         """Prepare everything first. If something fails, the previous version stays in use."""
         downloaded = 0
-        for reference in catalog.references():
+        for reference in references_of(answer.artworks):
             path = self._store.image_path(reference.sha256)
             # Images already here are kept, also those of an attempt that failed halfway.
             if not path.is_file():
                 await self._cloud.download(reference.asset_path, reference.sha256, path)
                 downloaded += 1
-        # The embeddings for the phone and for the edge will be computed here, before the activation.
+        start = time.perf_counter()
+        try:
+            catalog = await asyncio.to_thread(self._store.prepare, answer.catalog_version, answer.artworks)
+        except UnreadableImage as error:
+            raise CloudError(f"invalid catalogue, image {error}") from None
+        preparation_ms = round((time.perf_counter() - start) * 1000)
 
         previous = {artwork.artwork_id for artwork in self._store.current.artworks}
         received = {artwork.artwork_id for artwork in catalog.artworks}
@@ -93,4 +102,5 @@ class Synchronizer:
             added=len(received - previous),
             removed=len(previous - received),
             downloaded_images=downloaded,
+            preparation_ms=preparation_ms,
         )

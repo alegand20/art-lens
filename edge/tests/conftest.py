@@ -1,7 +1,8 @@
 from typing import Annotated
 
 import pytest
-from fastapi import Depends, FastAPI, Query
+from fake_model import FakeModel
+from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from artlens_edge.api.app import create_app
@@ -27,20 +28,12 @@ def env(tmp_path) -> dict[str, str]:
 
 @pytest.fixture
 def app(env) -> FastAPI:
-    """The real app, plus stand-ins for the endpoints of the next phases."""
-    app = create_app(load_settings(env))
+    """The real app, plus a stand-in for the endpoint of the next phase."""
+    app = create_app(load_settings(env), FakeModel())
 
-    @app.get("/v1/artworks")
-    async def artworks(
-        lat: Annotated[float, Query(ge=-90, le=90)],
-        lon: Annotated[float, Query(ge=-180, le=180)],
-        user: Annotated[User, Depends(current_user)],
-    ) -> dict[str, str]:
+    @app.get("/v1/user")
+    async def user_id(user: Annotated[User, Depends(current_user)]) -> dict[str, str]:
         return {"user_id": user.user_id}
-
-    @app.get("/v1/references/{image_id}/thumbnail")
-    async def thumbnail(image_id: str) -> None:
-        raise ApiError("not_found", "Unknown image")
 
     @app.post("/v1/recognize")
     async def recognize(code: str) -> None:

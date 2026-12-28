@@ -3,8 +3,8 @@
 The edge node keeps the catalogue of one area and recognizes the photos that the phone cannot solve alone.
 The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
-**Status:** the node registers itself in the cloud and keeps its catalogue up to date. The only endpoint for
-the app is still `GET /v1/health`.
+**Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
+artworks with their embeddings. The recognition on the edge is not available yet.
 
 ## Start
 
@@ -20,6 +20,23 @@ docker compose --profile mock up --build
 Check it: <http://localhost:8000/v1/health> answers `{"status":"ok","api_version":"v1"}`.
 
 If a value is missing or wrong, the node stops and says which one.
+
+## Endpoints
+
+| Request | Answer |
+|---|---|
+| `GET /v1/health` | The node is up. The only one without a user token |
+| `GET /v1/artworks?lat=..&lon=..` | Nearby artworks from the closest, with the embeddings for the phone |
+| `GET /v1/references/{image_id}/thumbnail` | Small JPEG preview |
+
+```sh
+curl -H "Authorization: Bearer test-alice" "http://localhost:8000/v1/artworks?lat=41.8902&lon=12.4922"
+```
+
+The embeddings follow the recipe `dinov2s-224-v1` of the contract, with the same model file as the app. The node
+computes them on the processor when an image arrives, before the new catalogue is in use, and saves them.
+`tests/data/phone_sample.json` comes from a real phone: a test checks that this computer gets the same result
+(similarity of at least 0.99). Run the tests once on every computer that hosts a node.
 
 ## Catalogue
 
@@ -83,6 +100,8 @@ positions are never logged.
 | `src/artlens_edge/auth/` | User tokens |
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
+| `src/artlens_edge/vision/` | Images and embeddings |
+| `models/` | Model files |
 | `mock_cloud/` | Mock of the cloud, only for development |
 | `tests/` | Automatic tests |
 

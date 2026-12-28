@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from contract import check_schema
+from fake_model import FakeModel
 from fastapi.testclient import TestClient
 from mock_server import SAMPLE, MockServer, wait_until
 
@@ -53,11 +54,14 @@ class Node:
         self.settings = load_settings(env)
         self._interval_s = interval_s
         self._client: CloudClient | None = None
+        self.model = FakeModel()
 
     async def restart(self) -> None:
         await self.stop()
         self._client = CloudClient(self.settings)
-        self.store = CatalogStore(self.settings.data_dir, self.settings.node_id, self.settings.cloud_url)
+        self.store = CatalogStore(
+            self.settings.data_dir, self.settings.node_id, self.settings.cloud_url, self.model
+        )
         self.synchronizer = Synchronizer(self._client, self.store, self._interval_s)
 
     async def stop(self) -> None:
@@ -78,11 +82,17 @@ class Node:
     def files(self) -> list[Path]:
         return sorted((self.settings.data_dir / "images").iterdir())
 
+    def saved_embeddings(self) -> dict[str, bytes]:
+        with closing(sqlite3.connect(self.settings.data_dir / "catalog.db")) as db:
+            return dict(db.execute("SELECT sha256, embedding FROM embeddings"))
+
     def check_files(self) -> None:
-        """On disk there are exactly the images of the catalogue, with the right content."""
+        """On disk there are exactly the images and the embeddings of the catalogue, with the right content."""
         hashes = {reference.sha256 for reference in self.store.current.references()}
         assert {path.name for path in self.files()} == {f"{name}.jpg" for name in hashes}
         assert all(sha256(path.read_bytes()).hexdigest() == path.stem for path in self.files())
+        expected = {path.stem: FakeModel(self.model.version).embed(path.read_bytes()) for path in self.files()}
+        assert self.saved_embeddings() == self.store.current.phone_embeddings == expected
 
 
 @pytest.fixture
@@ -150,6 +160,7 @@ async def test_a_removed_artwork_disappears_with_its_images(node, mock):
     mock.hidden.update(ROME)
     await node.sync()
     assert (node.version, node.artworks, node.files()) == (3, [], [])
+    node.check_files()
 
 
 async def test_only_new_or_changed_images_are_downloaded(node, mock):
@@ -265,6 +276,66 @@ async def test_a_missing_file_is_downloaded_again(node, mock):
     node.check_files()
 
 
+async def test_only_the_missing_embeddings_are_computed(node, mock):
+    mock.hidden.add(TEMPLE)
+    await node.sync()
+    assert node.model.calls == 4
+    mock.hidden.clear()
+    await node.sync()
+    assert node.model.calls == 6
+    await node.restart()
+    assert (node.model.calls, node.version) == (6, 2)
+    node.check_files()
+
+
+async def test_an_interrupted_preparation_continues_from_where_it_was(node, mock, monkeypatch):
+    original = FakeModel.embed
+
+    def stop_at_the_fourth(self, image):
+        if self.calls == 3:
+            raise RuntimeError("switched off")
+        return original(self, image)
+
+    monkeypatch.setattr(FakeModel, "embed", stop_at_the_fourth)
+    with pytest.raises(RuntimeError, match="switched off"):
+        await node.sync()
+    assert (node.version, len(node.saved_embeddings())) == (None, 3)
+    monkeypatch.undo()
+    await node.restart()
+    await node.sync()
+    assert (node.model.calls, node.artworks) == (6, ROME)
+    node.check_files()
+
+
+async def test_with_a_new_recipe_all_the_embeddings_are_computed_again(node, server):
+    await node.sync()
+    before = node.store.current.phone_embeddings
+    server.stop()  # The images on disk are enough.
+    node.model = FakeModel("another-recipe")
+    await node.restart()
+    assert (node.model.calls, node.version, node.artworks) == (6, 1, ROME)
+    after = node.store.current.phone_embeddings
+    assert before.keys() == after.keys() and not set(before.values()) & set(after.values())
+    await node.restart()
+    assert node.model.calls == 6
+    server.start()
+
+
+async def test_an_image_that_cannot_be_read_is_refused(node, mock):
+    mock.hidden.add(TEMPLE)
+    await node.sync()
+    before = node.store.current
+    mock.hidden.clear()
+    mock.replace_image("temple-02", b"right hash, but not an image")
+    with pytest.raises(CloudError, match="temple-02: the image cannot be read"):
+        await node.sync()
+    assert node.store.current is before
+    mock.replace_image("temple-02", (SAMPLE / "tower-01.jpg").read_bytes())
+    await node.sync()
+    assert node.artworks == ROME
+    node.check_files()
+
+
 async def test_the_activation_is_all_or_nothing(node, mock):
     mock.hidden.add(TEMPLE)
     await node.sync()
@@ -329,7 +400,7 @@ def events(capsys) -> list[dict]:
 def test_the_service_starts_without_cloud_and_recovers_alone(env, server, capsys):
     setup_logs("rome", "INFO")
     server.stop()
-    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}))
+    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
     with TestClient(app) as client:
         time.sleep(0.3)
         assert client.get("/v1/health").status_code == 200
@@ -388,7 +459,7 @@ def test_unexpected_problems_do_not_stop_the_synchronization(env, server, monkey
         raise OSError("no space left")
 
     monkeypatch.setattr(CatalogStore, "activate", full_disk)
-    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}))
+    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
     with TestClient(app):
         time.sleep(0.5)
         monkeypatch.undo()

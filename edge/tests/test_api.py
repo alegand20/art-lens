@@ -21,7 +21,8 @@ def test_missing_or_invalid_token(client, header):
 
 
 def test_valid_token(client, auth):
-    assert client.get("/v1/artworks", params=POSITION, headers=auth).json() == {"user_id": "alice"}
+    assert client.get("/v1/artworks", params=POSITION, headers=auth).status_code == 200
+    assert client.get("/v1/user", headers=auth).json() == {"user_id": "alice"}
 
 
 @pytest.mark.parametrize("params", [{}, {"lat": 41.89}, {"lat": 95.123, "lon": 12.49}, {"lat": "x", "lon": 12.49}])
@@ -32,8 +33,8 @@ def test_invalid_data_is_400_and_not_422(client, auth, params):
     assert "95.123" not in response.text
 
 
-def test_missing_resource(client):
-    response = client.get("/v1/references/unknown/thumbnail")
+def test_missing_resource(client, auth):
+    response = client.get("/v1/references/unknown/thumbnail", headers=auth)
     check_error(response, 404, "not_found")
     check_response("get", "/v1/references/{image_id}/thumbnail", response)
 
