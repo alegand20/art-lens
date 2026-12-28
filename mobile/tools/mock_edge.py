@@ -10,6 +10,7 @@ It answers as in the API contract. It only logs whether a token is there: it nev
     python3 tools/mock_edge.py                            normal answers
     python3 tools/mock_edge.py --photo unknown            another answer to the photos, see PHOTO_CASES
     python3 tools/mock_edge.py --photo-delay 10           it answers to the photos after 10 seconds
+    python3 tools/mock_edge.py --max-artworks 1           it sends fewer artworks than the ones nearby, as in a museum
     python3 tools/mock_edge.py --status 503               always an error, also 401 and 429
     python3 tools/mock_edge.py --embedding-version other  catalogue made with another model
 
@@ -89,7 +90,7 @@ def distance_m(lat: float, lon: float, point: dict) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(half))
 
 
-def nearby(query: dict[str, list[str]], embedding_version: str) -> dict:
+def nearby(query: dict[str, list[str]], embedding_version: str, max_artworks: int) -> dict:
     """Raises KeyError or ValueError when a parameter is missing or wrong."""
     lat, lon = float(query["lat"][0]), float(query["lon"][0])
     radius_m, limit = float(query.get("radius_m", ["300"])[0]), int(query.get("limit", ["50"])[0])
@@ -102,13 +103,14 @@ def nearby(query: dict[str, list[str]], embedding_version: str) -> dict:
         "catalog_version": 1,
         "embedding_version": embedding_version,
         "total_in_radius": len(found),
-        "artworks": found[:limit],
+        "artworks": found[: min(limit, max_artworks)],
     }
 
 
 class Handler(BaseHTTPRequestHandler):
     status = 200
     embedding_version = CATALOG["embedding_version"]
+    max_artworks = 50
     photo_case = "recognized"
     photo_delay = 0.0
 
@@ -120,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, {"status": "ok", "api_version": "v1"})
         elif url.path == "/v1/artworks":
             try:
-                self.answer(200, nearby(parse_qs(url.query), self.embedding_version))
+                self.answer(200, nearby(parse_qs(url.query), self.embedding_version, self.max_artworks))
             except (KeyError, ValueError):
                 self.fail(400)
         else:
@@ -208,9 +210,10 @@ def main() -> None:
     parser.add_argument("--photo", choices=PHOTO_CASES, default="recognized", help="answer to every photo")
     parser.add_argument("--photo-delay", type=float, default=0, metavar="SECONDS", help="wait before that answer")
     parser.add_argument("--embedding-version", default=CATALOG["embedding_version"])
+    parser.add_argument("--max-artworks", type=int, default=50, metavar="N", help="artworks sent at most")
     args = parser.parse_args()
     Handler.status = args.status or 200
-    Handler.embedding_version = args.embedding_version
+    Handler.embedding_version, Handler.max_artworks = args.embedding_version, args.max_artworks
     Handler.photo_case, Handler.photo_delay = args.photo, args.photo_delay
     print(f"MOCK EDGE on http://localhost:{args.port}, {len(CATALOG['artworks'])} artworks. Ctrl+C to stop.", flush=True)
     print(f"MOCK EDGE answers to the photos: {args.photo}, invented, after {args.photo_delay:g} s", flush=True)

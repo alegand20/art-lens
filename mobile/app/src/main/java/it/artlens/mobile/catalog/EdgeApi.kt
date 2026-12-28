@@ -50,6 +50,13 @@ sealed class EdgeException(message: String, cause: Throwable? = null) : IOExcept
     class Refused(code: Int) : EdgeException("Request refused by the edge, HTTP $code")
 
     class InvalidAnswer(reason: String, cause: Throwable? = null) : EdgeException(reason, cause)
+
+    /** False when the edge compared the photo or the cloud is still doing it: they are more reliable than the phone. */
+    val nobodySearched: Boolean
+        get() = when (this) {
+            is CloudUnreachable, is StillSearching -> false
+            is Unreachable, is TooSlow, is NoToken, is Unauthorized, is Unavailable, is Refused, is InvalidAnswer -> true
+        }
 }
 
 /**

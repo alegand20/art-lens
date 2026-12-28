@@ -70,7 +70,15 @@ private fun Headline(result: PhotoResult) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         EdgeSearch.Cancelled -> Text("Ricerca annullata", style = style)
-        is EdgeSearch.Failed -> Text("Ricerca non completata: ${search.reason}", color = red, style = style)
+        is EdgeSearch.Failed -> {
+            val unconfirmed = result.unconfirmed
+            if (unconfirmed != null) Text("Forse è ${unconfirmed.name}, non confermato", style = style)
+            Text(
+                "Ricerca non completata: ${search.reason}",
+                color = red,
+                style = if (unconfirmed != null) MaterialTheme.typography.bodyMedium else style,
+            )
+        }
         is EdgeSearch.Answered -> {
             if (search.answer.mock) Text("EDGE FINTO: risposta inventata", color = red)
             Text(search.answer.outcome.text(), style = style)
@@ -148,5 +156,6 @@ private fun PhotoReport.outcomeText(): String = when (val outcome = decision) {
         LocalDecision.Reason.NO_CANDIDATES -> "nessun candidato"
         LocalDecision.Reason.WEAK_MATCH -> "somiglianza debole"
         LocalDecision.Reason.AMBIGUOUS -> "due opere simili"
+        LocalDecision.Reason.INCOMPLETE_LIST -> "sopra le soglie, ma qui vicino ci sono altre opere"
     }
 }

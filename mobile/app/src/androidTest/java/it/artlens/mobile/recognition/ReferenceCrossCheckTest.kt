@@ -36,7 +36,7 @@ class ReferenceCrossCheckTest {
             artwork.vectors.map { photo ->
                 val others = catalog.map { other -> ArtworkVectors(other.artworkId, other.vectors.filter { it !== photo }) }
                 val ranking = rankArtworks(photo, others)
-                val outcome = when (val decision = RecognitionDecision().decide(ranking)) {
+                val outcome = when (val decision = RecognitionDecision().decide(ranking, completeList = true)) {
                     is LocalDecision.AskEdge -> "ask_edge"
                     is LocalDecision.Recognized -> if (decision.artworkId == artwork.artworkId) "correct" else "WRONG"
                 }

@@ -157,6 +157,9 @@ private fun CatalogText(state: RecognitionTestUiState) {
                 "Opere salvate: ${catalog.cards.size}, immagini di riferimento: ${catalog.vectors.sumOf { it.vectors.size }}" +
                     state.nearby?.let { ". Vicine a te: ${it.size}" }.orEmpty(),
             )
+            if (!catalog.isComplete) {
+                Text("Ricevute ${catalog.cards.size} opere su ${catalog.totalInRadius}: il telefono non decide da solo.")
+            }
             state.nearby?.takeIf { it.size in 1..5 }?.let { Text(it.joinToString(), style = MaterialTheme.typography.bodySmall) }
             Text(
                 "Nodo ${catalog.nodeId}, versione ${catalog.catalogVersion}, scaricato ${catalog.downloadedAt}",

@@ -34,6 +34,7 @@ class CatalogDatabaseTest {
         dao.replace(rows(version = 1, "z", "a"))
         val saved = dao.read()!!
         assertEquals(1L, saved.catalog.catalogVersion)
+        assertEquals(312, saved.catalog.totalInRadius)
         assertEquals(listOf("z", "a"), saved.artworks.map { it.artwork.artworkId })
         assertArrayEquals(byteArrayOf(1, 2, 3), saved.artworks.first().references.single().vector)
     }
@@ -67,7 +68,7 @@ class CatalogDatabaseTest {
     }
 
     private fun rows(version: Long, vararg ids: String) = CatalogRows(
-        CatalogEntity("synthetic", version, "synthetic", "2026-12-27T10:00:05Z"),
+        CatalogEntity("synthetic", version, "synthetic", "2026-12-27T10:00:05Z", totalInRadius = 312),
         ids.mapIndexed { index, id ->
             ArtworkWithReferences(
                 ArtworkEntity(id, index, card = "{}"),

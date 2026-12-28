@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit
  * Catalogue saved on the phone, usable without network.
  *
  * @property cards from the closest artwork when it was downloaded.
+ * @property totalInRadius artworks that the edge has in the downloaded area, also the ones it did not send.
  * @property vectors empty when the edge uses another model: then every photo goes to the edge.
  */
 class LocalCatalog(
@@ -18,6 +19,9 @@ class LocalCatalog(
     val downloadedAt: String,
     val cards: List<ArtworkDto>,
     val vectors: List<ArtworkVectors>,
+    val totalInRadius: Int,
+    /** False when the edge has other artworks here: the right one may be missing, so the phone must not decide alone. */
+    val isComplete: Boolean = totalInRadius <= cards.size,
 ) {
     val isComparable: Boolean get() = embeddingVersion == ImageEmbedder.VERSION
 }
@@ -43,7 +47,7 @@ fun NearbyCatalogDto.toRows(downloadedAt: Instant): CatalogRows {
         throw EdgeException.InvalidAnswer("The catalogue contains the same artwork twice")
     }
     return CatalogRows(
-        CatalogEntity(nodeId, catalogVersion, embeddingVersion, downloadedAt.truncatedTo(ChronoUnit.SECONDS).toString()),
+        CatalogEntity(nodeId, catalogVersion, embeddingVersion, downloadedAt.truncatedTo(ChronoUnit.SECONDS).toString(), totalInRadius),
         artworks.mapIndexed { index, artwork ->
             val card = contractJson.encodeToString(artwork.copy(references = emptyList()))
             val references = if (comparable) artwork.references.distinctBy { it.imageId } else emptyList()
@@ -70,4 +74,5 @@ fun CatalogRows.toLocalCatalog() = LocalCatalog(
     vectors = artworks.map { row ->
         ArtworkVectors(row.artwork.artworkId, row.references.map { EmbeddingCodec.fromBytes(it.vector) })
     },
+    totalInRadius = catalog.totalInRadius,
 )

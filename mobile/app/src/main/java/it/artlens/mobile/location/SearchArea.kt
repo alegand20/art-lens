@@ -38,7 +38,8 @@ fun PhonePosition.searchArea(now: Duration): SearchArea? {
 fun LocalCatalog.within(area: SearchArea): LocalCatalog {
     val near = cards.filter { card -> card.location?.let { distanceM(area.center, it) <= area.radiusM } ?: false }
     val ids = near.mapTo(HashSet()) { it.artworkId }
-    return LocalCatalog(nodeId, catalogVersion, embeddingVersion, downloadedAt, near, vectors.filter { it.artworkId in ids })
+    val nearVectors = vectors.filter { it.artworkId in ids }
+    return LocalCatalog(nodeId, catalogVersion, embeddingVersion, downloadedAt, near, nearVectors, totalInRadius, isComplete)
 }
 
 /** @param from where the last catalogue was downloaded, null when nothing was downloaded since the app started. */

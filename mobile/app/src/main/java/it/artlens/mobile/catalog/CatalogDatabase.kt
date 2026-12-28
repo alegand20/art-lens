@@ -20,6 +20,8 @@ data class CatalogEntity(
     val embeddingVersion: String,
     /** UTC, ISO 8601. */
     val downloadedAt: String,
+    /** Also the artworks that the edge did not send, because it sends only the closest ones. */
+    val totalInRadius: Int,
     @PrimaryKey val id: Int = 0,
 )
 
@@ -95,7 +97,7 @@ abstract class CatalogDao {
     protected abstract suspend fun insertReferences(references: List<ReferenceEntity>)
 }
 
-@Database(entities = [CatalogEntity::class, ArtworkEntity::class, ReferenceEntity::class], version = 1, exportSchema = false)
+@Database(entities = [CatalogEntity::class, ArtworkEntity::class, ReferenceEntity::class], version = 2, exportSchema = false)
 abstract class CatalogDatabase : RoomDatabase() {
     abstract fun catalog(): CatalogDao
 }

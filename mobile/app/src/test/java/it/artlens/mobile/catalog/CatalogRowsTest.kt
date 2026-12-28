@@ -42,6 +42,14 @@ class CatalogRowsTest {
         assertTrue(answer.copy(artworks = emptyList()).toRows(now).toLocalCatalog().cards.isEmpty())
 
     @Test
+    fun `the list is complete only when the edge has no other artworks nearby`() {
+        assertTrue(answer.toRows(now).toLocalCatalog().isComplete)
+        val cut = answer.copy(totalInRadius = 3).toRows(now).toLocalCatalog()
+        assertFalse(cut.isComplete)
+        assertEquals(3, cut.totalInRadius)
+    }
+
+    @Test
     fun `one wrong vector refuses the whole answer`() {
         val artwork = answer.artworks.first()
         val broken = artwork.copy(references = artwork.references.map { it.copy(embeddingB64 = "AAAA") })

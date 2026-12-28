@@ -52,7 +52,8 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
 `--photo CASE` changes only the answer to the photos: `recognized` (default), `uncertain`, `unknown`, `processing`,
 `unauthorized`, `too_large`, `busy`, `unavailable`, `cloud_unavailable`, `cloud_timeout`, `other_request`, `not_json`.
-`--photo-delay 10` waits 10 seconds before it.
+`--photo-delay 10` waits 10 seconds before it. `--max-artworks 1` sends only the closest artwork: with "Colosseo", where
+there are 2, the list is incomplete, as in a big museum.
 
 ## How the catalogue works
 
@@ -61,12 +62,15 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
   download fails, the old catalogue stays. Without network only the last downloaded area is available.
 - If `embedding_version` is not the one of the app, the vectors are not saved and every photo must go to the edge.
 - A wrong vector refuses the whole answer.
+- The edge sends at most the 50 closest artworks, but it also says how many there are (`total_in_radius`). When there are
+  more, the list is incomplete: see "How the recognition works".
 
 Still missing: compass, choice of the node, direct calls to the cloud, history.
 
 ## How a photo is sent to the edge
 
-The phone tries first. The photo is sent, without asking, only if the phone is not sure or cannot compare. Phone and edge
+The phone tries first. The photo is sent, without asking, only if the phone is not sure, cannot compare or has an
+incomplete list. Phone and edge
 never search at the same time: the phone usually needs less than a second, so little time would be saved.
 
 1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
@@ -80,6 +84,7 @@ never search at the same time: the phone usually needs less than a second, so li
 | `uncertain` | "Forse è…", never as certain |
 | `unknown` | "Opera non trovata" |
 | Edge off, busy, slow, token refused twice or not renewable, cloud not reached, wrong answer | "Ricerca non completata" and "Riprova" with the same `request_id` |
+| As above, incomplete list, nobody searched, similarity over the thresholds | Also "Forse è…, non confermato", never as recognized |
 | `cloud_timeout` or `processing` | The photo is not sent again. The app will ask the cloud for the outcome when it can call it |
 | 400 or 413 | No "Riprova": the same photo would be refused again |
 | "Non è quest'opera" | New request that excludes the artwork, also when the phone recognized it |
@@ -182,6 +187,12 @@ automatic download fails and the 20 saved artworks stay.
 3. The vector is compared with all the ones of the catalogue. An artwork has the score of its closest image.
 4. The best artwork is accepted if its similarity is at least 0.75 and at least 0.05 more than the second one.
    Otherwise the photo must go to the edge. These thresholds are provisional.
+5. If the edge has more artworks nearby than the ones it sent, the phone never decides alone. In a big museum all the
+   artworks have the same position, so the right one is often not among the 50 received, and a similar one could pass the
+   thresholds. The photo goes to the edge, which searches all of them. The best candidate is shown as "Forse è…, non
+   confermato" only when nobody searched: edge off, busy, slow, token refused, wrong answer. If the edge searched and did
+   not reach the cloud, there is no proposal, because the edge is more reliable than the phone. The calls to the other
+   nodes and to the cloud will come before this last resort.
 
 The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are never logged.
 
@@ -198,6 +209,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
+| `UnconfirmedProposalTest` | When "Forse è…, non confermato" is shown | Computer |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |

@@ -26,8 +26,16 @@ class RecognitionDecisionTest {
     fun `two similar candidates are ambiguous`() =
         assertEquals(askEdge(LocalDecision.Reason.AMBIGUOUS), decide(0.9f, 0.7f))
 
-    private fun decide(vararg similarities: Float) =
-        decision.decide(similarities.mapIndexed { i, similarity -> CandidateScore("$i", similarity) })
+    @Test
+    fun `with an incomplete list the phone never decides alone`() {
+        assertEquals(askEdge(LocalDecision.Reason.INCOMPLETE_LIST), decide(1f, completeList = false))
+        // The other reasons do not change: under the thresholds there is no proposal.
+        assertEquals(askEdge(LocalDecision.Reason.WEAK_MATCH), decide(0.49f, completeList = false))
+        assertEquals(askEdge(LocalDecision.Reason.AMBIGUOUS), decide(0.9f, 0.7f, completeList = false))
+    }
+
+    private fun decide(vararg similarities: Float, completeList: Boolean = true) =
+        decision.decide(similarities.mapIndexed { i, similarity -> CandidateScore("$i", similarity) }, completeList)
 
     private fun askEdge(reason: LocalDecision.Reason) = LocalDecision.AskEdge(reason)
 }

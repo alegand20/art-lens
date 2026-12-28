@@ -52,6 +52,8 @@ class SearchAreaTest {
         assertEquals(listOf("near"), nearby.cards.map { it.artworkId })
         assertEquals(listOf("near"), nearby.vectors.map { it.artworkId })
         assertEquals("the saved catalogue does not change", 3, catalog.cards.size)
+        assertTrue("far artworks do not make the list incomplete", nearby.isComplete)
+        assertFalse(catalog("near" to here, total = 2).within(SearchArea(here, 300.0, 0.0, simulated = false)).isComplete)
     }
 
     @Test
@@ -73,13 +75,14 @@ class SearchAreaTest {
     private fun north(metres: Double) = PointDto(here.lat + metres / 111_195.0, here.lon)
 
     /** SYNTHETIC cards, copied from the example of the contract. */
-    private fun catalog(vararg artworks: Pair<String, PointDto?>): LocalCatalog {
+    private fun catalog(vararg artworks: Pair<String, PointDto?>, total: Int = artworks.size): LocalCatalog {
         val fixture = File("../../contracts/fixtures/artworks.json").readText()
         val card: ArtworkDto = contractJson.decodeFromString<NearbyCatalogDto>(fixture).artworks.first()
         return LocalCatalog(
             "synthetic", 1, "synthetic", "2026-12-28T10:00:00Z",
             artworks.map { (id, point) -> card.copy(artworkId = id, location = point) },
             artworks.map { (id, _) -> ArtworkVectors(id, emptyList()) },
+            totalInRadius = total,
         )
     }
 }

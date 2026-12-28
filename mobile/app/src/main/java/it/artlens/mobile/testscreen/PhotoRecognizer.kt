@@ -23,6 +23,12 @@ data class PhotoReport(
     /** Null when the phone is not sure. */
     val recognized: ArtworkName?
         get() = (decision as? LocalDecision.Recognized)?.let { ArtworkName(it.artworkId, ranking.first().name) }
+
+    /** It passes the thresholds, but the right artwork may be missing from the list. Never shown as recognized. */
+    val proposal: ArtworkName?
+        get() = ranking.firstOrNull()
+            ?.takeIf { decision == LocalDecision.AskEdge(LocalDecision.Reason.INCOMPLETE_LIST) }
+            ?.let { ArtworkName(it.artworkId, it.name) }
 }
 
 /** Runs the local recognition on one photo and measures every step. */
@@ -35,7 +41,7 @@ class PhotoRecognizer(private val embedder: ImageEmbedder) {
         val ranking = measureTimedValue { rankArtworks(vector.value, catalog.vectors) }
         return PhotoReport(
             ranking = ranking.value.map { RankedArtwork(it.artworkId, names.getValue(it.artworkId), it.similarity) },
-            decision = RecognitionDecision().decide(ranking.value),
+            decision = RecognitionDecision().decide(ranking.value, catalog.isComplete),
             openTime = input.duration,
             embedTime = vector.duration,
             compareTime = ranking.duration,

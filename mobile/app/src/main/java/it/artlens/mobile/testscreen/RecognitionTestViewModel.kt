@@ -70,8 +70,12 @@ sealed interface EdgeSearch {
     data object Cancelled : EdgeSearch
     data class Answered(val answer: EdgeAnswer, val time: Duration) : EdgeSearch
 
-    /** It does not mean that the artwork is unknown. */
-    data class Failed(val reason: String, val canRetry: Boolean) : EdgeSearch
+    /**
+     * It does not mean that the artwork is unknown.
+     *
+     * @property nobodySearched see [EdgeException.nobodySearched].
+     */
+    data class Failed(val reason: String, val canRetry: Boolean, val nobodySearched: Boolean) : EdgeSearch
 }
 
 /**
@@ -90,12 +94,21 @@ data class PhotoResult(
     val request: SearchRequest? = null,
     val search: EdgeSearch? = null,
 ) {
+    /**
+     * Last resort: nobody answered, and the phone has a proposal that it cannot confirm. The calls to the other nodes and
+     * to the cloud will come before it.
+     */
+    val unconfirmed: ArtworkName?
+        get() = report?.proposal?.takeIf {
+            search is EdgeSearch.Failed && search.nobodySearched && request?.mode == CaptureMode.ON_SITE && it !in request.excluded
+        }
+
     /** The artwork that the user sees as the answer or as the proposal. */
     val shownArtwork: ArtworkName?
         get() = when (search) {
             null -> report?.recognized
             is EdgeSearch.Answered -> search.answer.outcome.artwork?.let { ArtworkName(it.artworkId, it.name) }
-            else -> null
+            else -> unconfirmed
         }
 }
 
@@ -117,7 +130,10 @@ data class RecognitionTestUiState(
 }
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
-    private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db").build()
+    private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db")
+        // Only a copy of the edge: after a change of the tables it is downloaded again.
+        .fallbackToDestructiveMigration(dropAllTables = true)
+        .build()
     private val edge = EdgeApi(
         TEST_EDGE_URL.toHttpUrl(),
         token = { refresh -> accounts.token(refresh) ?: throw EdgeException.NoToken() },
@@ -234,6 +250,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                 Log.i(
                     TAG,
                     "catalog node=${catalog.nodeId} version=${catalog.catalogVersion} artworks=${catalog.cards.size} " +
+                        "total_in_radius=${catalog.totalInRadius} " +
                         "simulated_position=${area.simulated}",
                 )
                 _state.update { it.copy(catalog = catalog) }
@@ -323,10 +340,11 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                 edgeTurn.withLock { ask(number, photo, request) }
             } catch (e: EdgeException) {
                 Log.w(TAG, "search photo=$number request_id=${request.requestId} failed: ${e.message}")
-                EdgeSearch.Failed(e.text(), canRetry = e !is EdgeException.StillSearching && e !is EdgeException.Refused)
+                val canRetry = e !is EdgeException.StillSearching && e !is EdgeException.Refused
+                EdgeSearch.Failed(e.text(), canRetry, e.nobodySearched)
             } catch (e: IOException) {
                 Log.e(TAG, "search photo=$number request_id=${request.requestId} cannot prepare the photo", e)
-                EdgeSearch.Failed("la foto non è leggibile", canRetry = false)
+                EdgeSearch.Failed("la foto non è leggibile", canRetry = false, nobodySearched = true)
             }
             change(number) { it.copy(search = outcome) }
         }

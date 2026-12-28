@@ -6,7 +6,7 @@ sealed interface LocalDecision {
     /** The photo goes to the edge. It does not mean that the artwork is unknown. */
     data class AskEdge(val reason: Reason) : LocalDecision
 
-    enum class Reason { NO_CANDIDATES, WEAK_MATCH, AMBIGUOUS }
+    enum class Reason { NO_CANDIDATES, WEAK_MATCH, AMBIGUOUS, INCOMPLETE_LIST }
 }
 
 /**
@@ -18,14 +18,19 @@ class RecognitionDecision(
     private val minSimilarity: Float = 0.75f,
     private val minMargin: Float = 0.05f,
 ) {
-    /** @param ranking output of [rankArtworks], best artwork first. */
-    fun decide(ranking: List<CandidateScore>): LocalDecision {
+    /**
+     * @param ranking output of [rankArtworks], best artwork first.
+     * @param completeList false when the edge has other artworks nearby. In a big museum the right one is often missing,
+     * and a similar one could pass the thresholds: then the best candidate is only a proposal.
+     */
+    fun decide(ranking: List<CandidateScore>, completeList: Boolean): LocalDecision {
         val best = ranking.firstOrNull() ?: return LocalDecision.AskEdge(LocalDecision.Reason.NO_CANDIDATES)
         if (best.similarity < minSimilarity) return LocalDecision.AskEdge(LocalDecision.Reason.WEAK_MATCH)
         val second = ranking.getOrNull(1)
         if (second != null && best.similarity - second.similarity < minMargin) {
             return LocalDecision.AskEdge(LocalDecision.Reason.AMBIGUOUS)
         }
+        if (!completeList) return LocalDecision.AskEdge(LocalDecision.Reason.INCOMPLETE_LIST)
         return LocalDecision.Recognized(best.artworkId)
     }
 }

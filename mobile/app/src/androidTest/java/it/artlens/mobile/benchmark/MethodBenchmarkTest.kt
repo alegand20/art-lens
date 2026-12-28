@@ -64,7 +64,7 @@ class MethodBenchmarkTest {
     /** Thresholds of the published benchmark. The app now uses stricter ones, see benchmark/RESULTS.md. */
     private fun acceptSimilarity(best: Float, second: Float): Boolean =
         RecognitionDecision(minSimilarity = 0.65f, minMargin = 0.10f)
-            .decide(listOf(CandidateScore("best", best), CandidateScore("second", second))) is LocalDecision.Recognized
+            .decide(listOf(CandidateScore("best", best), CandidateScore("second", second)), completeList = true) is LocalDecision.Recognized
 
     private fun gray(photo: ByteArray): Mat = ImagePreprocessor.preprocess(photo)
 
