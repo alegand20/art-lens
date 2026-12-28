@@ -9,35 +9,10 @@ from fake_model import FakeModel
 from mock_server import SAMPLE
 
 from artlens_edge.catalog.distance import distance_m
-from artlens_edge.catalog.models import Artwork, Point
-from mock_cloud.state import MockCloud, Registration
+from artlens_edge.catalog.models import Point
 
 ARENA = {"lat": 41.8902, "lon": 12.4922}
 NAMES = ["Sample arena (Rome)", "Sample fountain (Rome)", "Sample temple (Rome)"]
-
-
-@pytest.fixture
-def cards() -> list[dict]:
-    """The cards of Rome, as the cloud sends them."""
-    cloud = MockCloud(SAMPLE)
-    area = {"center": ARENA, "radius_m": 10000, "base_url": "https://a.example.org", "compute_level": 1}
-    cloud.register("rome", Registration(**area))
-    return cloud.sync("rome", None)["artworks"]
-
-
-@pytest.fixture
-def fill(app):
-    """Put some cards in the node without a synchronization."""
-    store, images = app.state.catalog, MockCloud(SAMPLE).images
-
-    def apply(cards: list[dict], version: int = 1) -> None:
-        artworks = [Artwork.model_validate(card) for card in cards]
-        for artwork in artworks:
-            for reference in artwork.references:
-                store.image_path(reference.sha256).write_bytes(images[reference.image_id.split("--")[0]])
-        store.activate(store.prepare(version, artworks))
-
-    return apply
 
 
 @pytest.fixture
@@ -137,13 +112,13 @@ def test_a_removed_artwork_has_no_catalogue_entry_and_no_preview(client, auth, f
     fill(cards)
     path = "/v1/references/arena-01/thumbnail"
     assert client.get(path, headers=auth).status_code == 200
-    removed = app.state.catalog.image_path(cards[0]["references"][0]["sha256"])
+    removed = app.state.node.catalog.image_path(cards[0]["references"][0]["sha256"])
     fill(cards[1:], version=2)
     assert not removed.exists()
     check_error(client.get(path, headers=auth), 404, "not_found")
     assert names(get(radius_m=5000)) == NAMES[1:]
     # The file of an image still in the catalogue is missing: the same answer, not a failure.
-    app.state.catalog.image_path(cards[1]["references"][0]["sha256"]).unlink()
+    app.state.node.catalog.image_path(cards[1]["references"][0]["sha256"]).unlink()
     check_error(client.get("/v1/references/fountain-01/thumbnail", headers=auth), 404, "not_found")
 
 

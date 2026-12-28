@@ -10,15 +10,13 @@ from ..vision.images import UnreadableImage
 from .models import SyncAnswer
 from .store import CatalogStore, references_of
 
-# 1 = CPU only. The hardware check arrives with the recognition model.
-_COMPUTE_LEVEL = 1
-
 
 class Synchronizer:
-    def __init__(self, cloud: CloudClient, store: CatalogStore, interval_s: float) -> None:
+    def __init__(self, cloud: CloudClient, store: CatalogStore, interval_s: float, compute_level: int) -> None:
         self._cloud = cloud
         self._store = store
         self._interval_s = interval_s
+        self._compute_level = compute_level
         self._registered = False
         # Version sent to the cloud. None asks for the full catalogue.
         self._applied_version = store.current.version
@@ -72,9 +70,9 @@ class Synchronizer:
         self._applied_version = answer.catalog_version
 
     async def _register(self) -> None:
-        await self._cloud.register(_COMPUTE_LEVEL)
+        await self._cloud.register(self._compute_level)
         self._registered = True
-        log("node_registered", compute_level=_COMPUTE_LEVEL)
+        log("node_registered", compute_level=self._compute_level)
 
     async def _apply(self, answer: SyncAnswer) -> None:
         """Prepare everything first. If something fails, the previous version stays in use."""

@@ -36,7 +36,7 @@ def test_no_token_and_no_position(client, auth, capsys):
 
 def test_failures_have_a_traceback_and_the_same_request_id(client, capsys):
     setup_logs("rome", "INFO")
-    client.post("/v1/recognize", params={"code": "bug"})
+    client.post("/v1/error", params={"code": "bug"})
     failure, request = read_lines(capsys)
     assert (failure["event"], request["event"]) == ("request_failed", "request")
     assert "RuntimeError" in failure["traceback"]

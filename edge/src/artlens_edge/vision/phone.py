@@ -6,7 +6,6 @@ with those of the references. Any change here, also one pixel, needs a new versi
 
 from hashlib import sha256
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 import onnxruntime
@@ -22,14 +21,6 @@ _SIDE = 224
 _BORDER = (124, 116, 104)
 _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
-
-
-class Embedder(Protocol):
-    # Two embeddings can be compared only when the version is the same.
-    version: str
-
-    def embed(self, image: bytes) -> bytes:
-        """`float32` numbers, little-endian. Raises `UnreadableImage`."""
 
 
 def prepare(image: bytes) -> np.ndarray:
@@ -59,5 +50,6 @@ class PhoneModel:
         self._session = onnxruntime.InferenceSession(content, providers=["CPUExecutionProvider"])
 
     def embed(self, image: bytes) -> bytes:
+        """384 `float32` numbers, little-endian. Raises `UnreadableImage`."""
         (embedding,) = self._session.run(["embedding"], {"image": prepare(image)})
         return embedding.astype("<f4").tobytes()

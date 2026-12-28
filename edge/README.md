@@ -4,7 +4,8 @@ The edge node keeps the catalogue of one area and recognizes the photos that the
 The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
-artworks with their embeddings. The recognition on the edge is not available yet.
+artworks with their embeddings. It recognizes the photos of the artworks in its catalogue. The other photos should go
+to the cloud, but this step is not available yet: the node answers `cloud_unavailable`.
 
 ## Start
 
@@ -12,8 +13,14 @@ Docker is the only requirement. From this folder:
 
 ```sh
 cp .env.example .env        # then change the values
+docker compose run --rm --build get-models
 docker compose --profile mock up --build
 ```
+
+`get-models` downloads the weights of the recognition model (915 MB) into `models/`, once for every computer. The
+first build downloads about 3.2 GB of libraries.
+
+On a computer with an NVIDIA card and a recent driver, also remove the `#` from the two `COMPOSE_` lines of `.env`.
 
 `--profile mock` also starts a mock of the cloud. Leave it out when `CLOUD_URL` is the real cloud.
 
@@ -25,7 +32,8 @@ If a value is missing or wrong, the node stops and says which one.
 
 | Request | Answer |
 |---|---|
-| `GET /v1/health` | The node is up. The only one without a user token |
+| `GET /v1/health` | The node is ready; 503 while the models are loading. The only one without a user token |
+| `POST /v1/recognize` | The artwork in a photo |
 | `GET /v1/artworks?lat=..&lon=..` | Nearby artworks from the closest, with the embeddings for the phone |
 | `GET /v1/references/{image_id}/thumbnail` | Small JPEG preview |
 
@@ -37,6 +45,35 @@ The embeddings follow the recipe `dinov2s-224-v1` of the contract, with the same
 computes them on the processor when an image arrives, before the new catalogue is in use, and saves them.
 `tests/data/phone_sample.json` comes from a real phone: a test checks that this computer gets the same result
 (similarity of at least 0.99). Run the tests once on every computer that hosts a node.
+
+## Recognition
+
+1. The node reads the JPEG photo (at most 5 MB) and its metadata. The photo stays in memory and is never saved.
+2. It chooses the candidates. With `on_site` they are the artworks within 300 m plus the error of the GPS, up to
+   100 m more; with `image_only`, or without a position, the whole catalogue. The artworks in `excluded_ids` are out.
+   The compass is not used: near a monument it is often wrong by tens of degrees.
+3. [MegaLoc](https://github.com/gmberton/MegaLoc) turns the photo into 8448 numbers, which are compared with those of
+   every reference image. For every artwork the most similar image counts.
+4. The similarity becomes a score, `(similarity - SIMILARITY_MEAN) / SIMILARITY_DEVIATION`. If the best one reaches
+   `MIN_SCORE`, that artwork is the answer. The score is not a probability.
+
+`MIN_SCORE` is provisional: it comes from trials with 2,843 photos of statues, paintings and monuments, with at most 5
+wrong answers out of 100 when the artwork is not in the catalogue. All these values must be the same on every node.
+
+One photo at a time is analysed. When `MAX_PENDING` photos are already waiting the node answers 429 `busy` at once,
+and the app tries another node.
+
+At start the node tries the graphics card for real: the same image must give the same result as on the processor. If
+not, or if less than `GPU_MIN_FREE_MB` of its memory is free, it uses the processor and writes `gpu_not_used` in the
+logs. `DEVICE=cpu` or `DEVICE=gpu` forces the choice. The result is the same, only the time changes: on our PC an
+answer takes less than 0.1 seconds with an RTX 4070 SUPER and 0.3 with the processor only. So far the image has been
+tried only on that PC, not on a Mac.
+
+```sh
+curl -H "Authorization: Bearer test-alice" -F "image=@photo.jpg;type=image/jpeg" \
+  -F 'metadata={"request_id":"550e8400-e29b-41d4-a716-446655440000","captured_at":"2026-12-28T10:00:00Z","mode":"image_only"}' \
+  http://localhost:8000/v1/recognize
+```
 
 ## Catalogue
 
@@ -70,7 +107,7 @@ To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and
 ## Configuration
 
 Everything comes from `.env`: nothing about a node is written in the code. [`.env.example`](.env.example)
-explains every value. `.env` contains the secret of the node and is never committed.
+explains the usual ones; [`config.py`](src/artlens_edge/config.py) has them all. `.env` contains the secret of the node and is never committed.
 
 By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`).
 
@@ -82,13 +119,15 @@ By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`).
 docker compose run --rm --build test
 ```
 
+Those of the real model are skipped if its weights are missing, and those of the graphics card if there is no card.
 The tests compare the answers with the contract. Those of the synchronization use the mock cloud on a real
 local port, including interrupted downloads and a cloud that is switched off.
 
 ## Logs
 
 One JSON object per line, with `node_id`, `request_id`, status and `duration_ms`. Photos, tokens and
-positions are never logged.
+positions are never logged. For every photo, `recognition` has the two best artworks with their scores, the number of
+candidates, the time in the queue (`wait_ms`) and the time of the model (`model_ms`).
 
 ## Code
 
@@ -98,6 +137,7 @@ positions are never logged.
 | `src/artlens_edge/logs.py` | Structured logs |
 | `src/artlens_edge/api/` | Endpoints, error format, request log |
 | `src/artlens_edge/auth/` | User tokens |
+| `src/artlens_edge/recognition/` | Candidates, score and queue |
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
 | `src/artlens_edge/vision/` | Images and embeddings |
@@ -105,4 +145,4 @@ positions are never logged.
 | `mock_cloud/` | Mock of the cloud, only for development |
 | `tests/` | Automatic tests |
 
-`requirements.txt` and `requirements-dev.txt` pin every package.
+`requirements.txt`, `requirements-gpu.txt` (PyTorch) and `requirements-dev.txt` (tests) pin every package.

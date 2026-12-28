@@ -44,13 +44,13 @@ def test_missing_resource(client, auth):
     [("image_too_large", 413), ("busy", 429), ("unavailable", 503), ("cloud_unavailable", 503), ("cloud_timeout", 503)],
 )
 def test_recognition_errors(client, code, status):
-    response = client.post("/v1/recognize", params={"code": code})
+    response = client.post("/v1/error", params={"code": code})
     check_error(response, status, code)
     check_response("post", "/v1/recognize", response)
 
 
 def test_unexpected_failure_does_not_show_details(client):
-    response = client.post("/v1/recognize", params={"code": "bug"})
+    response = client.post("/v1/error", params={"code": "bug"})
     check_error(response, 503, "unavailable")
     check_response("post", "/v1/recognize", response)
     assert "internal detail" not in response.text

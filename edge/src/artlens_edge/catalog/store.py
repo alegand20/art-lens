@@ -7,11 +7,12 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 from pydantic import ValidationError
 
 from ..logs import log
 from ..vision.images import UnreadableImage
-from ..vision.phone import Embedder
+from ..vision.models import Models
 from .models import Artwork, Reference
 
 _SCHEMA = """
@@ -45,20 +46,23 @@ class Catalog:
 
     version: int | None = None  # None: nothing received yet.
     artworks: tuple[Artwork, ...] = ()
-    # For every image, by hash.
+    # For the phone: one embedding for every image, by hash.
     phone_embeddings: Mapping[str, bytes] = field(default_factory=dict, repr=False)
+    # For the edge: one row for every image, in the order of `references()`, and the artwork of every row.
+    edge_embeddings: np.ndarray = field(default_factory=lambda: np.empty((0, 0), "<f4"), repr=False, compare=False)
+    edge_owners: np.ndarray = field(default_factory=lambda: np.empty(0, int), repr=False, compare=False)
 
     def references(self) -> Iterator[Reference]:
         return references_of(self.artworks)
 
 
 class CatalogStore:
-    def __init__(self, folder: Path, node_id: str, cloud_url: str, phone_model: Embedder) -> None:
+    def __init__(self, folder: Path, node_id: str, cloud_url: str, models: Models) -> None:
         self._database = folder / "catalog.db"
         self._images = folder / "images"
         self._node_id = node_id
         self._cloud_url = cloud_url
-        self.phone_model = phone_model
+        self.models = models
         self._images.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self._database)) as db:
             db.executescript(_SCHEMA)
@@ -75,22 +79,30 @@ class CatalogStore:
         Every embedding is saved at once: an attempt that stops halfway does not start again from zero.
         """
         artworks = tuple(artworks)
-        model = self.phone_model
+        references = list(references_of(artworks))
+        phone, edge = self.models.phone, self.models.edge
         with closing(sqlite3.connect(self._database)) as db:
             query = "SELECT sha256, embedding FROM embeddings WHERE version = ?"
-            saved = dict(db.execute(query, (model.version,)).fetchall())
-            embeddings = {}
-            for reference in references_of(artworks):
-                if reference.sha256 not in saved:
+            saved = {model.version: dict(db.execute(query, (model.version,))) for model in (phone, edge)}
+            for reference in references:
+                for model in (phone, edge):
+                    if reference.sha256 in saved[model.version]:
+                        continue
                     try:
-                        saved[reference.sha256] = model.embed(self.image_path(reference.sha256).read_bytes())
+                        embedding = model.embed(self.image_path(reference.sha256).read_bytes())
                     except UnreadableImage as error:
                         raise UnreadableImage(f"{reference.image_id}: {error}") from None
                     with db:
-                        row = (model.version, reference.sha256, saved[reference.sha256])
-                        db.execute("INSERT INTO embeddings VALUES (?, ?, ?)", row)
-                embeddings[reference.sha256] = saved[reference.sha256]
-        return Catalog(version, artworks, embeddings)
+                        db.execute("INSERT INTO embeddings VALUES (?, ?, ?)", (model.version, reference.sha256, embedding))
+                    saved[model.version][reference.sha256] = embedding
+        rows = [np.frombuffer(saved[edge.version][reference.sha256], "<f4") for reference in references]
+        return Catalog(
+            version,
+            artworks,
+            phone_embeddings={reference.sha256: saved[phone.version][reference.sha256] for reference in references},
+            edge_embeddings=np.stack(rows) if rows else np.empty((0, 0), "<f4"),
+            edge_owners=np.array([n for n, artwork in enumerate(artworks) for _ in artwork.references], int),
+        )
 
     def activate(self, catalog: Catalog) -> None:
         """Replace the whole catalogue with one that comes from `prepare`."""
@@ -139,7 +151,8 @@ class CatalogStore:
         for path in self._images.iterdir():
             if path.suffix != ".jpg" or path.stem not in used:
                 path.unlink(missing_ok=True)
+        versions = {self.models.phone.version, self.models.edge.version}
         with closing(sqlite3.connect(self._database)) as db, db:
             rows = db.execute("SELECT version, sha256 FROM embeddings").fetchall()
-            unused = [row for row in rows if row[0] != self.phone_model.version or row[1] not in used]
+            unused = [row for row in rows if row[0] not in versions or row[1] not in used]
             db.executemany("DELETE FROM embeddings WHERE version = ? AND sha256 = ?", unused)

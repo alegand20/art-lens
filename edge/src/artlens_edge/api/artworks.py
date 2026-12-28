@@ -10,8 +10,10 @@ from ..auth import current_user
 from ..catalog.distance import distance_m
 from ..catalog.models import Artwork, Point
 from ..catalog.store import Catalog
+from ..node import Node
 from ..vision.images import thumbnail
 from .errors import ApiError
+from .ready import ready_node
 
 # Every endpoint of this file needs a user token.
 router = APIRouter(dependencies=[Depends(current_user)])
@@ -23,13 +25,14 @@ _MAX_REFERENCES = 4
 @router.get("/v1/artworks")
 def list_nearby_artworks(
     request: Request,
+    node: Annotated[Node, Depends(ready_node)],
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
     radius_m: Annotated[float, Query(gt=0, allow_inf_nan=False)] = 300,
     limit: Annotated[int, Query(ge=1)] = 50,
 ) -> JSONResponse:
-    store = request.app.state.catalog
-    catalog: Catalog = store.current
+    store = node.catalog
+    catalog = store.current
     here = Point(lat=lat, lon=lon)
     distances = [(distance_m(here, artwork.location), artwork.artwork_id, artwork) for artwork in catalog.artworks]
     # At the same distance the identifier decides, so that the order never changes between two requests.
@@ -39,7 +42,7 @@ def list_nearby_artworks(
             "node_id": request.app.state.settings.node_id,
             # Before the first synchronization the node has nothing: the version of an empty node is 0.
             "catalog_version": catalog.version or 0,
-            "embedding_version": store.phone_model.version,
+            "embedding_version": store.models.phone.version,
             "total_in_radius": len(nearby),
             "artworks": [_card(artwork, catalog) for _, _, artwork in nearby[:limit]],
         }
@@ -47,8 +50,8 @@ def list_nearby_artworks(
 
 
 @router.get("/v1/references/{image_id}/thumbnail")
-def get_reference_thumbnail(request: Request, image_id: str) -> Response:
-    store = request.app.state.catalog
+def get_reference_thumbnail(node: Annotated[Node, Depends(ready_node)], image_id: str) -> Response:
+    store = node.catalog
     for reference in store.current.references():
         if reference.image_id == image_id:
             try:

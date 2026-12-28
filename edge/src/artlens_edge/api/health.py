@@ -1,9 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from .ready import ready_node
 
 router = APIRouter()
 
 
-@router.get("/v1/health")
+@router.get("/v1/health", dependencies=[Depends(ready_node)])
 async def get_health() -> dict[str, str]:
-    """Public. It only says that the node is up: it calls neither the cloud nor the model."""
+    """Public. 503 while the models are loading. An empty catalogue or an unreachable cloud are not failures."""
     return {"status": "ok", "api_version": "v1"}

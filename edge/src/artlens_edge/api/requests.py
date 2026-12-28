@@ -3,6 +3,7 @@
 import logging
 import time
 
+from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ..logs import log, new_request_id, request_id
@@ -32,6 +33,8 @@ class RequestLog:
 
         try:
             await self._app(scope, receive, send_and_note)
+        except ClientDisconnect:
+            log("client_disconnected")
         except Exception:
             log("request_failed", logging.ERROR, exc_info=True)
             if status is not None:

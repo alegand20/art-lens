@@ -1,0 +1,25 @@
+"""The working parts of the node. They exist only when the models are ready."""
+
+import sqlite3
+from dataclasses import dataclass
+
+from .catalog.store import CatalogStore
+from .config import ConfigError, Settings
+from .recognition.recognizer import Recognizer
+from .vision.models import Models
+
+
+@dataclass(frozen=True)
+class Node:
+    catalog: CatalogStore
+    recognizer: Recognizer
+    compute_level: int
+
+
+def open_node(settings: Settings, models: Models) -> Node:
+    """Open the local catalogue. It is slow only when the embeddings must be computed again."""
+    try:
+        catalog = CatalogStore(settings.data_dir, settings.node_id, settings.cloud_url, models)
+    except (OSError, sqlite3.Error) as error:
+        raise ConfigError(f"DATA_DIR: the folder cannot be used ({error})") from None
+    return Node(catalog, Recognizer(settings, catalog, models.edge), models.compute_level)

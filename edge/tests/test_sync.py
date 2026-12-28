@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from contract import check_schema
-from fake_model import FakeModel
+from fake_model import FakeModel, fake_models
 from fastapi.testclient import TestClient
 from mock_server import SAMPLE, MockServer, wait_until
 
@@ -53,15 +53,15 @@ class Node:
         self.settings = load_settings(env)
         self._interval_s = interval_s
         self._client: CloudClient | None = None
-        self.model = FakeModel()
+        self.models = fake_models()
 
     async def restart(self) -> None:
         await self.stop()
         self._client = CloudClient(self.settings)
         self.store = CatalogStore(
-            self.settings.data_dir, self.settings.node_id, self.settings.cloud_url, self.model
+            self.settings.data_dir, self.settings.node_id, self.settings.cloud_url, self.models
         )
-        self.synchronizer = Synchronizer(self._client, self.store, self._interval_s)
+        self.synchronizer = Synchronizer(self._client, self.store, self._interval_s, self.models.compute_level)
 
     async def stop(self) -> None:
         if self._client:
@@ -78,20 +78,40 @@ class Node:
     def artworks(self) -> list[str]:
         return [artwork.artwork_id for artwork in self.store.current.artworks]
 
+    @property
+    def calls(self) -> tuple[int, int]:
+        """How many images each model has seen: the one for the phone and the one of the edge."""
+        return self.models.phone.calls, self.models.edge.calls
+
     def files(self) -> list[Path]:
         return sorted((self.settings.data_dir / "images").iterdir())
 
-    def saved_embeddings(self) -> dict[str, bytes]:
+    def saved_embeddings(self) -> dict[tuple[str, str], bytes]:
         with closing(sqlite3.connect(self.settings.data_dir / "catalog.db")) as db:
-            return dict(db.execute("SELECT sha256, embedding FROM embeddings"))
+            rows = db.execute("SELECT version, sha256, embedding FROM embeddings")
+            return {(version, name): embedding for version, name, embedding in rows}
 
     def check_files(self) -> None:
         """On disk there are exactly the images and the embeddings of the catalogue, with the right content."""
         hashes = {reference.sha256 for reference in self.store.current.references()}
         assert {path.name for path in self.files()} == {f"{name}.jpg" for name in hashes}
         assert all(sha256(path.read_bytes()).hexdigest() == path.stem for path in self.files())
-        expected = {path.stem: FakeModel(self.model.version).embed(path.read_bytes()) for path in self.files()}
-        assert self.saved_embeddings() == self.store.current.phone_embeddings == expected
+        phone, edge = (
+            {path.stem: FakeModel(model.version, model.size).embed(path.read_bytes()) for path in self.files()}
+            for model in (self.models.phone, self.models.edge)
+        )
+        assert self.saved_embeddings() == {
+            (model.version, name): embedding
+            for model, embeddings in ((self.models.phone, phone), (self.models.edge, edge))
+            for name, embedding in embeddings.items()
+        }
+        catalog = self.store.current
+        assert catalog.phone_embeddings == phone
+        # One row for every image, next to the artwork it belongs to.
+        rows = [(owner, row.tobytes()) for owner, row in zip(catalog.edge_owners, catalog.edge_embeddings, strict=True)]
+        assert rows == [
+            (n, edge[reference.sha256]) for n, artwork in enumerate(catalog.artworks) for reference in artwork.references
+        ]
 
 
 @pytest.fixture
@@ -278,12 +298,12 @@ async def test_a_missing_file_is_downloaded_again(node, mock):
 async def test_only_the_missing_embeddings_are_computed(node, mock):
     mock.hidden.add(TEMPLE)
     await node.sync()
-    assert node.model.calls == 4
+    assert node.calls == (4, 4)
     mock.hidden.clear()
     await node.sync()
-    assert node.model.calls == 6
+    assert node.calls == (6, 6)
     await node.restart()
-    assert (node.model.calls, node.version) == (6, 2)
+    assert (node.calls, node.version) == ((6, 6), 2)
     node.check_files()
 
 
@@ -298,11 +318,11 @@ async def test_an_interrupted_preparation_continues_from_where_it_was(node, mock
     monkeypatch.setattr(FakeModel, "embed", stop_at_the_fourth)
     with pytest.raises(RuntimeError, match="switched off"):
         await node.sync()
-    assert (node.version, len(node.saved_embeddings())) == (None, 3)
+    assert (node.version, len(node.saved_embeddings())) == (None, 6)  # Three images, two models.
     monkeypatch.undo()
     await node.restart()
     await node.sync()
-    assert (node.model.calls, node.artworks) == (6, ROME)
+    assert (node.calls, node.artworks) == ((6, 6), ROME)
     node.check_files()
 
 
@@ -310,13 +330,14 @@ async def test_with_a_new_recipe_all_the_embeddings_are_computed_again(node, ser
     await node.sync()
     before = node.store.current.phone_embeddings
     server.stop()  # The images on disk are enough.
-    node.model = FakeModel("another-recipe")
+    node.models = fake_models(FakeModel("another-recipe"))
     await node.restart()
-    assert (node.model.calls, node.version, node.artworks) == (6, 1, ROME)
+    # Only the model that has changed works again.
+    assert (node.calls, node.version, node.artworks) == ((6, 0), 1, ROME)
     after = node.store.current.phone_embeddings
     assert before.keys() == after.keys() and not set(before.values()) & set(after.values())
     await node.restart()
-    assert node.model.calls == 6
+    assert node.calls == (6, 0)
     server.start()
 
 
@@ -406,17 +427,17 @@ def test_the_service_starts_without_cloud_and_recovers_alone(env, server, monkey
 
     monkeypatch.setattr(CloudClient, "register", counted)
     server.stop()
-    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
+    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), fake_models())
     with TestClient(app) as client:
         wait_until(lambda: len(attempts) >= 3)
         assert client.get("/v1/health").status_code == 200
-        assert app.state.catalog.current == Catalog()
+        assert app.state.node.catalog.current == Catalog()
         server.start()
-        wait_until(lambda: app.state.catalog.current.version == 1)
+        wait_until(lambda: app.state.node.catalog.current.version == 1)
         server.cloud.hidden.add(ARENA)
-        wait_until(lambda: app.state.catalog.current.version == 2)
+        wait_until(lambda: app.state.node.catalog.current.version == 2)
         server.cloud.nodes.clear()
-        wait_until(lambda: app.state.catalog.current.version == 1)
+        wait_until(lambda: app.state.node.catalog.current.version == 1)
     lines = events(capsys)
     names = [line["event"] for line in lines]
     assert names.count("sync_failed") >= 2
@@ -468,11 +489,11 @@ def test_unexpected_problems_do_not_stop_the_synchronization(env, server, monkey
         raise OSError("no space left")
 
     monkeypatch.setattr(CatalogStore, "activate", full_disk)
-    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
+    app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), fake_models())
     with TestClient(app):
         wait_until(lambda: len(attempts) >= 2)
         monkeypatch.undo()
-        wait_until(lambda: app.state.catalog.current.version == 1)
+        wait_until(lambda: app.state.node.catalog.current.version == 1)
     failures = [line for line in events(capsys) if line["event"] == "sync_failed"]
     assert failures[0]["reason"] == "OSError"
     assert "no space left" in failures[0]["traceback"]
@@ -481,4 +502,4 @@ def test_unexpected_problems_do_not_stop_the_synchronization(env, server, monkey
 def test_an_unusable_folder_is_reported(env, tmp_path):
     (tmp_path / "file").write_text("not a folder")
     with pytest.raises(Exception, match=re.escape("DATA_DIR: the folder cannot be used")):
-        create_app(load_settings(env | {"DATA_DIR": str(tmp_path / "file")}))
+        create_app(load_settings(env | {"DATA_DIR": str(tmp_path / "file")}), fake_models())

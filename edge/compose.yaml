@@ -16,6 +16,15 @@ services:
       - data:/data
       - ./models:/models:ro
 
+  # docker compose run --rm --build get-models
+  get-models:
+    profiles: [setup]
+    build: { context: ., target: base }
+    image: artlens-edge-base
+    command: python -m artlens_edge.vision.weights /models
+    volumes:
+      - ./models:/models
+
   # docker compose --profile mock up --build
   mock-cloud:
     profiles: [mock]

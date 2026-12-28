@@ -11,13 +11,18 @@ from .logs import log, setup_logs
 
 
 def main() -> int:
+    failures: list[Exception] = []
+
+    def stop(error: Exception) -> None:
+        failures.append(error)
+        server.should_exit = True
+
     try:
         settings = load_settings()
         setup_logs(settings.node_id, settings.log_level)
-        app = create_app(settings)
+        app = create_app(settings, on_failure=stop)
     except ConfigError as error:
-        print(f"Invalid configuration, see .env.example:\n{error}", file=sys.stderr)
-        return 2
+        return _report(error)
 
     log(
         "node_starting",
@@ -31,8 +36,17 @@ def main() -> int:
         log("test_authentication_enabled", logging.WARNING, detail="Tokens are not verified")
 
     # Inside the container the port is fixed; compose.yaml chooses the one of the host.
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_config=None, access_log=False)
-    return 0
+    server = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=8000, log_config=None, access_log=False))
+    server.run()
+    return _report(failures[0]) if failures else 0
+
+
+def _report(error: Exception) -> int:
+    """A wrong configuration explains itself; anything else needs the traceback."""
+    if not isinstance(error, ConfigError):
+        raise error
+    print(f"Invalid configuration, see .env.example:\n{error}", file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
