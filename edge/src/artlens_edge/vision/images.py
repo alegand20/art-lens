@@ -23,9 +23,16 @@ def decode(data: bytes) -> np.ndarray:
 def fit(pixels: np.ndarray, side: int) -> np.ndarray:
     """Resize the whole picture so that its longest side is `side`."""
     height, width = pixels.shape[:2]
-    scale = side / max(height, width)
-    size = (max(1, int(width * scale + 0.5)), max(1, int(height * scale + 0.5)))
+    size = (scaled(width, side, max(height, width)), scaled(height, side, max(height, width)))
     return cv2.resize(pixels, size, interpolation=cv2.INTER_AREA)
+
+
+def scaled(length: int, side: int, longest: int) -> int:
+    """`length * side / longest` rounded to the nearest integer, at least 1. Exactly half goes up, as in the app.
+
+    Only integers: with decimals some halves become 0.4999 and lose one pixel.
+    """
+    return max(1, (2 * length * side + longest) // (2 * longest))
 
 
 def thumbnail(data: bytes) -> bytes:

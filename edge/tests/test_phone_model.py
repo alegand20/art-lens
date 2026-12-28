@@ -6,7 +6,9 @@ import os
 import struct
 import subprocess
 import sys
+from fractions import Fraction
 from hashlib import sha256
+from math import floor
 from pathlib import Path
 
 import cv2
@@ -16,7 +18,7 @@ from contract import DOCUMENT
 
 from artlens_edge.config import ConfigError
 from artlens_edge.vision import phone
-from artlens_edge.vision.images import UnreadableImage, decode, fit, thumbnail
+from artlens_edge.vision.images import UnreadableImage, decode, fit, scaled, thumbnail
 from artlens_edge.vision.phone import EMBEDDING_VERSION, MODEL_FILE, PhoneModel, prepare
 
 MODELS = Path(os.environ.get("MODELS_DIR") or "/models")
@@ -51,7 +53,15 @@ def test_every_pixel_of_a_reduced_photo():
         assert np.abs(side - BORDER).max() < 0.001
 
 
-@pytest.mark.parametrize(("shape", "box"), [((852, 1280), (37, 0, 149, 224)), ((1280, 852), (0, 37, 224, 149))])
+@pytest.mark.parametrize(
+    ("shape", "box"),
+    [
+        ((852, 1280), (37, 0, 149, 224)),
+        ((1280, 852), (0, 37, 224, 149)),
+        ((1650, 1920), (15, 0, 193, 224)),  # 192.5 becomes 193. Example given by the developer of the app.
+        ((45, 320), (96, 0, 32, 224)),  # 31.5 becomes 32. With decimals it would be 31.
+    ],
+)
 def test_the_extra_pixel_of_an_odd_border_is_at_the_end(shape, box):
     top, left, height, width = box
     square = levels(prepare(png(np.full((*shape, 3), 255, np.uint8))))
@@ -73,6 +83,13 @@ def test_channels_are_red_green_blue():
 )
 def test_sizes(size, expected):
     assert fit(np.zeros((*size, 3), np.uint8), 224).shape[:2] == expected
+
+
+def test_exactly_half_always_goes_up():
+    for longest in range(1, 1300):
+        for length in range(1, longest + 1):
+            exact = Fraction(length * 224, longest)
+            assert scaled(length, 224, longest) == max(1, floor(exact + Fraction(1, 2)))
 
 
 @pytest.mark.parametrize(

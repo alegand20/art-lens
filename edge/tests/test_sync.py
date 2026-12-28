@@ -4,7 +4,6 @@ import asyncio
 import json
 import re
 import sqlite3
-import time
 from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
@@ -397,12 +396,19 @@ def events(capsys) -> list[dict]:
     return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
 
 
-def test_the_service_starts_without_cloud_and_recovers_alone(env, server, capsys):
+def test_the_service_starts_without_cloud_and_recovers_alone(env, server, monkeypatch, capsys):
     setup_logs("rome", "INFO")
+    attempts, register = [], CloudClient.register
+
+    async def counted(*arguments):
+        attempts.append(1)
+        await register(*arguments)
+
+    monkeypatch.setattr(CloudClient, "register", counted)
     server.stop()
     app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
     with TestClient(app) as client:
-        time.sleep(0.3)
+        wait_until(lambda: len(attempts) >= 3)
         assert client.get("/v1/health").status_code == 200
         assert app.state.catalog.current == Catalog()
         server.start()
@@ -455,13 +461,16 @@ def test_the_attempts_slow_down_up_to_the_interval(env, server, monkeypatch, cap
 def test_unexpected_problems_do_not_stop_the_synchronization(env, server, monkeypatch, capsys):
     setup_logs("rome", "INFO")
 
+    attempts = []
+
     def full_disk(*_):
+        attempts.append(1)
         raise OSError("no space left")
 
     monkeypatch.setattr(CatalogStore, "activate", full_disk)
     app = create_app(load_settings(env | {"CLOUD_URL": server.url, "SYNC_INTERVAL_S": "0.05"}), FakeModel())
     with TestClient(app):
-        time.sleep(0.5)
+        wait_until(lambda: len(attempts) >= 2)
         monkeypatch.undo()
         wait_until(lambda: app.state.catalog.current.version == 1)
     failures = [line for line in events(capsys) if line["event"] == "sync_failed"]
