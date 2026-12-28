@@ -11,7 +11,7 @@ from artlens_edge.config import load_settings
 
 
 @pytest.fixture
-def env() -> dict[str, str]:
+def env(tmp_path) -> dict[str, str]:
     return {
         "NODE_ID": "rome",
         "NODE_LAT": "41.8902",
@@ -21,6 +21,7 @@ def env() -> dict[str, str]:
         "NODE_TOKEN": "node-secret",
         "CLOUD_URL": "https://cloud.example.org",
         "AUTH_MODE": "test",
+        "DATA_DIR": str(tmp_path / "data"),
     }
 
 

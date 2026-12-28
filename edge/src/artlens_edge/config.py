@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AnyHttpUrl, BaseModel, ConfigDict, Field, SecretStr, TypeAdapter, ValidationError
@@ -47,6 +48,9 @@ class Settings(BaseModel):
     # No default: the test mode must always be a visible choice.
     auth_mode: Literal["test", "firebase"] = Field(alias="AUTH_MODE")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(alias="LOG_LEVEL", default="INFO")
+    sync_interval_s: float = Field(alias="SYNC_INTERVAL_S", default=30, gt=0, allow_inf_nan=False)
+    # The volume of the container, see compose.yaml.
+    data_dir: Path = Field(alias="DATA_DIR", default=Path("/data"))
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
