@@ -125,7 +125,7 @@ def run():
                 assert hashlib.sha256(data).hexdigest() == ref["sha256"]
                 count += 1
                 summary["jpeg_bytes"] += len(data)
-        assert count == 2 * len(ROME)
+        assert count == sum(len(row["files"]) for row in ROME.values())
         sample = updated["artworks"][0]["references"][0]
         url = sample["asset_path"].removeprefix("/v1/")
         assert (

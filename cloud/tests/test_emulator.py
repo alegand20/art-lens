@@ -20,7 +20,7 @@ def test_local_documents():
     db.put("system/catalog", None)
     db.put("users/alice/recognitions/" + RID, None)
     db.upload = lambda *args: None
-    seed(db, ROOT)
+    seed(db, ROOT, selection=ROME)
     assert len(catalog(db)["items"]) == len(ROME)
     api = client(db, lambda *a: ("unknown", None, None))
     row = fixture("nodes")["nodes"][0]
@@ -43,7 +43,9 @@ def test_local_documents():
         api.post(S, headers=N, json={"applied_version": None}), 200, "SyncResponse"
     )
     assert len(res["artworks"]) == len(ROME)
-    assert sum(len(a["references"]) for a in res["artworks"]) == 2 * len(ROME)
+    assert sum(len(a["references"]) for a in res["artworks"]) == sum(
+        len(row["files"]) for row in ROME.values()
+    )
     other_res = expect(
         api.post("/v1/nodes/other/sync", headers=other, json={"applied_version": None}),
         200,

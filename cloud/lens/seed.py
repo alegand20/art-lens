@@ -1,10 +1,12 @@
 """Run locally to review the seed before uploading anything to Google Cloud."""
 
+import hashlib
 import json
 import time
 from pathlib import Path
 
-from .sources import ERRORS, card, entity, references
+from .core import check_references, validate
+from .sources import ERRORS, card, entity, filename, references
 
 ROME = json.loads(Path(__file__).with_name("rome.json").read_text())
 ROOT = Path("local/roma")
@@ -31,40 +33,71 @@ def attributions():
     (ROOT / "ATTRIBUZIONI.md").write_text(chr(10).join(text))
 
 
+def cached(ref):
+    validate("CloudReference", ref)
+    path = ROOT / (ref["sha256"] + ".jpg")
+    return (
+        ref["image_id"] == ref["sha256"]
+        and ref["author"]
+        and ref["license"]
+        and path.exists()
+        and hashlib.sha256(path.read_bytes()).hexdigest() == ref["sha256"]
+    )
+
+
+def prepare(qid, row):
+    files = row["files"]
+    if not 3 <= len(set(files)) == len(files) <= 4:
+        raise ValueError("Expected three or four different files")
+    path = ROOT / f"{qid}.json"
+    item = (
+        json.loads(path.read_text())
+        if path.exists()
+        else card(entity(qid), row["type"])
+    )
+    if item["artwork_id"] != "wd:" + qid:
+        raise ValueError("Unexpected identity")
+    refs = {
+        filename(r): r for r in item["references"] if filename(r) in files and cached(r)
+    }
+    missing = [name for name in files if name not in refs]
+    if missing:
+        for ref, web, raw in references({}, multi=True, names=missing):
+            name = filename(ref)
+            if name not in missing:
+                continue
+            (ROOT / (ref["image_id"] + ".jpg")).write_bytes(raw)
+            refs[name] = ref
+            if name == files[0]:
+                item["image"] = web
+        time.sleep(1)
+    item["references"] = [refs[name] for name in files if name in refs]
+    if len(refs) != len(files):
+        raise ValueError("Missing Commons files: " + str(set(files) - refs.keys()))
+    validate("Artwork", item)
+    check_references([item])
+    body = json.dumps(item, indent=2, ensure_ascii=False)
+    if not path.exists() or path.read_text() != body:
+        path.write_text(body)
+    return item
+
+
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
+    items = []
     for qid, row in ROME.items():
-        name, kind = row["name"], row["type"]
         try:
-            path = ROOT / f"{qid}.json"
-            refs = json.loads(path.read_text())["references"] if path.exists() else []
-            if len(refs) == 2 and all(
-                (ROOT / (r["image_id"] + ".jpg")).exists() for r in refs
-            ):
-                continue
-            data = entity(qid)
-            item = card(data, kind)
-            print(name, qid, item["description"], item["location"])
-            for ref, web, raw in references(data, multi=True, names=row["files"]):
-                if ref in item["references"]:
-                    continue
-                (ROOT / (ref["image_id"] + ".jpg")).write_bytes(raw)
-                item["references"].append(ref)
-                if not item["image"]:
-                    item["image"] = web
-                print("  ", web["source_url"], web["license"])
-                if len(item["references"]) >= 2:
-                    break
-            path.write_text(json.dumps(item, indent=2, ensure_ascii=False))
+            items.append(prepare(qid, row))
         except ERRORS as error:
-            print(name, str(error)[:140])
-        time.sleep(1)
-    for qid in ROME:
-        path = ROOT / f"{qid}.json"
-        if not path.exists() or len(json.loads(path.read_text())["references"]) != 2:
-            raise SystemExit("Incomplete seed. Retry for " + qid)
-
+            print(row["name"], str(error)[:140])
+    if len(items) != len(ROME):
+        raise SystemExit("Incomplete seed. Retry the missing works.")
+    check_references(items)
     attributions()
+    trevi = next(a for a in items if a["artwork_id"] == "wd:Q185382")
+    jpeg = ROOT / (trevi["references"][0]["image_id"] + ".jpg")
+    (ROOT.parent / "postman.jpg").write_bytes(jpeg.read_bytes())
+    print(len(items), "works,", sum(len(a["references"]) for a in items), "references")
 
 
 if __name__ == "__main__":

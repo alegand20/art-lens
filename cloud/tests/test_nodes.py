@@ -218,6 +218,7 @@ def test_separate_population(tmp_path, monkeypatch):
         return [(50, "Q10285", "monument")]
 
     monkeypatch.setattr(populate, "ranked", ranked)
+    monkeypatch.setattr(populate, "top_up", lambda *args: False)
     art = artwork()
     monkeypatch.setattr(
         populate,
@@ -249,7 +250,7 @@ def test_population_scoring_and_duplicate():
         == 2
     )
     assert populate.classify("statua antica di Roma") == "statue"
-    assert populate.classify("fermata del tram") == None
+    assert populate.classify("fermata del tram") is None
     assert populate.duplicate(
         dict(artwork(), artwork_id="wd:Q3", sources=[]), [artwork()]
     )

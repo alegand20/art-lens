@@ -257,6 +257,7 @@ def test_retry(db):
     ("scenario", "expected"),
     [
         ("yes", "recognized"),
+        ("three_views", "recognized"),
         ("mismatch", "uncertain"),
         ("absent", "unknown"),
         ("excluded", "unknown"),
@@ -287,13 +288,19 @@ def test_discovery(db, monkeypatch, scenario, expected):
     )
     monkeypatch.setattr(sources, "entity", lambda qid: {})
     monkeypatch.setattr(sources, "card", lambda *a: new)
-    monkeypatch.setattr(
-        sources,
-        "references",
-        lambda data: iter(
-            [] if scenario == "no_ref" else [(ref, new["image"], other_photo)]
-        ),
-    )
+    views = [] if scenario == "no_ref" else [(ref, new["image"], other_photo)]
+    if scenario == "three_views":
+        for tag in ("new", "extra", "last", "fourth"):
+            photo = other_photo if tag == "new" else other_photo + tag.encode()
+            extra = dict(
+                ref,
+                image_id=tag,
+                sha256=hashlib.sha256(photo).hexdigest(),
+                asset_path="/v1/assets/" + tag,
+                source_url="https://example.org/" + tag,
+            )
+            views.append((extra, new["image"], photo))
+    monkeypatch.setattr(sources, "references", lambda data: iter(views))
     monkeypatch.setattr(
         sources,
         "nearby",
@@ -323,7 +330,13 @@ def test_discovery(db, monkeypatch, scenario, expected):
         "RecognitionResult",
     )
     assert r["status"] == expected
-    assert len(snapshot(catalog(db), "rome")) == (2 if scenario == "yes" else 1)
+    assert len(snapshot(catalog(db), "rome")) == (
+        2 if scenario in ("yes", "three_views") else 1
+    )
+    if scenario == "three_views":
+        refs = catalog(db)["items"]["wd:Q4567"]["references"]
+        assert [ref["image_id"] for ref in refs] == ["new", "extra", "last"]
+        assert r["artwork"]["references"] == []
 
 
 def test_real_transport_without_network(monkeypatch, db):

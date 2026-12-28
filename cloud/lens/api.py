@@ -24,6 +24,7 @@ from .core import (
     recognize,
     register,
     snapshot,
+    sync_response,
     utc,
     validate,
 )
@@ -107,7 +108,7 @@ async def multipart(req):
             raw = await im.read()
             if len(raw) > 5_000_000:
                 raise Problem(413)
-            return data, await run_in_threadpool(jpeg, raw, 1600)
+            return data, await run_in_threadpool(jpeg, raw, 1920)
         finally:
             await form.close()
     except Problem:
@@ -202,18 +203,15 @@ def create(store, verify, node_hashes, engine):
         validate("SyncRequest", body)
         cat = catalog(store)
         active(cat, key)
-        version = cat["versions"][key]
-        same = body["applied_version"] == version
+        try:
+            response = sync_response(cat, key, body["applied_version"])
+        except Problem as error:
+            raise Problem(503) from error
         store.put(
             "beats/" + key,
             dict(last_seen=utc(), applied_version=body["applied_version"]),
         )
-        return dict(
-            node_id=key,
-            unchanged=same,
-            catalog_version=version,
-            artworks=[] if same else snapshot(cat, key),
-        )
+        return response
 
     @app.get("/v1/assets/{image_id}")
     def asset(image_id: str, key=Depends(node)):
@@ -251,7 +249,7 @@ def create(store, verify, node_hashes, engine):
             raise Problem(404)
         if "result" in old:
             return old["result"]
-        if old.get("until", 0) <= time.time():
+        if old.get("timeout") or old.get("until", 0) <= time.time():
             raise Problem(503)
         return processing(str(request_id))
 

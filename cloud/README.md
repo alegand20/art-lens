@@ -7,14 +7,22 @@ cd "$HOME/Desktop/art-lens/cloud"
 ./prova.sh
 ```
 
-La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il processo. Non richiede un account Google. Cerca `initial_cards=19`, `final_cards=20`, `verified_checksums=40` e `gemini_calls=0` nel JSON. La risposta su Trevi è **simulata**. La richiesta HTTP, i file, la cronologia e il cambio di versione sono reali. Puoi ripetere la prova a ogni modifica.
+La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il processo. Non richiede un account Google. Cerca `initial_cards=19`, `final_cards=20`, `verified_checksums=60` e `gemini_calls=0` nel JSON. La risposta su Trevi è **simulata**. La richiesta HTTP, i file, la cronologia e il cambio di versione sono reali. Puoi ripetere la prova a ogni modifica.
 
 | Per fare cosa | Dove andare |
 |---|---|
-| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.2.0](../contracts/openapi.yaml) |
+| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.3.0](../contracts/openapi.yaml) |
 | Ripetere i test e presentare i risultati | [Prova d’esame e checklist](ESAME.md) |
 | Configurare il progetto in futuro | [Guida Google Cloud](GOOGLE_CLOUD.md) |
-| Verificare le immagini | [Selezione dei 40 file](lens/rome.json) e, dopo aver eseguito `python -m lens.seed`, [attribuzioni](local/roma/ATTRIBUZIONI.md) |
+| Verificare le immagini | [Selezione dei 60 file](lens/rome.json) e, dopo aver eseguito `python -m lens.seed`, [attribuzioni](local/roma/ATTRIBUZIONI.md) |
+
+## Verifiche locali della versione 1.3
+
+- `./verifica-emulatore.sh` esegue i test con Firestore sul Mac. Per gli altri ambienti vedi [i prerequisiti](ESAME.md).
+- `./prova.sh --benchmark` avvia una demo separata, misura le richieste su localhost con 1, 4 e 8 client e termina il server. [Metodo e risultati](ESAME.md#benchmark-http-locale).
+- Per [Postman](ArtLens.local.postman_collection.json) usa il server descritto in [Integrazione locale](#integrazione-locale) appena avviato con `MOCK_RESULT=discovery`. Importa la raccolta, imposta la cartella di lavoro su `cloud` ed esegui le 18 richieste in ordine. Il file `local/postman.jpg` viene preparato da `python -m lens.seed`. Se Postman chiede di ricollegarlo, selezionalo nei due POST di riconoscimento. In alternativa, con Newman installato, esegui `newman run ArtLens.local.postman_collection.json --no-insecure-file-read`. Riavvia il server prima di ripetere la raccolta.
+- Il backend riceve JPEG fino a 5.000.000 byte. Mantiene al massimo 1920 px sul lato lungo, corregge l’orientamento ed elimina i metadati EXIF. La leggibilità di targhe piccole con Gemini va misurata con scatti distinti dal catalogo.
+- Il catalogo iniziale ha 20 opere e tre viste per opera. Per aggiornare una copia precedente esegui `python -m lens.seed` prima della demo. Il comando riusa i JPEG integri e scarica le viste mancanti. Il seed verifica tutte le schede e i JPEG prima del primo upload. Il backend controlla identificativi, percorsi, digest e schema della replica prima di cambiare versione. Le stesse immagini possono comparire nelle repliche di più nodi che coprono la stessa opera.
 
 ## Installazione su un altro computer
 
@@ -68,7 +76,7 @@ curl -sS -H 'Authorization: Bearer demo-node' -H 'Content-Type: application/json
 .venv/bin/python -m json.tool local/snapshot.json | head -40
 ```
 
-**Mobile.** L’ordine atteso è `rome-2`, `rome`, `singapore`. Con entrambe le coordinate il cloud esclude i nodi disabilitati. Tra quelli che coprono il punto ordina per potenza decrescente, poi per distanza dal centro. Per gli altri usa la distanza. Il client può arrotondare a tre decimali. L’applicazione server non persiste la posizione di discovery. Prima del deploy verificare le policy di logging degli URL del servizio gestito. Senza coordinate si ottiene il registro completo, senza preferenza. Una coordinata sola produce 400. La scelta fuori copertura resta al gruppo. Il campo compute_level appartiene alla registrazione. Il contratto pubblico Node restituisce l’ordine senza esporre il livello.
+**Mobile.** L’ordine atteso è `rome-2`, `rome`, `singapore`. Con entrambe le coordinate il cloud esclude i nodi disabilitati. Tra quelli che coprono il punto ordina per potenza decrescente, poi per distanza dal centro. Per gli altri usa la distanza. Il client può arrotondare a tre decimali. L’applicazione server non persiste la posizione di discovery. Prima del deploy verificare le policy di logging degli URL del servizio gestito. Senza coordinate si ottiene il registro completo, senza preferenza. Una coordinata sola produce 400. Fuori copertura la v1.3 prevede di provare il primo nodo, cioè il più vicino. Questo dettaglio va ancora allineato nella descrizione condivisa di listNodes. Il campo compute_level appartiene alla registrazione. Il contratto pubblico Node restituisce l’ordine senza esporre il livello.
 
 Il mobile contatta direttamente gli edge in copertura. Dopo 2 s senza connessione, 429 busy o 503 unavailable di un nodo prova il successivo con lo stesso UUID e la stessa foto. Esauriti gli edge chiama il cloud. Per cloud_timeout usa il polling, per cloud_unavailable prova direttamente il cloud una sola volta. Per l’utente di prova usa `demo-user`, per il secondo utente `demo-other`. Concordare rete e HTTPS con i colleghi. Non esporre credenziali demo su Internet.
 
@@ -105,7 +113,7 @@ MIN_ARTWORKS=20 .venv/bin/python -m lens.populate --local-db local/nodi.db --exp
 
 Il processo controlla i nodi abilitati sotto la soglia e cerca le opere mancanti. Le pubblica una per volta nel catalogo globale. La soglia è comune e non limita le nuove scoperte. L’avvio è manuale e il PUT non attende la ricerca. Il comando è ripetibile. Esamina i risultati esportati prima della demo.
 
-Per ora la ricerca considera al massimo 250 pagine geolocalizzate della Wikipedia italiana entro 10 km dal centro, con al massimo 40 candidati da verificare per nodo a ogni esecuzione. Conta le edizioni linguistiche Wikipedia come indicatore di importanza. Richiede posizione Wikidata con precisione dichiarata entro 0,001°, descrizione, categoria compatibile e due immagini distinte con attribuzione. Scarta conflitti di identità, fonti e immagini. Il numero di opere reperibili può rimanere sotto soglia, soprattutto per aree poco documentate in italiano. Le schede in italiano seguono il valore predefinito del contratto. La selezione delle foto va controllata da una persona. Il catalogo iniziale di Roma è già stato rivisto.
+Per ora la ricerca considera al massimo 250 pagine geolocalizzate della Wikipedia italiana entro 10 km dal centro, con al massimo 40 candidati da verificare per nodo a ogni esecuzione. Conta le edizioni linguistiche Wikipedia come indicatore di importanza. Richiede posizione Wikidata con precisione dichiarata entro 0,001°, descrizione, categoria compatibile e almeno due immagini distinte con attribuzione. Punta a tre. Una nuova scoperta verificata da Gemini può partire con una sola vista. A ogni esecuzione il processo cerca di completare fino a 40 schede con meno di tre viste anche nelle zone già piene. Le modifiche concorrenti hanno la precedenza. Scarta conflitti di identità, fonti e immagini. Il numero di opere reperibili può rimanere sotto soglia, soprattutto per aree poco documentate in italiano. Le schede in italiano seguono il valore predefinito del contratto. La selezione delle foto va controllata da una persona. Il catalogo iniziale di Roma è già stato rivisto.
 
 ## Le 10 operazioni cloud
 
@@ -126,7 +134,7 @@ Gli errori seguono il corpo JSON del contratto. 400 indica formato errato, 401 c
 ## Come funziona il percorso reale predisposto
 
 1. Il runtime verifica Firebase ID token email/password e digest dei segreti dei nodi. La validazione usa gli schemi del file OpenAPI versionato. Nessun token o JPEG nei log applicativi.
-2. Una transazione prenota `users/{uid}/recognitions/{request_id}`. Un secondo invio dello stesso utente legge l’esito o lo stato. La cronologia usa documenti distinti in `users/{uid}/history`. Le foto sono decodificate in memoria, normalizzate e ricodificate senza EXIF. Per contenere memoria e abusi il backend rifiuta foto oltre 32 megapixel, metadati sopra 128 kB e multipart sopra 5,25 MB. Concordare tali limiti aggiuntivi prima dell’integrazione.
+2. Una transazione prenota `users/{uid}/recognitions/{request_id}`. Un secondo invio dello stesso utente legge l’esito o lo stato. Se Gemini non risponde o perde la connessione, il backend restituisce 503 e blocca altri tentativi con lo stesso ID fino alla scadenza della prenotazione di 120 secondi. Dopo tale scadenza è possibile un nuovo tentativo esplicito. Se invece l’edge segnala `cloud_timeout`, il client interroga solo lo stato, con attese crescenti. La cronologia usa documenti distinti in `users/{uid}/history`. Le foto sono decodificate in memoria, normalizzate e ricodificate senza EXIF. Per contenere memoria e abusi il backend rifiuta foto oltre 32 megapixel, metadati sopra 128 kB e multipart sopra 5,25 MB. Concordare tali limiti aggiuntivi prima dell’integrazione.
 3. Per on_site il backend cerca pagine geolocalizzate tramite Wikipedia e ID Wikidata, inviando coordinate arrotondate a due decimali. L’orientamento modifica l’ordine. In image_only ignora il GPS. Il prompt include foto, suggerimenti, OCR e possibilità di non dare un nome. L’output è in italiano.
 4. La proposta viene risolta su un’entità tramite titolo italiano. Descrizione breve e posizione provengono da Wikidata. Una seconda chiamata confronta la foto con una vista di riferimento. Le due valutazioni usano lo stesso modello e possono sbagliare. Senza riscontro sufficiente si mantiene uncertain o unknown. Opere prive di pagina italiana, coordinate o immagine riutilizzabile possono restare incerte. Non c’è una ricerca web generica.
 5. Le nuove immagini Commons vanno nel bucket privato, mai lo scatto dell’utente. Il backend aggiorna tutte le zone che coprono la posizione dell’opera e pubblica il manifest prima della risposta. Se l’upload fallisce può restituire la scheda verificata senza replicarla. Il manifest `system/catalog` è un documento unico per la demo, con guardia a 750.000 byte di JSON. Per crescere serviranno documenti per opera. Heartbeat e contatore Gemini sono separati.

@@ -4,7 +4,7 @@ import hashlib
 import html
 import re
 from io import BytesIO
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse
 from uuid import NAMESPACE_URL, uuid5
 
 import requests
@@ -151,6 +151,10 @@ def pending(name, kind):
         references=[],
         image=None,
     )
+
+
+def filename(ref):
+    return unquote(ref["source_url"].split("/wiki/File:")[-1]).replace("_", " ")
 
 
 def image_names(data):

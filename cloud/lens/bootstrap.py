@@ -15,7 +15,7 @@ def main():
     parser.parse_args()
     if {p.stem for p in ROOT.glob("Q*.json")} != set(ROME):
         parser.error("Review all seed cards before uploading")
-    print(seed(backend(), ROOT)["versions"])
+    print(seed(backend(), ROOT, selection=ROME)["versions"])
 
 
 if __name__ == "__main__":

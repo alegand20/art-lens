@@ -5,8 +5,10 @@ import math
 import time
 from base64 import b64encode
 
+from requests import ConnectionError, Timeout
+
 from . import sources
-from .core import Problem, catalog, distance, publish, reserve
+from .core import InferenceTimeout, Problem, catalog, distance, publish, reserve
 
 MODEL = "gemini-3.8-flash"
 PROPOSAL = {
@@ -99,9 +101,12 @@ class Gemini:
                 ),
                 flush=True,
             )
-            response = session.post(
-                url, json=payload, timeout=(3, 14), allow_redirects=False
-            )
+            try:
+                response = session.post(
+                    url, json=payload, timeout=(3, 14), allow_redirects=False
+                )
+            except (Timeout, ConnectionError) as error:
+                raise InferenceTimeout from error
             if response.status_code == 429:
                 raise Problem(429)
             response.raise_for_status()
@@ -230,11 +235,17 @@ class Gemini:
                 store.upload(ref["image_id"], raw)
             except Exception:
                 return "recognized", brief, "asset_unavailable"
-            # Only attempt a second P18 view when there is time left.
-            if time.monotonic() - started < 25:
+            # Leave slower enrichment to the population job.
+            while len(item["references"]) < 3 and time.monotonic() - started < 25:
                 try:
                     extra = next(views, None)
-                    if extra and extra[0]["sha256"] != ref["sha256"]:
+                    if extra is None:
+                        break
+                    if all(
+                        extra[0]["sha256"] != r["sha256"]
+                        and extra[0]["source_url"] != r["source_url"]
+                        for r in item["references"]
+                    ):
                         store.upload(extra[0]["image_id"], extra[2])
                         item["references"].append(extra[0])
                 except Exception:
@@ -244,6 +255,7 @@ class Gemini:
                         ),
                         flush=True,
                     )
+                    break
             item = publish(store, [item])["items"].get(key)
             if item is None:
                 return "uncertain", dict(proposal, artwork_id=key), "catalog_conflict"

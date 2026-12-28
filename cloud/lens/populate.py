@@ -108,7 +108,7 @@ def ranked(node, known):
 def pictures(data):
     names = sources.image_names(data)
     for lang in ("it", "en", "fr", "de", "es"):
-        if len(names) >= 3:
+        if len(names) >= 5:
             break
         title = data["sitelinks"].get(lang + "wiki", {}).get("title")
         if not title:
@@ -144,14 +144,40 @@ def make_card(node, qid, kind):
     if len(names) < 2:
         return
     assets = {}
+    seen = set()
     for ref, web, raw in sources.references(data, names=names):
-        if ref["image_id"] in assets:
+        if ref["image_id"] in assets or ref["source_url"] in seen:
             continue
+        seen.add(ref["source_url"])
         assets[ref["image_id"]] = raw
         item["references"].append(ref)
         item["image"] = item["image"] or web
-        if len(assets) == 2:
-            return validate("Artwork", item), assets
+        if len(assets) == 3:
+            break
+    if len(assets) >= 2:
+        return validate("Artwork", item), assets
+
+
+def top_up(store, item, cat):
+    data = sources.entity(item["artwork_id"][3:])
+    if "wd:" + data["id"] != item["artwork_id"]:
+        return False
+    used = {r["sha256"] for a in cat["items"].values() for r in a["references"]}
+    refs = list(item["references"])
+    originals = {r["source_url"] for r in refs}
+    for ref, _, raw in sources.references(data, names=pictures(data)):
+        if ref["sha256"] in used or ref["source_url"] in originals:
+            continue
+        store.upload(ref["image_id"], raw)
+        used.add(ref["sha256"])
+        originals.add(ref["source_url"])
+        refs.append(ref)
+        if len(refs) >= 3:
+            break
+    if refs == item["references"]:
+        return False
+    result = publish(store, [dict(item, references=refs)], enrich=True)
+    return result["items"][item["artwork_id"]]["references"] == refs
 
 
 def populate(store, minimum, *, export=None, attempts=40):
@@ -159,15 +185,42 @@ def populate(store, minimum, *, export=None, attempts=40):
     if minimum < 0:
         raise ValueError("Invalid minimum")
     report = {}
+    checked = set()
     for node in catalog(store)["nodes"]:
         if not node["enabled"]:
             continue
         key = node["node_id"]
         cat = catalog(store)
         initial = len(snapshot(cat, key))
-        if initial >= minimum:
+        enriched = []
+        for item in snapshot(cat, key):
+            artwork_id = item["artwork_id"]
+            if (
+                not artwork_id.startswith("wd:")
+                or len(item["references"]) >= 3
+                or artwork_id in checked
+            ):
+                continue
+            if len(checked) >= attempts:
+                break
+            checked.add(artwork_id)
+            try:
+                if top_up(store, item, cat):
+                    enriched.append(artwork_id)
+                    cat = catalog(store)
+            except sources.ERRORS:
+                continue
+        if initial >= minimum and not enriched:
             continue
-        report[key] = {"before": initial, "minimum": minimum, "added": []}
+        report[key] = {
+            "before": initial,
+            "minimum": minimum,
+            "added": [],
+            "enriched": enriched,
+        }
+        if initial >= minimum:
+            report[key]["after"] = initial
+            continue
         known = {k[3:] for k in cat["items"] if k.startswith("wd:")}
         try:
             choices = ranked(node, known)
@@ -200,6 +253,7 @@ def populate(store, minimum, *, export=None, attempts=40):
                 (export / (qid + ".json")).write_text(
                     json.dumps(item, indent=2, ensure_ascii=False)
                 )
+            checked.add(item["artwork_id"])
             report[key]["added"].append(qid)
             print(
                 json.dumps(

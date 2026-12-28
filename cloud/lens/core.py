@@ -26,6 +26,10 @@ VALIDATORS = {
 CATALOG = "system/catalog"
 
 
+class InferenceTimeout(Exception):
+    """The provider may have accepted the request even if the answer was lost."""
+
+
 class Problem(Exception):
     def __init__(self, status):
         self.status = status
@@ -239,8 +243,49 @@ def register(store, key, body):
     return publish(store, registration=dict(data, node_id=key))
 
 
-def publish(store, items=(), nodes=None, *, admin=False, registration=None):
+def check_references(items):
+    # Asset IDs address a single global bucket, including before node registration.
+    ids, digests = set(), set()
+    for item in items:
+        if len(item["references"]) > 4:
+            raise Problem(400)
+        for ref in item["references"]:
+            validate("CloudReference", ref)
+            key = ref["image_id"]
+            if (
+                key in ids
+                or ref["sha256"] in digests
+                or ref["asset_path"] != "/v1/assets/" + key
+            ):
+                raise Problem(400)
+            ids.add(key)
+            digests.add(ref["sha256"])
+
+
+def sync_response(cat, key, applied):
+    version = cat["versions"][key]
+    same = applied == version
+    artworks = [] if same else snapshot(cat, key)
+    check_references(artworks)
+    return validate(
+        "SyncResponse",
+        {
+            "node_id": key,
+            "unchanged": same,
+            "catalog_version": version,
+            "artworks": artworks,
+        },
+    )
+
+
+def publish(
+    store, items=(), nodes=None, *, admin=False, registration=None, enrich=False
+):
     """Single small, consistent manifest for the exam. Keep assets in a separate bucket."""
+
+    items = list(items)
+    if len({a["artwork_id"] for a in items}) != len(items):
+        raise Problem(400)
 
     def update(old):
         cat = copy.deepcopy(old or {"items": {}, "nodes": [], "versions": {}})
@@ -259,15 +304,28 @@ def publish(store, items=(), nodes=None, *, admin=False, registration=None):
         for a in items:
             key = a["artwork_id"]
             prev = cat["items"].get(key)
+            if enrich:
+                # A concurrent change or moderation wins. Retry on the next job.
+                if (
+                    not prev
+                    or prev["revision"] != a["revision"]
+                    or prev["verification_status"] != "verified"
+                ):
+                    continue
+                a = dict(prev, references=a["references"])
             if not prev and not admin and duplicate(a, cat["items"].values()):
                 continue
             if (
                 prev
                 and not admin
+                and not enrich
                 and (prev["verification_status"] == "hidden" or prev["references"])
             ):
                 continue
             cat["items"][key] = copy.deepcopy(validate("Artwork", a))
+        if cat == old:
+            return None, cat
+        check_references(cat["items"].values())
         for key, a in cat["items"].items():
             a["node_id"] = owner(a["location"], cat["nodes"])
             prev = (old or {}).get("items", {}).get(key)
@@ -280,6 +338,7 @@ def publish(store, items=(), nodes=None, *, admin=False, registration=None):
             version = cat["versions"].setdefault(key, 0)
             if snapshot(cat, key) != snapshot(old or {"items": {}}, key):
                 cat["versions"][key] = version + 1
+                sync_response(cat, key, None)
         if len(json.dumps(cat).encode()) > 750000:
             raise Problem(503)
         return (None if cat == old else cat), cat
@@ -287,20 +346,39 @@ def publish(store, items=(), nodes=None, *, admin=False, registration=None):
     return store.atomic(CATALOG, update)
 
 
-def seed(store, root, nodes=None):
-    items = []
-    for p in sorted(root.glob("Q*.json")):
-        a = validate("Artwork", json.loads(p.read_text()))
+def seed(store, root, nodes=None, *, selection=None):
+    from io import BytesIO
+
+    from PIL import Image
+
+    items = [
+        validate("Artwork", json.loads(p.read_text()))
+        for p in sorted(root.glob("Q*.json"))
+    ]
+    if len({a["artwork_id"] for a in items}) != len(items):
+        raise ValueError("Duplicate artwork")
+    if selection is not None:
+        from .sources import filename
+
+        if {a["artwork_id"]: [filename(r) for r in a["references"]] for a in items} != {
+            "wd:" + qid: row["files"] for qid, row in selection.items()
+        }:
+            raise ValueError("Incomplete or stale catalog. Run python -m lens.seed")
+    check_references(items)
+    assets = {}
+    for a in items:
         for r in a["references"]:
-            validate("CloudReference", r)
             raw = (root / (r["image_id"] + ".jpg")).read_bytes()
             if (
                 hashlib.sha256(raw).hexdigest() != r["sha256"]
                 or r["image_id"] != r["sha256"]
             ):
                 raise ValueError("Invalid asset")
-            store.upload(r["image_id"], raw)
-        items.append(a)
+            with Image.open(BytesIO(raw), formats=["JPEG"]) as image:
+                image.load()
+            assets[r["image_id"]] = raw
+    for key, raw in assets.items():
+        store.upload(key, raw)
     return publish(store, items, nodes, admin=True)
 
 
@@ -327,6 +405,8 @@ def recognize(store, engine, uid, metadata, photo):
         if old and "result" in old:
             return None, (200, old["result"])
         if old and old["until"] > time.time():
+            if old.get("timeout"):
+                raise Problem(503)
             return None, (202, processing(rid))
         return {"ticket": ticket, "until": time.time() + 120}, None
 
@@ -356,14 +436,19 @@ def recognize(store, engine, uid, metadata, photo):
             ),
             flush=True,
         )
-    except Exception:
+    except Exception as error:
+        timeout = isinstance(error, InferenceTimeout)
         store.atomic(
             key,
             lambda old: (
-                {"until": 0} if old and old.get("ticket") == ticket else None,
+                ({"until": old["until"], "timeout": True} if timeout else {"until": 0})
+                if old and old.get("ticket") == ticket
+                else None,
                 None,
             ),
         )
+        if timeout:
+            raise Problem(503) from error
         raise
 
     def complete(old):

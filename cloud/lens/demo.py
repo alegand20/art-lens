@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .api import create
 from .core import BASE, CATALOG, Memory, catalog, publish, seed
-from .seed import ROOT
+from .seed import ROME, ROOT
 
 
 class LocalCatalog(Memory):
@@ -67,7 +67,7 @@ def demo():
     if outcome == "discovery" and path:
         raise RuntimeError("Discovery fixture needs an isolated in-memory catalog")
     if not catalog(store)["items"]:
-        seed(store, ROOT)
+        seed(store, ROOT, selection=ROME)
     if outcome == "discovery":
         cat = catalog(store)
         discovery = cat["items"].pop("wd:Q185382")

@@ -10,3 +10,4 @@ cloud/lens/seed.py
 cloud/lens/bootstrap.py
 cloud/lens/smoke.py
 cloud/lens/metrics.py
+cloud/lens/benchmark.py
