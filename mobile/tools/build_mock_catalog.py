@@ -12,6 +12,7 @@ Run first tools/download_references.py and tools/export_dinov2.py.
 import base64
 import hashlib
 import json
+import math
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -32,8 +33,9 @@ def preprocess(path: Path) -> np.ndarray:
     """Recipe `dinov2s-224-v1` of the API contract, all in float32 like the app."""
     image = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2RGB)
     height, width = image.shape[:2]
-    scale = SIDE / max(height, width)
-    width, height = max(1, round(width * scale)), max(1, round(height * scale))
+    longest = max(height, width)
+    # Multiply first and send halves up, like the app and the edge. Python's round() sends them to the even number.
+    width, height = (max(1, math.floor(side * SIDE / longest + 0.5)) for side in (width, height))
     image = cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA)
     top, left = (SIDE - height) // 2, (SIDE - width) // 2
     image = cv2.copyMakeBorder(

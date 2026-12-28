@@ -46,9 +46,9 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
         Utils.bitmapToMat(decode(encodedImage), rgba)
         val rgb = Mat()
         Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB)
-        val scale = SIDE.toDouble() / max(rgb.cols(), rgb.rows())
-        val width = max(1, (rgb.cols() * scale).roundToInt())
-        val height = max(1, (rgb.rows() * scale).roundToInt())
+        val longest = max(rgb.cols(), rgb.rows())
+        val width = scaledSide(rgb.cols(), longest, SIDE)
+        val height = scaledSide(rgb.rows(), longest, SIDE)
         val small = Mat()
         Imgproc.resize(rgb, small, Size(width.toDouble(), height.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
         val top = (SIDE - height) / 2
@@ -103,3 +103,9 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
         private val STD = floatArrayOf(0.229f, 0.224f, 0.225f)
     }
 }
+
+/**
+ * Length of a side when the longest one becomes [target]. Halves go up, as on the edge. The multiplication comes first:
+ * dividing first loses some exact halves, for example 45 of 320 would become 31 and not 32.
+ */
+fun scaledSide(side: Int, longest: Int, target: Int): Int = max(1, (side * target.toDouble() / longest).roundToInt())
