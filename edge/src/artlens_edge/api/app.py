@@ -29,6 +29,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+        if app.state.node is not None:
+            await app.state.node.cloud.close()
 
 
 async def _run(app: FastAPI) -> None:

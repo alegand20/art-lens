@@ -1,5 +1,6 @@
 """The mock must follow the contract, otherwise the tests of the synchronization prove nothing."""
 
+import json
 from hashlib import sha256
 
 import pytest
@@ -95,3 +96,43 @@ def test_distance():
     assert distance_m(rome, rome) == 0
     assert distance_m(rome, paris) == pytest.approx(1_108_000, rel=0.01)
     assert distance_m(rome, Point(lat=41.8912, lon=12.4922)) == pytest.approx(111.2, abs=0.1)
+
+
+def test_recognition(cloud):
+    recognize, outcome = "/v1/recognize", "/v1/recognitions/{request_id}"
+    request = {"request_id": "550e8400-e29b-41d4-a716-446655440000", "captured_at": "2026-12-28T10:00:00Z"}
+
+    def send(**changes) -> dict:
+        data = json.dumps(request | {"mode": "image_only"} | changes)
+        files = {"image": ("photo.jpg", b"\xff\xd8\xff", "image/jpeg"), "metadata": (None, data, "application/json")}
+        response = cloud.post(recognize, files=files)
+        check_response("post", recognize, response)
+        return response.json()
+
+    path = f"/v1/recognitions/{request['request_id']}"
+    check_error(cloud.get(path), 404, "not_found")
+    assert send()["status"] == "unknown"
+    assert cloud.put("/mock/recognition", json={"status": "recognized"}).status_code == 400
+    assert cloud.put("/mock/recognition", json={"status": "recognized", "artwork_id": "wd:Q1"}).status_code == 404
+    assert cloud.put("/mock/recognition", json={"status": "recognized", "artwork_id": ARENA}).status_code == 200
+
+    # The same request is not searched again, a new one is.
+    assert send()["status"] == "unknown"
+    check_response("get", outcome, cloud.get(path))
+    assert cloud.get(path).json()["status"] == "unknown"
+    new = send(request_id="550e8400-e29b-41d4-a716-446655440001")
+    assert (new["status"], new["artwork"]["artwork_id"], new["artwork"]["node_id"]) == ("recognized", ARENA, None)
+    assert send(request_id="550e8400-e29b-41d4-a716-446655440002", excluded_ids=[ARENA])["status"] == "unknown"
+    # Another user does not see it.
+    assert cloud.get(path, headers={"Authorization": "Bearer test-bob"}).status_code == 404
+
+
+def test_a_recognized_artwork_enters_the_catalogue(cloud):
+    cloud.put("/v1/nodes/rome", json=ROME)
+    cloud.delete(f"/mock/artworks/{ARENA}")
+    assert len(sync(cloud).json()["artworks"]) == 2
+    cloud.put("/mock/recognition", json={"status": "recognized", "artwork_id": ARENA})
+    data = {"request_id": "550e8400-e29b-41d4-a716-446655440000", "captured_at": "2026-12-28T10:00:00Z", "mode": "on_site"}
+    files = {"image": ("photo.jpg", b"\xff\xd8\xff", "image/jpeg"), "metadata": (None, json.dumps(data), "application/json")}
+    assert cloud.post("/v1/recognize", files=files).json()["artwork"]["node_id"] == "rome"
+    assert [card["artwork_id"] for card in sync(cloud, version=1).json()["artworks"]].count(ARENA) == 1

@@ -1,5 +1,9 @@
-"""What the app says about the photo: `RecognitionMetadata` of the contract. Unknown fields are ignored."""
+"""What the app says about the photo: `RecognitionMetadata` of the contract.
 
+Unknown fields are kept: a newer app and a newer cloud may understand them.
+"""
+
+from collections.abc import Iterable
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,7 +14,7 @@ ArtworkId = Annotated[str, Field(pattern=rf"^(wd:Q[1-9][0-9]*|art:{_HEX})\z")]
 
 
 class _Received(BaseModel):
-    model_config = ConfigDict(frozen=True, allow_inf_nan=False)
+    model_config = ConfigDict(frozen=True, allow_inf_nan=False, extra="allow")
 
 
 class PhotoPosition(_Received):
@@ -31,3 +35,7 @@ class RecognitionMetadata(_Received):
     excluded_ids: tuple[ArtworkId, ...] = ()
     ocr_text: str | None = None
     language: str = "it"
+
+    def suggesting(self, artwork_ids: Iterable[str]) -> "RecognitionMetadata":
+        """The same metadata, with other artworks before the `candidate_ids` of the app."""
+        return self.model_copy(update={"candidate_ids": tuple(dict.fromkeys([*artwork_ids, *self.candidate_ids]))})

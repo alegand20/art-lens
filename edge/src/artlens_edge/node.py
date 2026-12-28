@@ -4,6 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from .catalog.store import CatalogStore
+from .cloud import CloudRecognizer
 from .config import ConfigError, Settings
 from .recognition.recognizer import Recognizer
 from .vision.models import Models
@@ -13,6 +14,8 @@ from .vision.models import Models
 class Node:
     catalog: CatalogStore
     recognizer: Recognizer
+    # For the photos that the recognizer does not know.
+    cloud: CloudRecognizer
     compute_level: int
 
 
@@ -22,4 +25,4 @@ def open_node(settings: Settings, models: Models) -> Node:
         catalog = CatalogStore(settings.data_dir, settings.node_id, settings.cloud_url, models)
     except (OSError, sqlite3.Error) as error:
         raise ConfigError(f"DATA_DIR: the folder cannot be used ({error})") from None
-    return Node(catalog, Recognizer(settings, catalog, models), models.compute_level)
+    return Node(catalog, Recognizer(settings, catalog, models), CloudRecognizer(settings), models.compute_level)

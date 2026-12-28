@@ -1,5 +1,6 @@
 import asyncio
 import time
+from dataclasses import dataclass
 
 from ..catalog.store import CatalogStore
 from ..config import Settings
@@ -13,6 +14,14 @@ class Busy(Exception):
     """Too many photos are waiting. Another node or the cloud will answer sooner."""
 
 
+@dataclass(frozen=True)
+class Recognition:
+    # None: no artwork is similar enough.
+    match: Match | None
+    # Identifiers of the most similar artworks, from the best. A suggestion for the cloud.
+    closest: tuple[str, ...]
+
+
 class Recognizer:
     def __init__(self, settings: Settings, store: CatalogStore, models: Models) -> None:
         self._settings = settings
@@ -23,8 +32,8 @@ class Recognizer:
         # One photo at a time: together they would not be faster, and the memory of the card is limited.
         self._turn = asyncio.Semaphore(1)
 
-    async def recognize(self, photo: bytes, metadata: RecognitionMetadata) -> Match | None:
-        """The artwork in the photo, or None if no one is similar enough. Raises `Busy` and `UnreadableImage`."""
+    async def recognize(self, photo: bytes, metadata: RecognitionMetadata) -> Recognition:
+        """Raises `Busy` and `UnreadableImage`."""
         if self._pending >= self._settings.max_pending:
             raise Busy
         self._pending += 1
@@ -36,7 +45,7 @@ class Recognizer:
         finally:
             self._pending -= 1
 
-    def _recognize(self, photo: bytes, metadata: RecognitionMetadata, wait_ms: float) -> Match | None:
+    def _recognize(self, photo: bytes, metadata: RecognitionMetadata, wait_ms: float) -> Recognition:
         # Read once: a new version of the catalogue can arrive in the meantime.
         catalog = self._store.current
         start = time.perf_counter()
@@ -71,7 +80,8 @@ class Recognizer:
             model_ms=model_ms,
             details_ms=details_ms,
         )
-        return best if recognized else None
+        closest = tuple(match.artwork.artwork_id for match in matches[: self._settings.details_artworks])
+        return Recognition(best if recognized else None, closest)
 
     def _look_closer(self, photo: bytes, matches: list[Match]) -> list[Match]:
         """Only the most similar artworks: the comparison of the details is much slower than that of the embeddings."""

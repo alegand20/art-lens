@@ -4,8 +4,8 @@ The edge node keeps the catalogue of one area and recognizes the photos that the
 The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
-artworks with their embeddings. It recognizes the photos of the artworks in its catalogue. The other photos should go
-to the cloud, but this step is not available yet: the node answers `cloud_unavailable`.
+artworks with their embeddings. It recognizes the photos of the artworks in its catalogue and sends the others to the
+cloud. So far it has been tried only with the mock cloud. The real check of the user tokens is not available yet.
 
 ## Start
 
@@ -95,17 +95,38 @@ seconds. The cloud decides which artworks belong to the node: nothing is added b
 
 In the logs: `node_registered`, `catalog_applied`, `sync_failed`, `sync_recovered`.
 
+## Photos for the cloud
+
+When no artwork is similar enough, the node sends the cloud the same photo, the same metadata and the token of the
+user. In `candidate_ids` it puts first the artworks that look most similar. The answer of the cloud reaches the app as
+it is, with the time spent on the edge in `edge_ms`.
+
+If the phone has closed the connection in the meantime, nothing is sent. Without an outcome the node never answers
+`unknown`, but 503:
+
+| Code | When |
+|---|---|
+| `cloud_unavailable` | The cloud cannot be reached, or it answers with an error |
+| `cloud_timeout` | The cloud has the photo, but does not answer within `CLOUD_TIMEOUT_S` (40 seconds) |
+
+Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavailable`, `cloud_timeout`,
+`client_disconnected`.
+
 ## Mock cloud
 
-It implements registration, synchronization and images as in the contract, and forgets everything when it
-restarts. Its page <http://localhost:9000/docs> can be used to try these requests:
+It implements registration, synchronization, images and recognition as in the contract, and forgets everything when it
+restarts. It does not look at the photos: it gives all of them the chosen answer, at the beginning `unknown`. Its page
+<http://localhost:9000/docs> can be used to try these requests:
 
 | Request | Effect |
 |---|---|
 | `GET /mock/state` | Nodes, artworks and faults |
 | `DELETE /mock/artworks/{artwork_id}` | Remove an artwork |
 | `PUT /mock/artworks/{artwork_id}` | Put it back |
-| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}` or `{"interrupted_images": true}`; `{}` removes them |
+| `PUT /mock/recognition` | Choose the answer for the photos, for example `{"status": "recognized", "artwork_id": "..."}` |
+| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}`, `{"interrupted_images": true}` or `{"recognize_delay_s": 45}`; `{}` removes them |
+
+A recognized artwork enters the catalogue: after the next synchronization the edge recognizes it alone.
 
 The artworks come from [`mock_cloud/sample`](mock_cloud/sample): drawings made for the tests, not real works.
 To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images.
@@ -126,8 +147,8 @@ docker compose run --rm --build test
 ```
 
 Those of the real model are skipped if its weights are missing, and those of the graphics card if there is no card.
-The tests compare the answers with the contract. Those of the synchronization use the mock cloud on a real
-local port, including interrupted downloads and a cloud that is switched off.
+The tests compare the answers with the contract. Those of the synchronization and of the photos for the cloud use the
+mock cloud on a real local port, including interrupted downloads, a slow cloud and a cloud that is switched off.
 
 ## Logs
 

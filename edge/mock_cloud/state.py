@@ -2,11 +2,12 @@
 
 import json
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -34,6 +35,24 @@ class Faults(BaseModel, extra="forbid"):
     corrupt_images: bool = False
     interrupted_images: bool = False
     delay_s: float = Field(default=0, ge=0)
+    recognize_status: Status | None = None
+    recognize_delay_s: float = Field(default=0, ge=0)
+
+
+class Outcome(BaseModel, extra="forbid"):
+    """What the mock says about every photo: it does not look at them."""
+
+    status: Literal["recognized", "uncertain", "unknown"] = "unknown"
+    artwork_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ReceivedPhoto:
+    """A request of recognition, to check what the edge sends."""
+
+    token: str
+    photo_sha256: str
+    metadata: dict[str, Any]
 
 
 @dataclass
@@ -64,6 +83,10 @@ class MockCloud:
         self.faults = Faults()
         # Images sent, in order: the tests check that nothing is downloaded twice.
         self.sent_images: list[str] = []
+        self.outcome = Outcome()
+        self.received: list[ReceivedPhoto] = []
+        # Results by token and request: the same request is never searched twice.
+        self.recognitions: dict[tuple[str, str], dict[str, Any]] = {}
 
         for card in json.loads((folder / "artworks.json").read_text(encoding="utf-8")):
             self.artworks[card["artwork_id"]] = card
@@ -114,11 +137,33 @@ class MockCloud:
             "artworks": [] if unchanged else node.cards,
         }
 
+    def recognize(self, request_id: str, excluded_ids: Iterable[str], cloud_ms: float) -> dict[str, Any]:
+        """The chosen outcome. A recognized artwork enters the catalogue, so the edges receive it."""
+        status, artwork_id = self.outcome.status, self.outcome.artwork_id
+        if artwork_id in excluded_ids:
+            status, artwork_id = "unknown", None
+        if status == "recognized":
+            self.hidden.discard(artwork_id)
+        artwork = None
+        if status != "unknown" and artwork_id is not None:
+            artwork = self.artworks[artwork_id]
+            artwork = artwork | {"node_id": self._closest_node(artwork), "references": []}
+        return {
+            "request_id": request_id,
+            "status": status,
+            "resolved_by": "cloud",
+            "artwork": artwork,
+            "reason": "mock",
+            "metrics": {"edge_ms": None, "cloud_ms": cloud_ms},
+        }
+
     def _covers(self, node: Node, card: dict[str, Any]) -> bool:
         area = node.registration
         return distance_m(area.center, Point(**card["location"])) <= area.radius_m
 
-    def _closest_node(self, card: dict[str, Any]) -> str:
+    def _closest_node(self, card: dict[str, Any]) -> str | None:
         place = Point(**card["location"])
         covering = [node_id for node_id, node in self.nodes.items() if self._covers(node, card)]
-        return min(covering, key=lambda name: (distance_m(self.nodes[name].registration.center, place), name))
+        return min(
+            covering, key=lambda name: (distance_m(self.nodes[name].registration.center, place), name), default=None
+        )

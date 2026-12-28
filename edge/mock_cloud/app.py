@@ -1,18 +1,23 @@
 """HTTP interface: the part of the contract used by the edge, plus `/mock/...` to control the mock."""
 
 import asyncio
+import time
+from hashlib import sha256
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Response
-from fastapi.security import HTTPBearer
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from artlens_edge.api.errors import add_error_handlers
+from artlens_edge.api.upload import read_recognition_request
 
-from .state import Faults, MockCloud, Registration
+from .state import Faults, MockCloud, Outcome, ReceivedPhoto, Registration
 
 # Any token is fine, but the node must send one.
 _node_token = Depends(HTTPBearer())
+UserToken = Annotated[HTTPAuthorizationCredentials, _node_token]
 
 
 class SyncRequest(BaseModel):
@@ -64,6 +69,31 @@ def create_app(cloud: MockCloud) -> FastAPI:
         response = InterruptedResponse if cloud.faults.interrupted_images else Response
         return response(data, media_type="image/jpeg")
 
+    @app.post("/v1/recognize")
+    async def recognize(request: Request, user: UserToken) -> JSONResponse:
+        photo, metadata = await read_recognition_request(request)
+        body = metadata.model_dump(mode="json", exclude_unset=True)
+        cloud.received.append(ReceivedPhoto(user.credentials, sha256(photo).hexdigest(), body))
+        if cloud.faults.recognize_status is not None:
+            raise HTTPException(cloud.faults.recognize_status, "Simulated fault")
+        key = (user.credentials, metadata.request_id)
+        if key not in cloud.recognitions:
+            cloud.recognitions[key] = {
+                "request_id": metadata.request_id, "status": "processing", "resolved_by": None, "artwork": None,
+            }  # fmt: skip
+            start = time.perf_counter()
+            await asyncio.sleep(cloud.faults.recognize_delay_s)
+            cloud_ms = round((time.perf_counter() - start) * 1000, 1)
+            cloud.recognitions[key] = cloud.recognize(metadata.request_id, metadata.excluded_ids, cloud_ms)
+        result = cloud.recognitions[key]
+        return JSONResponse(result, status_code=202 if result["status"] == "processing" else 200)
+
+    @app.get("/v1/recognitions/{request_id}")
+    async def get_recognition(request_id: str, user: UserToken) -> dict[str, Any]:
+        if (user.credentials, request_id) not in cloud.recognitions:
+            raise HTTPException(404, "Unknown request")
+        return cloud.recognitions[user.credentials, request_id]
+
     @app.get("/mock/state")
     async def get_state() -> dict[str, Any]:
         return {
@@ -82,6 +112,7 @@ def create_app(cloud: MockCloud) -> FastAPI:
                 for artwork_id, card in cloud.artworks.items()
             },
             "faults": cloud.faults.model_dump(),
+            "recognition": cloud.outcome.model_dump() | {"photos_received": len(cloud.received)},
         }
 
     def known(artwork_id: str) -> str:
@@ -96,6 +127,16 @@ def create_app(cloud: MockCloud) -> FastAPI:
     @app.put("/mock/artworks/{artwork_id}", status_code=204)
     async def put_artwork_back(artwork_id: Annotated[str, Depends(known)]) -> None:
         cloud.hidden.discard(artwork_id)
+
+    @app.put("/mock/recognition")
+    async def set_outcome(outcome: Outcome) -> Outcome:
+        """The answer for all the next photos."""
+        if outcome.artwork_id is not None:
+            known(outcome.artwork_id)
+        elif outcome.status == "recognized":
+            raise HTTPException(400, "artwork_id: missing")
+        cloud.outcome = outcome
+        return outcome
 
     @app.put("/mock/faults")
     async def set_faults(faults: Faults) -> Faults:
