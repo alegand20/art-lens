@@ -30,7 +30,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ## Try the app with the mocks
 
 The app asks the cloud which edges exist, then it calls the edges. `tools/mock_cloud.py` is a **mock** of the cloud: it
-gives the addresses of the mock edges and spends no credits. The app shows "CLOUD FINTO" when the cloud is on the computer.
+gives the addresses of the mock edges, answers to the photos with invented artworks and spends no credits. The app shows
+"CLOUD FINTO" when the cloud is on the computer.
 
 The real edge does not accept the accounts of the app yet. `tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the
 vectors of 20 real artworks in Rome, but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the
@@ -54,8 +55,8 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
    ```
 
 3. In the app turn on "Posizione finta" and choose a place: it downloads the artworks around it. Then take a photo or
-   choose some from the gallery. If the mock edge is stopped, the catalogue stays on the
-   phone and the photos that need the edge show "Riprova".
+   choose some from the gallery. If the mock edge is stopped, the catalogue stays on the phone and the photos go to the
+   mock cloud. If that is stopped too, they show "Riprova".
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
 `--photo CASE` changes only the answer to the photos: `recognized` (default), `uncertain`, `unknown`, `processing`,
@@ -65,7 +66,11 @@ there are 2, the list is incomplete, as in a big museum.
 
 To try two edges in the same area, start the cloud with `--nodes mock-rome mock-rome-2` and a second edge with
 `--node mock-rome-2 --port 8001`, then `adb reverse tcp:8001 tcp:8001`. `mock-rome-2` is the more powerful one, so it comes
-first. `--status 503` and `--delay 12` make the mock cloud fail or answer late.
+first. `--status 503` and `--delay 12` make the mock cloud fail or give the list late.
+
+For the photos the mock cloud has `--photo unknown` (or `uncertain`, `unavailable`...), `--photo-delay 60` for a slow
+search and `--busy 2` to refuse the first two photos. To try an edge that did not wait for the cloud, start the edge with
+`--photo cloud_timeout` and the cloud with `--edge-photos 10`: the outcome is ready 10 seconds after the first question.
 
 Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
 `http` except towards `localhost` in the debug version.
@@ -91,8 +96,7 @@ The cloud advises, the app contacts the edges directly. The photos never pass th
 | "Dal vivo" off or no position | Uses the edge of the saved catalogue |
 | The edge refuses the token also after a new one | Stops: the other edges would refuse it too |
 
-For now a photo is sent to one edge only. If that one is off, "Riprova" uses the next one. The automatic change of edge
-and the direct call to the cloud come in the next step.
+For the photos see "How a photo is searched".
 
 ## How the catalogue works
 
@@ -104,9 +108,9 @@ and the direct call to the cloud come in the next step.
 - The edge sends at most the 50 closest artworks, but it also says how many there are (`total_in_radius`). When there are
   more, the list is incomplete: see "How the recognition works".
 
-Still missing: compass, photos sent to the next edge or to the cloud, address of the edge typed by hand, history.
+Still missing: compass, address of the edge typed by hand, history.
 
-## How a photo is sent to the edge
+## How a photo is searched
 
 The phone tries first. The photo is sent, without asking, only if the phone is not sure, cannot compare or has an
 incomplete list. Phone and edge
@@ -115,16 +119,37 @@ never search at the same time: the phone usually needs less than a second, so li
 1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
    position and the other hidden data of a gallery photo are removed.
 2. `POST /v1/recognize` sends it with the position, only for `on_site`, and the 5 best local candidates as a hint.
-3. The app waits up to 50 seconds. "Annulla" closes the connection, so the edge can avoid calling the cloud.
+3. The app waits up to 50 seconds for each server. "Annulla" stops everything and closes the connection, so the edge can
+   avoid calling the cloud.
+4. If the edge gives no outcome, the photo goes to the other edges of the area and then to the cloud. Photo and
+   `request_id` are always the same, so the cloud does not pay Gemini twice.
+
+An outcome is final, also `unknown`: the other edges have the same artworks, and the edge has already asked the cloud.
+
+| Answer | Next step |
+|---|---|
+| Edge off, busy (429), unavailable (503), error or wrong answer | Next edge of the area, then the cloud |
+| Edge silent for 50 seconds | Cloud: the user has already waited for long |
+| `cloud_unavailable` from the edge | Cloud, once. The other edges would search the same artworks |
+| `cloud_timeout` or `processing` | The cloud has the photo: only `GET /v1/recognitions/{request_id}` |
+| Cloud silent for 50 seconds | As above |
+| Cloud busy (429) | Two more attempts, after 3 and 6 seconds |
+| Cloud off or with an error | The search ends, see below |
+| Token refused twice, 400 or 413 | The search stops: it would be the same everywhere |
+| No edge known, or without position the last edge does not answer | Cloud |
+
+The outcome is asked with longer and longer pauses, from 2 to 15 seconds, for about two minutes. It ends before if the
+cloud does not know the request, has a problem or is not reachable three times in a row. Meanwhile the next photo can start.
+These values are provisional. The code is in `search/PhotoSearch.kt`.
 
 | Case | What the app does |
 |---|---|
 | `recognized` | Shows the card. An answer without a verified card is refused |
 | `uncertain` | "Forse è…", never as certain |
 | `unknown` | "Opera non trovata" |
-| Edge off, busy, slow, token refused twice or not renewable, cloud not reached, wrong answer | "Ricerca non completata" and "Riprova" with the same `request_id` |
+| Nobody gives an outcome | "Ricerca non completata", the reason and "Riprova" with the same `request_id` |
 | As above, incomplete list, nobody searched, similarity over the thresholds | Also "Forse è…, non confermato", never as recognized |
-| `cloud_timeout` or `processing` | The photo is not sent again. The app will ask the cloud for the outcome when it can call it |
+| The cloud is still searching after two minutes | "Riprova" asks again only for the outcome, the photo is not sent |
 | 400 or 413 | No "Riprova": the same photo would be refused again |
 | "Non è quest'opera" | New request that excludes the artwork, also when the phone recognized it |
 | "Era la foto di un'immagine" | New `image_only` request without position |
@@ -229,9 +254,8 @@ automatic download fails and the 20 saved artworks stay.
 5. If the edge has more artworks nearby than the ones it sent, the phone never decides alone. In a big museum all the
    artworks have the same position, so the right one is often not among the 50 received, and a similar one could pass the
    thresholds. The photo goes to the edge, which searches all of them. The best candidate is shown as "Forse è…, non
-   confermato" only when nobody searched: edge off, busy, slow, token refused, wrong answer. If the edge searched and did
-   not reach the cloud, there is no proposal, because the edge is more reliable than the phone. The calls to the other
-   nodes and to the cloud will come before this last resort.
+   confermato" only when nobody searched, neither the edges nor the cloud. If the edge searched and nobody reached the
+   cloud, there is no proposal, because the edge is more reliable than the phone.
 
 The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are never logged.
 
@@ -242,6 +266,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
+| `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
@@ -278,6 +303,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
 | `app/src/main/.../network` | Token, times and errors, the same for edge and cloud. It stays in the final app |
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
+| `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |

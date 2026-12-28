@@ -79,6 +79,7 @@ class ApiClient(
         202 -> ApiException.StillSearching()
         400, 413 -> ApiException.Refused(code)
         401, 403 -> ApiException.Unauthorized()
+        404 -> ApiException.NotFound()
         429 -> ApiException.Unavailable(code)
         503 -> when (errorCode()) {
             "cloud_unavailable" -> ApiException.CloudUnreachable()

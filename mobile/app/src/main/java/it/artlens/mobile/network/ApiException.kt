@@ -16,7 +16,10 @@ sealed class ApiException(message: String, cause: Throwable? = null) : IOExcepti
     class Unauthorized : ApiException("Token refused by the server")
 
     /** 429 or 503: another node, or the same one later, can answer. */
-    class Unavailable(code: Int) : ApiException("Server temporarily unavailable, HTTP $code")
+    class Unavailable(code: Int) : ApiException("Server temporarily unavailable, HTTP $code") {
+        /** Too many requests now, instead of a problem. */
+        val busy = code == 429
+    }
 
     /** The cloud never gave the address of an edge, or it has none. */
     class NoNode : ApiException("No edge node known")
@@ -26,19 +29,15 @@ sealed class ApiException(message: String, cause: Throwable? = null) : IOExcepti
 
     /**
      * The cloud has the photo but has not finished. The contract says to ask the cloud for the outcome and not to send
-     * the photo again. The app cannot do it until it can call the cloud.
+     * the photo again.
      */
     class StillSearching : ApiException("The cloud has not finished yet")
+
+    /** For example a request that the cloud never received. */
+    class NotFound : ApiException("Not found by the server")
 
     /** 400 or 413: the same photo would be refused again. */
     class Refused(code: Int) : ApiException("Request refused by the server, HTTP $code")
 
     class InvalidAnswer(reason: String, cause: Throwable? = null) : ApiException(reason, cause)
-
-    /** False when the edge compared the photo or the cloud is still doing it: they are more reliable than the phone. */
-    val nobodySearched: Boolean
-        get() = when (this) {
-            is CloudUnreachable, is StillSearching -> false
-            is Unreachable, is TooSlow, is NoToken, is Unauthorized, is Unavailable, is NoNode, is Refused, is InvalidAnswer -> true
-        }
 }

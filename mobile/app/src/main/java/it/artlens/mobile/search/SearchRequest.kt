@@ -9,7 +9,7 @@ import java.util.UUID
 data class ArtworkName(val artworkId: String, val name: String)
 
 /**
- * One question to the edge about one photo. A retry sends the same object again, so the cloud can recognize the same
+ * One question to the edges and to the cloud about one photo. A retry sends the same object again, so the cloud can recognize the same
  * [requestId]. When the question changes, the id changes too, otherwise the old answer would come back.
  *
  * @property area null when the position is not usable or does not matter: then the request is `image_only`.

@@ -3,6 +3,11 @@ package it.artlens.mobile.nodes
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.network.ApiClient
 import it.artlens.mobile.network.decode
+import it.artlens.mobile.search.RecognitionResultDto
+import it.artlens.mobile.search.SearchAnswer
+import it.artlens.mobile.search.SearchRequest
+import it.artlens.mobile.search.recognize
+import it.artlens.mobile.search.toAnswer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -25,9 +30,17 @@ data class NodeDto(
     val enabled: Boolean,
 )
 
-/** Client of the cloud. For now it only gives the addresses of the edges. @param token see [ApiClient]. */
-class CloudApi(baseUrl: HttpUrl, client: OkHttpClient = OkHttpClient(), token: suspend (refresh: Boolean) -> String? = { null }) {
+/** Client of the cloud. @param token see [ApiClient]. */
+class CloudApi(
+    baseUrl: HttpUrl,
+    client: OkHttpClient = OkHttpClient(),
+    private val recognizeTimeout: Duration = RECOGNIZE_TIMEOUT,
+    token: suspend (refresh: Boolean) -> String? = { null },
+) {
     private val api = ApiClient(baseUrl, client, token)
+
+    /** The real cloud is on the Internet: on this address there can only be a mock, reached with "adb reverse". */
+    val isMock: Boolean = baseUrl.host == "localhost"
 
     /** In order of preference for this position. The cloud receives it with an error of about 100 m, enough to choose. */
     suspend fun nodes(position: PointDto): List<NodeDto> {
@@ -35,13 +48,32 @@ class CloudApi(baseUrl: HttpUrl, client: OkHttpClient = OkHttpClient(), token: s
             .addQueryParameter("lat", position.lat.rounded())
             .addQueryParameter("lon", position.lon.rounded())
             .build()
-        return api.execute(Request.Builder().url(url), NODES_TIMEOUT) { it.decode<NodeListDto>() }.nodes
+        return api.execute(Request.Builder().url(url), SHORT_TIMEOUT) { it.decode<NodeListDto>() }.nodes
+    }
+
+    /** Used when no edge gives an outcome. @param jpeg see [it.artlens.mobile.search.uploadJpeg]. */
+    suspend fun recognize(jpeg: ByteArray, request: SearchRequest): SearchAnswer =
+        api.recognize(jpeg, request, recognizeTimeout, isMock = { isMock })
+
+    /**
+     * Outcome of a photo that the cloud already has, from the app or from an edge.
+     *
+     * @throws it.artlens.mobile.network.ApiException.StillSearching when it is not ready.
+     */
+    suspend fun outcome(request: SearchRequest): SearchAnswer {
+        val url = api.url("v1/recognitions").addPathSegment(request.requestId).build()
+        return api.execute(Request.Builder().url(url), SHORT_TIMEOUT) {
+            it.decode<RecognitionResultDto>().toAnswer(request, isMock)
+        }
     }
 
     private fun Double.rounded(): String = BigDecimal(this).setScale(3, RoundingMode.HALF_UP).toPlainString()
 
     private companion object {
-        /** PROVISIONAL: the cloud may need some seconds to start, but there is a saved list to go on with. */
-        val NODES_TIMEOUT: Duration = Duration.ofSeconds(10)
+        /** PROVISIONAL: the cloud may need some seconds to start. */
+        val SHORT_TIMEOUT: Duration = Duration.ofSeconds(10)
+
+        /** Initial value of the architecture. */
+        val RECOGNIZE_TIMEOUT: Duration = Duration.ofSeconds(50)
     }
 }

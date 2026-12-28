@@ -5,12 +5,20 @@ It answers as in the API contract. It only logs whether a token is there: it nev
 INVENTED: they are the mock edges of tools/mock_edge.py on this computer, and their names start with `mock-`.
 
 - `GET /v1/nodes`: the nodes, sorted as the real cloud does.
+- `POST /v1/recognize`: it checks the request but never looks at the photo. The artworks in the answer are INVENTED.
+- `GET /v1/recognitions/{request_id}`: outcome of a photo already received. As in the real cloud, the same request is never
+  searched twice, also when the app closes the connection.
 
     python3 tools/mock_cloud.py                                    one node in Rome, http://localhost:8000
     python3 tools/mock_cloud.py --nodes mock-rome-2 mock-rome      see NODES
     python3 tools/mock_cloud.py --nodes                            no node
     python3 tools/mock_cloud.py --status 503                       always an error, also 401 and 429
-    python3 tools/mock_cloud.py --delay 12                         it answers after 12 seconds
+    python3 tools/mock_cloud.py --delay 12                         the list of the nodes arrives after 12 seconds
+    python3 tools/mock_cloud.py --photo unknown                    another answer to the photos, see PHOTO_CASES
+    python3 tools/mock_cloud.py --photo-delay 60                   it needs 60 seconds for every photo
+    python3 tools/mock_cloud.py --busy 2                           429 to the first 2 photos
+    python3 tools/mock_cloud.py --edge-photos 10                   as if the edge had sent it the photos: it finishes
+                                                                   10 seconds after the first question
 
 Then, with the phone connected: adb reverse tcp:8100 tcp:8100
 """
@@ -18,9 +26,12 @@ Then, with the phone connected: adb reverse tcp:8100 tcp:8100
 import argparse
 import json
 import math
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+
+from mock_edge import MAX_PHOTO_BYTES, check_photo_request, invented_artwork, read_form
 
 ERRORS = {400: "invalid_request", 401: "unauthorized", 404: "not_found", 429: "busy", 503: "unavailable"}
 EARTH_RADIUS_M = 6_371_000
@@ -33,6 +44,15 @@ NODES = {
     "mock-new-york": (NEW_YORK, 8002, 2),
 }
 RADIUS_M = 10_000
+
+# Answers to the photos that are errors: status and code of the API contract.
+PHOTO_ERRORS = {
+    "unauthorized": (401, "unauthorized"),
+    "too_large": (413, "image_too_large"),
+    "busy": (429, "busy"),
+    "unavailable": (503, "unavailable"),
+}
+PHOTO_CASES = ["recognized", "uncertain", "unknown", *PHOTO_ERRORS]
 
 
 def distance_m(lat: float, lon: float, point: dict) -> float:
@@ -77,10 +97,19 @@ class Handler(BaseHTTPRequestHandler):
     status = 200
     delay = 0.0
     nodes = ["mock-rome"]
+    photo_case = "recognized"
+    photo_delay = 0.0
+    busy = 0
+    edge_photos: float | None = None
+
+    # When each request is ready, and its outcome.
+    searches: dict[str, tuple[float, dict]] = {}
+    lock = threading.Lock()
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
-        time.sleep(self.delay)
+        if url.path == "/v1/nodes":
+            time.sleep(self.delay)
         if self.status != 200:
             self.fail(self.status)
         elif url.path == "/v1/health":
@@ -90,16 +119,85 @@ class Handler(BaseHTTPRequestHandler):
                 self.answer(200, nodes_for(self.nodes, parse_qs(url.query)))
             except ValueError:
                 self.fail(400)
+        elif url.path.startswith("/v1/recognitions/"):
+            request_id = url.path.rsplit("/", 1)[1]
+            with self.lock:
+                if request_id not in self.searches and self.edge_photos is not None:
+                    self.searches[request_id] = (time.monotonic() + self.edge_photos, self.outcome(request_id, []))
+            if request_id in self.searches:
+                self.answer(200, self.current(request_id))
+            else:
+                self.fail(404)
         else:
             self.fail(404)
 
-    def fail(self, status: int) -> None:
-        self.answer(status, {"error": {"code": ERRORS[status], "message": "Answer of the MOCK cloud"}})
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.status != 200:
+            self.fail(self.status)
+            return
+        if urlsplit(self.path).path != "/v1/recognize":
+            self.fail(404)
+            return
+        try:
+            form = read_form(self.headers["Content-Type"], body)
+            metadata = check_photo_request(form)
+        except (KeyError, ValueError, IndexError) as error:
+            print(f"MOCK CLOUD wrong request: {type(error).__name__} {error}", flush=True)
+            self.fail(400)
+            return
+        request_id = metadata["request_id"]
+        print(
+            f"MOCK CLOUD photo of {len(form['image']) // 1000} kB, {metadata['mode']}, "
+            f"{len(metadata['excluded_ids'])} excluded, request {request_id}",
+            flush=True,
+        )
+        with self.lock:
+            busy, Handler.busy = Handler.busy > 0, max(0, Handler.busy - 1)
+        if len(form["image"]) > MAX_PHOTO_BYTES:
+            self.fail(413, "image_too_large")
+        elif busy:
+            self.fail(429)
+        elif self.photo_case in PHOTO_ERRORS:
+            self.fail(*PHOTO_ERRORS[self.photo_case])
+        else:
+            with self.lock:
+                new = request_id not in self.searches
+                if new:
+                    end = time.monotonic() + self.photo_delay
+                    self.searches[request_id] = (end, self.outcome(request_id, metadata["excluded_ids"]))
+            if new:
+                print("MOCK CLOUD new search: the real cloud would pay Gemini now", flush=True)
+                time.sleep(self.photo_delay)
+            result = self.current(request_id)
+            self.answer(202 if result["status"] == "processing" else 200, result)
+
+    def outcome(self, request_id: str, excluded_ids: list[str]) -> dict:
+        case = self.photo_case if self.photo_case not in PHOTO_ERRORS else "unknown"
+        artworks = (invented_artwork(n, verified=case == "recognized", by="cloud") for n in range(1, 100))
+        artwork = next(a for a in artworks if a["artwork_id"] not in excluded_ids)
+        return {
+            "request_id": request_id,
+            "status": case,
+            "resolved_by": "cloud",
+            "artwork": None if case == "unknown" else artwork,
+            "reason": "mock",
+            "metrics": None,
+        }
+
+    def current(self, request_id: str) -> dict:
+        ready_at, outcome = self.searches[request_id]
+        if time.monotonic() >= ready_at:
+            return outcome
+        return {**outcome, "status": "processing", "resolved_by": None, "artwork": None}
+
+    def fail(self, status: int, code: str | None = None) -> None:
+        self.answer(status, {"error": {"code": code or ERRORS[status], "message": "Answer of the MOCK cloud"}})
 
     def answer(self, status: int, body: dict) -> None:
         # The path only: the query contains the position of the user.
         token = "with a token" if self.headers.get("Authorization", "").startswith("Bearer ") else "WITHOUT token"
-        print(f"MOCK CLOUD {urlsplit(self.path).path} {token} -> {status}", flush=True)
+        print(f"MOCK CLOUD {urlsplit(self.path).path} {token} -> {status} {body.get('status', '')}".rstrip(), flush=True)
         data = json.dumps(body, ensure_ascii=False).encode()
         try:
             self.send_response(status)
@@ -119,10 +217,17 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8100)
     parser.add_argument("--nodes", nargs="*", choices=list(NODES), default=["mock-rome"], help="nodes in the list")
     parser.add_argument("--status", type=int, choices=[401, 429, 503], help="always answer with this error")
-    parser.add_argument("--delay", type=float, default=0, metavar="SECONDS", help="wait before every answer")
+    parser.add_argument("--delay", type=float, default=0, metavar="SECONDS", help="wait before the list of the nodes")
+    parser.add_argument("--photo", choices=PHOTO_CASES, default="recognized", help="answer to every photo")
+    parser.add_argument("--photo-delay", type=float, default=0, metavar="SECONDS", help="time of every search")
+    parser.add_argument("--busy", type=int, default=0, metavar="N", help="429 to the first N photos")
+    parser.add_argument("--edge-photos", type=float, metavar="SECONDS", help="act as if the edge had sent the photos")
     args = parser.parse_args()
     Handler.status, Handler.delay, Handler.nodes = args.status or 200, args.delay, args.nodes
+    Handler.photo_case, Handler.photo_delay = args.photo, args.photo_delay
+    Handler.busy, Handler.edge_photos = args.busy, args.edge_photos
     print(f"MOCK CLOUD on http://localhost:{args.port}, nodes: {', '.join(args.nodes) or 'none'}. Ctrl+C to stop.", flush=True)
+    print(f"MOCK CLOUD answers to the photos: {args.photo}, invented, after {args.photo_delay:g} s", flush=True)
     try:
         ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
     except KeyboardInterrupt:

@@ -5,7 +5,9 @@ import it.artlens.mobile.location.SearchArea
 import it.artlens.mobile.network.ApiException
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.search.ArtworkName
+import it.artlens.mobile.search.SearchFailure
 import it.artlens.mobile.search.SearchRequest
+import it.artlens.mobile.search.SearchStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -21,19 +23,15 @@ class UnconfirmedProposalTest {
 
     @Test
     fun `the phone proposes only when nobody searched`() {
-        val cause = IOException()
-        listOf(
-            ApiException.Unreachable(cause), ApiException.TooSlow(cause), ApiException.NoToken(),
-            ApiException.Unauthorized(), ApiException.Unavailable(429), ApiException.InvalidAnswer("test"),
-            ApiException.NoNode(),
-        ).forEach { assertEquals(it.message, colosseum, result(failed(it)).unconfirmed) }
-        listOf(ApiException.CloudUnreachable(), ApiException.StillSearching())
-            .forEach { assertNull(it.message, result(failed(it)).unconfirmed) }
+        assertEquals(colosseum, result(failed(edgeSearched = false, cloudHasPhoto = false)).unconfirmed)
+        assertNull(result(failed(edgeSearched = true, cloudHasPhoto = false)).unconfirmed)
+        assertNull(result(failed(edgeSearched = false, cloudHasPhoto = true)).unconfirmed)
+        assertNull("photo not readable", result(SearchState.Failed("test", canRetry = false, failure = null)).unconfirmed)
     }
 
     @Test
     fun `it is not shown while searching or after cancelling`() {
-        listOf(EdgeSearch.Running, EdgeSearch.Cancelled, null).forEach { assertNull(result(it).unconfirmed) }
+        (SearchStep.entries.map { SearchState.Running(it) } + SearchState.Cancelled + null).forEach { assertNull(result(it).unconfirmed) }
     }
 
     @Test
@@ -53,11 +51,15 @@ class UnconfirmedProposalTest {
             .forEach { assertNull(result(offline, it).unconfirmed) }
     }
 
-    private val offline = failed(ApiException.Unreachable(IOException()))
+    private val offline = failed(edgeSearched = false, cloudHasPhoto = false)
 
-    private fun failed(e: ApiException) = EdgeSearch.Failed("test", canRetry = true, e.nobodySearched)
+    private fun failed(edgeSearched: Boolean, cloudHasPhoto: Boolean) = SearchState.Failed(
+        "test",
+        canRetry = true,
+        SearchFailure(ApiException.Unreachable(IOException()), SearchStep.CLOUD, edgeSearched, cloudHasPhoto),
+    )
 
-    private fun result(search: EdgeSearch?, reason: LocalDecision.Reason = LocalDecision.Reason.INCOMPLETE_LIST) = PhotoResult(
+    private fun result(search: SearchState?, reason: LocalDecision.Reason = LocalDecision.Reason.INCOMPLETE_LIST) = PhotoResult(
         number = 1,
         thumbnail = null,
         report = PhotoReport(

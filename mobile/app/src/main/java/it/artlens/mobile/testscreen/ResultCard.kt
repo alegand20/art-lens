@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.dp
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.LocalDecision
-import it.artlens.mobile.search.EdgeAnswer
+import it.artlens.mobile.search.SearchAnswer
+import it.artlens.mobile.search.SearchStep
 
 class ResultActions(
     val onCancel: (Int) -> Unit,
@@ -41,7 +42,7 @@ fun ResultCard(result: PhotoResult, actions: ResultActions) {
                     Headline(result)
                 }
             }
-            (result.search as? EdgeSearch.Answered)?.let { AnswerDetails(it) }
+            (result.search as? SearchState.Answered)?.let { AnswerDetails(it) }
             result.request?.let { request ->
                 if (request.excluded.isNotEmpty()) Text("Hai escluso: ${request.excluded.joinToString { it.name }}")
                 if (result.search != null && result.direct == null && request.mode == CaptureMode.IMAGE_ONLY) {
@@ -65,12 +66,17 @@ private fun Headline(result: PhotoResult) {
             // Only for a moment, before the photo is sent.
             else -> Text("Il telefono non è sicuro", style = style)
         }
-        EdgeSearch.Running -> {
-            Text("Cerco sull'edge…", style = style)
+        is SearchState.Running -> {
+            val text = when (search.step) {
+                SearchStep.EDGE -> "Cerco sull'edge…"
+                SearchStep.CLOUD -> "Cerco nel cloud…"
+                SearchStep.WAITING_FOR_CLOUD -> "Il cloud sta cercando, può volerci un po'…"
+            }
+            Text(text, style = style)
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        EdgeSearch.Cancelled -> Text("Ricerca annullata", style = style)
-        is EdgeSearch.Failed -> {
+        SearchState.Cancelled -> Text("Ricerca annullata", style = style)
+        is SearchState.Failed -> {
             val unconfirmed = result.unconfirmed
             if (unconfirmed != null) Text("Forse è ${unconfirmed.name}, non confermato", style = style)
             Text(
@@ -79,21 +85,23 @@ private fun Headline(result: PhotoResult) {
                 style = if (unconfirmed != null) MaterialTheme.typography.bodyMedium else style,
             )
         }
-        is EdgeSearch.Answered -> {
-            if (search.answer.mock) Text("EDGE FINTO: risposta inventata", color = red)
+        is SearchState.Answered -> {
+            if (search.answer.mock) {
+                Text(if (search.answer.resolvedBy == "cloud") "CLOUD FINTO: risposta inventata" else "EDGE FINTO: risposta inventata", color = red)
+            }
             Text(search.answer.outcome.text(), style = style)
         }
     }
 }
 
-private fun EdgeAnswer.Outcome.text(): String = when (this) {
-    is EdgeAnswer.Recognized -> artwork.name
-    is EdgeAnswer.Uncertain -> artwork?.let { "Forse è ${it.name}, ma non è sicuro" } ?: "Risultato incerto"
-    EdgeAnswer.Unknown -> "Opera non trovata"
+private fun SearchAnswer.Outcome.text(): String = when (this) {
+    is SearchAnswer.Recognized -> artwork.name
+    is SearchAnswer.Uncertain -> artwork?.let { "Forse è ${it.name}, ma non è sicuro" } ?: "Risultato incerto"
+    SearchAnswer.Unknown -> "Opera non trovata"
 }
 
 @Composable
-private fun AnswerDetails(search: EdgeSearch.Answered) {
+private fun AnswerDetails(search: SearchState.Answered) {
     val artwork = search.answer.outcome.artwork
     artwork?.description?.let { Text(it) }
     if (!artwork?.sources.isNullOrEmpty()) {
@@ -109,11 +117,11 @@ private fun AnswerDetails(search: EdgeSearch.Answered) {
 private fun Buttons(result: PhotoResult, actions: ResultActions) {
     val search = result.search
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (search == EdgeSearch.Running) {
+        if (search is SearchState.Running) {
             ActionButton("Annulla", { actions.onCancel(result.number) })
             return@Column
         }
-        if (search == EdgeSearch.Cancelled || (search is EdgeSearch.Failed && search.canRetry)) {
+        if (search == SearchState.Cancelled || (search is SearchState.Failed && search.canRetry)) {
             ActionButton("Riprova", { actions.onRetry(result.number) }, main = true)
         }
         if (result.shownArtwork != null) {

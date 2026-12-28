@@ -34,8 +34,11 @@ import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.search.ArtworkName
-import it.artlens.mobile.search.EdgeAnswer
+import it.artlens.mobile.search.PhotoSearch
+import it.artlens.mobile.search.SearchAnswer
+import it.artlens.mobile.search.SearchFailure
 import it.artlens.mobile.search.SearchRequest
+import it.artlens.mobile.search.SearchStep
 import it.artlens.mobile.search.uploadJpeg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -50,8 +53,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -70,24 +71,24 @@ import kotlin.time.Duration.Companion.seconds
 /** Why a photo goes to the edge without any comparison on the phone. */
 enum class DirectToEdge { PICTURE, GALLERY, NO_POSITION, NOTHING_NEARBY, OTHER_MODEL }
 
-/** What happens to a photo sent to the edge. */
-sealed interface EdgeSearch {
-    data object Running : EdgeSearch
-    data object Cancelled : EdgeSearch
-    data class Answered(val answer: EdgeAnswer, val time: Duration) : EdgeSearch
+/** What happens to a photo sent to the edges and to the cloud. */
+sealed interface SearchState {
+    data class Running(val step: SearchStep) : SearchState
+    data object Cancelled : SearchState
+    data class Answered(val answer: SearchAnswer, val time: Duration) : SearchState
 
     /**
      * It does not mean that the artwork is unknown.
      *
-     * @property nobodySearched see [ApiException.nobodySearched].
+     * @property failure null when the photo could not be read.
      */
-    data class Failed(val reason: String, val canRetry: Boolean, val nobodySearched: Boolean) : EdgeSearch
+    data class Failed(val reason: String, val canRetry: Boolean, val failure: SearchFailure?) : SearchState
 }
 
 /**
  * Exactly one of [report], [direct] and [error] is not null.
  *
- * @property request question for the edge, ready also when the phone recognized the photo. Null only after an error.
+ * @property request question for the edges and the cloud, ready also when the phone recognized the photo. Null only after an error.
  * @property search null when the phone was enough.
  */
 data class PhotoResult(
@@ -98,22 +99,21 @@ data class PhotoResult(
     val direct: DirectToEdge? = null,
     val error: String? = null,
     val request: SearchRequest? = null,
-    val search: EdgeSearch? = null,
+    val search: SearchState? = null,
 ) {
     /**
-     * Last resort: nobody answered, and the phone has a proposal that it cannot confirm. The calls to the other nodes and
-     * to the cloud will come before it.
+     * Last resort: neither the edges nor the cloud searched, and the phone has a proposal that it cannot confirm.
      */
     val unconfirmed: ArtworkName?
         get() = report?.proposal?.takeIf {
-            search is EdgeSearch.Failed && search.nobodySearched && request?.mode == CaptureMode.ON_SITE && it !in request.excluded
+            search is SearchState.Failed && search.failure?.nobodySearched == true && request?.mode == CaptureMode.ON_SITE && it !in request.excluded
         }
 
     /** The artwork that the user sees as the answer or as the proposal. */
     val shownArtwork: ArtworkName?
         get() = when (search) {
             null -> report?.recognized
-            is EdgeSearch.Answered -> search.answer.outcome.artwork?.let { ArtworkName(it.artworkId, it.name) }
+            is SearchState.Answered -> search.answer.outcome.artwork?.let { ArtworkName(it.artworkId, it.name) }
             else -> unconfirmed
         }
 }
@@ -146,7 +146,9 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         .build()
     private val client = OkHttpClient()
     private val token: suspend (Boolean) -> String? = { refresh -> accounts.token(refresh) ?: throw ApiException.NoToken() }
-    private val directory = NodeDirectory(CloudApi(BuildConfig.CLOUD_URL.toHttpUrl(), client, token), database.nodes(), ::now)
+    private val cloud = CloudApi(BuildConfig.CLOUD_URL.toHttpUrl(), client, token = token)
+    private val directory = NodeDirectory(cloud, database.nodes(), ::now)
+    private val photoSearch = PhotoSearch(cloud, ::edge, ::nodeFailed)
     private val repository = CatalogRepository(database.catalog(), ::edge)
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
@@ -158,9 +160,6 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private var photos: List<suspend () -> ByteArray> = emptyList()
     private val searches = mutableMapOf<Int, Job>()
     private var analysis: Job? = null
-
-    /** One photo at a time, not to saturate the edge. */
-    private val edgeTurn = Mutex()
 
     /** Only in memory: the position of the user is never saved. */
     private var downloadedFrom: PointDto? = null
@@ -338,16 +337,21 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    /** Same question and same `request_id`. */
+    /** Same question and same `request_id`. If the cloud already has the photo, it is only asked for the outcome. */
     fun retry(number: Int) {
         val result = result(number) ?: return
-        if (result.search is EdgeSearch.Failed || result.search is EdgeSearch.Cancelled) search(number, result.request ?: return)
+        val request = result.request ?: return
+        when (val search = result.search) {
+            is SearchState.Failed -> search(number, request, resumed = search.failure?.takeIf { it.cloudHasPhoto })
+            SearchState.Cancelled -> search(number, request)
+            else -> Unit
+        }
     }
 
     fun cancelSearch(number: Int) {
-        if (result(number)?.search != EdgeSearch.Running) return
+        if (result(number)?.search !is SearchState.Running) return
         searches.remove(number)?.cancel()
-        change(number) { it.copy(search = EdgeSearch.Cancelled) }
+        change(number) { it.copy(search = SearchState.Cancelled) }
     }
 
     /** Also when the phone recognized it. After the first tap nothing is shown, so a second one does nothing. */
@@ -368,58 +372,55 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         state.copy(results = state.results.map { if (it.number == number) change(it) else it })
     }
 
-    private fun search(number: Int, request: SearchRequest) {
+    private fun search(number: Int, request: SearchRequest, resumed: SearchFailure? = null) {
         val photo = photos.getOrNull(number - 1) ?: return
         searches.remove(number)?.cancel()
-        change(number) { it.copy(request = request, search = EdgeSearch.Running) }
+        change(number) { it.copy(request = request, search = SearchState.Running(resumed?.step ?: SearchStep.EDGE)) }
         searches[number] = viewModelScope.launch {
             val outcome = try {
-                edgeTurn.withLock { ask(number, photo, request) }
-            } catch (e: ApiException) {
-                Log.w(TAG, "search photo=$number request_id=${request.requestId} failed: ${e.message}")
-                val canRetry = e !is ApiException.StillSearching && e !is ApiException.Refused
-                EdgeSearch.Failed(e.text(), canRetry, e.nobodySearched)
+                ask(number, photo, request, resumed)
+            } catch (e: SearchFailure) {
+                Log.w(TAG, "search photo=$number request_id=${request.requestId} failed at ${e.message}")
+                SearchState.Failed(e.text(), canRetry = e.problem !is ApiException.Refused, e)
             } catch (e: IOException) {
                 Log.e(TAG, "search photo=$number request_id=${request.requestId} cannot prepare the photo", e)
-                EdgeSearch.Failed("la foto non è leggibile", canRetry = false, nobodySearched = true)
+                SearchState.Failed("la foto non è leggibile", canRetry = false, failure = null)
             }
             change(number) { it.copy(search = outcome) }
         }
     }
 
-    private suspend fun ask(number: Int, photo: suspend () -> ByteArray, request: SearchRequest): EdgeSearch {
+    private suspend fun ask(number: Int, photo: suspend () -> ByteArray, request: SearchRequest, resumed: SearchFailure?): SearchState {
         val start = now()
-        val original = photo()
-        val jpeg = withContext(Dispatchers.Default) { uploadJpeg(original) }
-        val prepared = now()
-        val node = nodeFor(request)
-        val answer = try {
-            edge(node).recognize(jpeg, request)
-        } catch (e: ApiException) {
-            nodeFailed(node, e)
-            throw e
+        val onStep = { step: SearchStep -> change(number) { it.copy(search = SearchState.Running(step)) } }
+        var uploadBytes = 0
+        val answer = if (resumed != null) {
+            photoSearch.resume(resumed, request, onStep)
+        } else {
+            photoSearch.search(nodesFor(request), request, onStep) {
+                val original = photo()
+                withContext(Dispatchers.Default) { uploadJpeg(original) }.also { uploadBytes = it.size }
+            }
         }
-        val end = now()
+        val time = now() - start
         Log.i(
             TAG,
-            "search photo=$number request_id=${request.requestId} node=${node.nodeId} mode=${request.mode.contractName} " +
+            "search photo=$number request_id=${request.requestId} mode=${request.mode.contractName} " +
                 "simulated_position=${request.area?.simulated ?: false} excluded=${request.excluded.size} " +
-                "upload_bytes=${jpeg.size} outcome=${answer.outcome::class.simpleName?.lowercase()} " +
+                "upload_bytes=$uploadBytes outcome=${answer.outcome::class.simpleName?.lowercase()} " +
                 "artwork=${answer.outcome.artwork?.artworkId} resolved_by=${answer.resolvedBy} mock=${answer.mock} " +
-                "prepare_ms=${(prepared - start).inWholeMilliseconds} answer_ms=${(end - prepared).inWholeMilliseconds}",
+                "total_ms=${time.inWholeMilliseconds}",
         )
-        return EdgeSearch.Answered(answer, end - start)
+        return SearchState.Answered(answer, time)
     }
 
-    /** Without a position the last edge that gave a catalogue is the most sensible one. */
-    private suspend fun nodeFor(request: SearchRequest): EdgeNode {
-        val node = if (request.area != null) {
-            directory.around(request.area.center).nodes.firstOrNull() ?: findNodes(request.area, force = false).firstOrNull()
+    /** Without a position the last edge that gave a catalogue is the most sensible one. Empty when only the cloud is left. */
+    private suspend fun nodesFor(request: SearchRequest): List<EdgeNode> =
+        if (request.area != null) {
+            directory.around(request.area.center).nodes.ifEmpty { findNodes(request.area, force = false) }
         } else {
-            _state.value.catalog?.let { directory.find(it.nodeId) }
+            listOfNotNull(_state.value.catalog?.let { directory.find(it.nodeId) })
         }
-        return node ?: throw ApiException.NoNode()
-    }
 
     private fun now(): Duration = SystemClock.elapsedRealtimeNanos().nanoseconds
 
@@ -492,6 +493,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         throw IOException("manca il modello, vedi mobile/README.md", e)
     }
 
+    /** For the catalogue. */
     private fun ApiException.text(): String = when (this) {
         is ApiException.Unreachable -> "l'edge non risponde"
         is ApiException.TooSlow -> "l'edge ci mette troppo"
@@ -499,10 +501,25 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         is ApiException.Unauthorized -> "l'edge non accetta il tuo accesso"
         is ApiException.Unavailable -> "l'edge è occupato, riprova tra poco"
         is ApiException.NoNode -> "non conosco nessun edge da usare"
-        is ApiException.CloudUnreachable -> "l'edge non conosce l'opera e non riesce a chiedere al cloud"
-        is ApiException.StillSearching -> "il cloud non ha ancora finito"
-        is ApiException.Refused -> "l'edge non accetta questa foto"
-        is ApiException.InvalidAnswer -> "la risposta dell'edge non è valida"
+        is ApiException.Refused -> "l'edge non accetta la richiesta"
+        is ApiException.CloudUnreachable, is ApiException.StillSearching, is ApiException.NotFound, is ApiException.InvalidAnswer ->
+            "la risposta dell'edge non è valida"
+    }
+
+    private fun SearchFailure.text(): String {
+        // The edges stop the search only for the user or for the photo.
+        if (step == SearchStep.EDGE) return if (problem is ApiException.Refused) "l'edge non accetta questa foto" else problem.text()
+        val cloud = when (problem) {
+            is ApiException.Unreachable, is ApiException.TooSlow -> "il cloud non risponde"
+            is ApiException.StillSearching -> "il cloud sta ancora cercando, riprova tra poco"
+            is ApiException.Unavailable -> if (problem.busy) "il cloud è occupato, riprova tra poco" else "il cloud ha un problema, riprova tra poco"
+            is ApiException.NotFound -> "il cloud non ha ricevuto la foto"
+            is ApiException.Unauthorized -> "il cloud non accetta il tuo accesso"
+            is ApiException.NoToken -> "serve Internet per confermare il tuo accesso"
+            is ApiException.Refused -> "il cloud non accetta questa foto"
+            is ApiException.NoNode, is ApiException.CloudUnreachable, is ApiException.InvalidAnswer -> "la risposta del cloud non è valida"
+        }
+        return if (edgeSearched) "l'edge non conosce l'opera e $cloud" else "nessun edge ha risposto e $cloud"
     }
 
     override fun onCleared() {

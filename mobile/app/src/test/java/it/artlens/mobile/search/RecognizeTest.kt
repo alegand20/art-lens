@@ -54,7 +54,7 @@ class RecognizeTest {
         server.enqueue(fixture("error_unauthorized", 401))
         server.enqueue(fixture("recognition_recognized"))
         val api = EdgeApi(server.url("/"), token = { refresh -> if (refresh) "new" else "old" })
-        assertTrue(runBlocking { api.recognize(jpeg, request) }.outcome is EdgeAnswer.Recognized)
+        assertTrue(runBlocking { api.recognize(jpeg, request) }.outcome is SearchAnswer.Recognized)
         repeat(2) {
             val body = server.takeRequest().body!!.toByteArray().toString(Charsets.ISO_8859_1)
             assertTrue(body.contains("\"request_id\":\"${request.requestId}\""))
@@ -66,15 +66,15 @@ class RecognizeTest {
     fun `the three outcomes stay different`() {
         server.enqueue(fixture("recognition_recognized"))
         val recognized = send()
-        assertEquals("wd:Q10285", (recognized.outcome as EdgeAnswer.Recognized).artwork.artworkId)
+        assertEquals("wd:Q10285", (recognized.outcome as SearchAnswer.Recognized).artwork.artworkId)
         assertEquals("edge", recognized.resolvedBy)
         assertFalse(recognized.mock)
         server.enqueue(fixture("recognition_uncertain"))
         val uncertain = send()
-        assertEquals("Proposta di esempio", (uncertain.outcome as EdgeAnswer.Uncertain).artwork?.name)
+        assertEquals("Proposta di esempio", (uncertain.outcome as SearchAnswer.Uncertain).artwork?.name)
         assertEquals("cloud", uncertain.resolvedBy)
         server.enqueue(fixture("recognition_unknown"))
-        assertEquals(EdgeAnswer.Unknown, send().outcome)
+        assertEquals(SearchAnswer.Unknown, send().outcome)
     }
 
     @Test

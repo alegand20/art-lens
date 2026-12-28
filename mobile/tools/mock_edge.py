@@ -46,11 +46,11 @@ PHOTO_ERRORS = {
 PHOTO_CASES = ["recognized", "uncertain", "unknown", "processing", *PHOTO_ERRORS, "other_request", "not_json"]
 
 
-def invented_artwork(number: int, verified: bool) -> dict:
+def invented_artwork(number: int, verified: bool, by: str = "edge") -> dict:
     return {
         "artwork_id": f"art:00000000-0000-4000-8000-{number:012d}",
-        "name": f"Opera inventata {number}",
-        "description": "Risposta dell'edge finto, che non ha guardato la foto." if verified else None,
+        "name": f"Opera inventata {number}" + (" dal cloud" if by == "cloud" else ""),
+        "description": f"Risposta finta ({by}): nessuno ha guardato la foto." if verified else None,
         "type": "other",
         "location": None,
         "verification_status": "verified" if verified else "pending",

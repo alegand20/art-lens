@@ -6,9 +6,9 @@ import it.artlens.mobile.network.ApiException
  * A finished search.
  *
  * @property resolvedBy `edge` or `cloud`.
- * @property mock true when the answer is invented by tools/mock_edge.py.
+ * @property mock true when the answer is invented by a mock.
  */
-data class EdgeAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Boolean) {
+data class SearchAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Boolean) {
     sealed interface Outcome {
         val artwork: FoundArtworkDto?
     }
@@ -24,7 +24,7 @@ data class EdgeAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Bo
 }
 
 /** Refuses an answer that is not about this request or that says more than it can prove. */
-fun RecognitionResultDto.toAnswer(request: SearchRequest, mock: Boolean): EdgeAnswer {
+fun RecognitionResultDto.toAnswer(request: SearchRequest, mock: Boolean): SearchAnswer {
     if (requestId != request.requestId) throw ApiException.InvalidAnswer("Answer of another request")
     if (status == "processing") throw ApiException.StillSearching()
     if (artwork != null && request.excluded.any { it.artworkId == artwork.artworkId }) {
@@ -33,11 +33,11 @@ fun RecognitionResultDto.toAnswer(request: SearchRequest, mock: Boolean): EdgeAn
     val outcome = when (status) {
         "recognized" -> {
             if (artwork?.verificationStatus != "verified") throw ApiException.InvalidAnswer("Recognized without a verified card")
-            EdgeAnswer.Recognized(artwork)
+            SearchAnswer.Recognized(artwork)
         }
-        "uncertain" -> EdgeAnswer.Uncertain(artwork)
-        "unknown" -> EdgeAnswer.Unknown
+        "uncertain" -> SearchAnswer.Uncertain(artwork)
+        "unknown" -> SearchAnswer.Unknown
         else -> throw ApiException.InvalidAnswer("Unknown status")
     }
-    return EdgeAnswer(outcome, resolvedBy ?: throw ApiException.InvalidAnswer("Missing resolved_by"), mock)
+    return SearchAnswer(outcome, resolvedBy ?: throw ApiException.InvalidAnswer("Missing resolved_by"), mock)
 }
