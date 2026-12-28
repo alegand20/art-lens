@@ -2,11 +2,8 @@ package it.artlens.mobile.camera
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import android.util.Log
 import android.view.Surface
 import androidx.activity.compose.BackHandler
@@ -22,15 +19,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,17 +47,20 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.artlens.mobile.openAppSettings
+import it.artlens.mobile.recognition.CaptureMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Asks for the permission, then shows the camera. The gallery stays available without permission. */
 @Composable
-fun CameraScreen(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
+fun CameraScreen(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(context.hasCameraPermission()) }
     var denied by remember { mutableStateOf(false) }
@@ -80,7 +84,7 @@ fun CameraScreen(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
 }
 
 @Composable
-private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
+private fun CameraContent(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val camera = remember { PhotoCapture(context.applicationContext) }
@@ -88,6 +92,8 @@ private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // On every time the camera is opened: most photos are taken in front of the artwork.
+    var live by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(owner) {
         try {
@@ -105,7 +111,7 @@ private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
         error = null
         scope.launch {
             try {
-                onPhoto(camera.takePhoto())
+                onPhoto(camera.takePhoto(), if (live) CaptureMode.ON_SITE else CaptureMode.IMAGE_ONLY)
             } catch (e: ImageCaptureException) {
                 Log.e(TAG, "Photo failed", e)
                 error = "scatto non riuscito, riprova"
@@ -123,7 +129,7 @@ private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Viewfinder(surfaceRequest, Modifier.weight(1f).fillMaxWidth())
         error?.let { Text("Errore: $it", Modifier.padding(16.dp), color = Color.White) }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+        Row(Modifier.fillMaxWidth()) {
             Upright(rotation) {
                 OutlinedButton(onClose, Modifier.fillMaxWidth().height(BUTTON_HEIGHT), contentPadding = BUTTON_PADDING) {
                     ButtonText("Annulla", Color.White)
@@ -137,6 +143,7 @@ private fun CameraContent(onPhoto: (ByteArray) -> Unit, onClose: () -> Unit) {
                     contentPadding = BUTTON_PADDING,
                 ) { ButtonText(if (taking) "Scatto…" else "Scatta") }
             }
+            Upright(rotation) { LiveSwitch(live) { live = it } }
         }
     }
 }
@@ -158,14 +165,24 @@ private fun KeepPortrait() {
 
 /** Turns [content] so that it can be read however the phone is held. The square has room for every position. */
 @Composable
-private fun Upright(rotation: Int, content: @Composable () -> Unit) {
+private fun RowScope.Upright(rotation: Int, content: @Composable () -> Unit) {
     val degrees = when (rotation) {
         Surface.ROTATION_90 -> 90f
         Surface.ROTATION_180 -> 180f
         Surface.ROTATION_270 -> -90f
         else -> 0f
     }
-    Box(Modifier.size(144.dp).rotate(degrees), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.weight(1f).aspectRatio(1f).padding(4.dp).rotate(degrees), contentAlignment = Alignment.Center) { content() }
+}
+
+/** Off for the photo of a book or of a screen, which goes straight to the edge. */
+@Composable
+private fun LiveSwitch(live: Boolean, onChange: (Boolean) -> Unit) = Column(
+    Modifier.toggleable(live, role = Role.Switch, onValueChange = onChange),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    ButtonText("Dal vivo", Color.White)
+    Switch(live, onCheckedChange = null)
 }
 
 /** Always on one line, also with the large text of the phone settings. */
@@ -197,9 +214,6 @@ private fun PermissionDenied(onClose: () -> Unit) {
 private fun Context.hasCameraPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-private fun Context.openAppSettings() =
-    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-
 private val BUTTON_HEIGHT = 56.dp
-private val BUTTON_PADDING = PaddingValues(horizontal = 12.dp)
+private val BUTTON_PADDING = PaddingValues(horizontal = 8.dp)
 private const val TAG = "Camera"

@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
+    implementation(libs.play.location)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.okhttp.coroutines)

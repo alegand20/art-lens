@@ -1,9 +1,11 @@
 package it.artlens.mobile.testscreen
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.lifecycle.AndroidViewModel
@@ -15,14 +17,24 @@ import it.artlens.mobile.catalog.EdgeApi
 import it.artlens.mobile.catalog.EdgeException
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.location.GoogleLocationSource
+import it.artlens.mobile.location.PositionStatus
+import it.artlens.mobile.location.PositionTracker
+import it.artlens.mobile.location.SearchArea
+import it.artlens.mobile.location.needsNewCatalog
+import it.artlens.mobile.location.within
+import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -31,9 +43,24 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 
-data class PhotoResult(val number: Int, val thumbnail: Bitmap?, val report: PhotoReport?, val error: String?)
+/** Why a photo goes to the edge without any comparison on the phone. */
+enum class DirectToEdge { PICTURE, GALLERY, NO_POSITION, NOTHING_NEARBY, OTHER_MODEL }
+
+/** Exactly one of [report], [direct] and [error] is not null. */
+data class PhotoResult(
+    val number: Int,
+    val thumbnail: Bitmap?,
+    val simulatedPosition: Boolean = false,
+    val report: PhotoReport? = null,
+    val direct: DirectToEdge? = null,
+    val error: String? = null,
+)
 
 data class RecognitionTestUiState(
     /** False until the model and the saved catalogue are in memory. */
@@ -41,15 +68,30 @@ data class RecognitionTestUiState(
     val downloading: Boolean = false,
     val analyzing: Boolean = false,
     val catalog: LocalCatalog? = null,
+    /** Not null when an invented position replaces the real one. */
+    val testPlace: TestPlace? = null,
+    val position: PositionStatus = PositionStatus.Searching,
+    /** Names of the saved artworks around the current position, null when the position is not usable. */
+    val nearby: List<String>? = null,
     val results: List<PhotoResult> = emptyList(),
     val error: String? = null,
-)
+) {
+    val busy: Boolean get() = !ready || downloading || analyzing
+}
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db").build()
     private val repository = CatalogRepository(EdgeApi(TEST_EDGE_URL.toHttpUrl()), database.catalog())
     private var embedder: ImageEmbedder? = null
-    private val _state = MutableStateFlow(RecognitionTestUiState())
+    private val source = GoogleLocationSource(application)
+    private val tracker = PositionTracker(source, now = ::now)
+    private val settings = application.getSharedPreferences("test_screen", Context.MODE_PRIVATE)
+    private var following: Job? = null
+
+    /** Only in memory: the position of the user is never saved. */
+    private var downloadedFrom: PointDto? = null
+    private var nextAutomaticDownload = Duration.ZERO
+    private val _state = MutableStateFlow(RecognitionTestUiState(testPlace = savedTestPlace()))
     val state: StateFlow<RecognitionTestUiState> = _state.asStateFlow()
 
     init {
@@ -70,16 +112,67 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    /** While the screen is visible. Call it again after a change of the permission. */
+    fun startFollowing() {
+        following?.cancel()
+        following = viewModelScope.launch {
+            launch { tracker.run() }
+            while (isActive) {
+                updatePosition()
+                delay(1.seconds)
+            }
+        }
+    }
+
+    fun stopFollowing() {
+        following?.cancel()
+    }
+
+    /** @param place null for the real position. */
+    fun useTestPlace(place: TestPlace?) {
+        settings.edit().putString(TEST_PLACE_KEY, place?.name).apply()
+        downloadedFrom = null
+        nextAutomaticDownload = Duration.ZERO
+        _state.update { it.copy(testPlace = place, error = null) }
+        updatePosition()
+    }
+
+    private fun savedTestPlace(): TestPlace? =
+        settings.getString(TEST_PLACE_KEY, null)?.let { name -> TestPlace.entries.find { it.name == name } }
+
+    /** The catalogue follows the user, or the chosen test place. */
+    private fun updatePosition() {
+        _state.update { it.copy(position = tracker.status()) }
+        val area = currentArea()
+        _state.update { it.copy(nearby = area?.let { a -> it.catalog?.within(a)?.cards?.map { card -> card.name } }) }
+        if (area == null || !needsNewCatalog(downloadedFrom, area.center)) return
+        if (now() >= nextAutomaticDownload) download(area)
+    }
+
+    private fun currentArea(): SearchArea? =
+        _state.value.testPlace?.area ?: (tracker.status() as? PositionStatus.Ready)?.area
+
     fun refreshCatalog() {
+        val area = currentArea()
+        if (area == null) _state.update { it.copy(error = "serve la posizione per scaricare le opere vicine") } else download(area)
+    }
+
+    private fun download(area: SearchArea) {
         if (!_state.value.ready || _state.value.downloading || _state.value.analyzing) return
         _state.update { it.copy(downloading = true, error = null) }
         viewModelScope.launch {
             try {
-                val catalog = repository.refresh(TEST_POSITION, TEST_RADIUS_M)
-                Log.i(TAG, "catalog node=${catalog.nodeId} version=${catalog.catalogVersion} artworks=${catalog.cards.size}")
-                _state.update { it.copy(catalog = catalog, results = emptyList()) }
+                val catalog = repository.refresh(area.center, ceil(area.radiusM).toInt())
+                downloadedFrom = area.center
+                Log.i(
+                    TAG,
+                    "catalog node=${catalog.nodeId} version=${catalog.catalogVersion} artworks=${catalog.cards.size} " +
+                        "simulated_position=${area.simulated}",
+                )
+                _state.update { it.copy(catalog = catalog) }
             } catch (e: EdgeException) {
                 Log.w(TAG, "catalog failed: ${e.message}")
+                nextAutomaticDownload = now() + RETRY_AFTER
                 _state.update { it.copy(error = e.text()) }
             } finally {
                 _state.update { it.copy(downloading = false) }
@@ -87,25 +180,35 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
-    fun analyzeGallery(photos: List<Uri>) = analyze(photos.map { uri -> suspend { read(uri) } })
+    /**
+     * Nobody knows where a gallery photo was taken, so it goes to the edge. With the test position it is compared
+     * as if it were taken there, to try the recognition without walking around Rome.
+     */
+    fun analyzeGallery(photos: List<Uri>) {
+        val direct = if (_state.value.testPlace != null) null else DirectToEdge.GALLERY
+        analyze(photos.map { uri -> suspend { read(uri) } }, direct)
+    }
 
     /** The photo stays in memory only until the end of the analysis: then just the thumbnail is left. */
-    fun analyzeShot(photo: ByteArray) = analyze(listOf(suspend { photo }))
+    fun analyzeShot(photo: ByteArray, mode: CaptureMode) =
+        analyze(listOf(suspend { photo }), if (mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null)
 
-    private fun analyze(photos: List<suspend () -> ByteArray>) {
+    private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?) {
         val recognizer = PhotoRecognizer(embedder ?: return)
-        val catalog = _state.value.catalog ?: return
         if (photos.isEmpty() || _state.value.analyzing) return
         _state.update { it.copy(analyzing = true, results = emptyList()) }
         viewModelScope.launch {
+            val area = if (direct != null) null else _state.value.testPlace?.area ?: tracker.areaForShot()
             // One at a time, so that the measured times are not affected by the other photos.
             photos.forEachIndexed { index, photo ->
-                val result = analyzeOne(index + 1, photo, recognizer, catalog)
+                val result = analyzeOne(index + 1, photo, recognizer, area, direct)
                 _state.update { it.copy(results = it.results + result) }
             }
             _state.update { it.copy(analyzing = false) }
         }
     }
+
+    private fun now(): Duration = SystemClock.elapsedRealtimeNanos().nanoseconds
 
     private suspend fun read(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
         getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -116,19 +219,29 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         number: Int,
         photo: suspend () -> ByteArray,
         recognizer: PhotoRecognizer,
-        catalog: LocalCatalog,
+        area: SearchArea?,
+        direct: DirectToEdge?,
     ): PhotoResult = try {
         val bytes = photo()
         withContext(Dispatchers.Default) {
-            val report = recognizer.recognize(bytes, catalog)
-            log(number, report)
-            PhotoResult(number, thumbnail(bytes), report, null)
+            val nearby = area?.let { _state.value.catalog?.within(it) }
+            val reason = when {
+                direct != null -> direct
+                area == null -> DirectToEdge.NO_POSITION
+                nearby == null || nearby.cards.isEmpty() -> DirectToEdge.NOTHING_NEARBY
+                !nearby.isComparable -> DirectToEdge.OTHER_MODEL
+                else -> null
+            }
+            val simulated = area?.simulated ?: false
+            val report = if (reason == null) recognizer.recognize(bytes, nearby!!) else null
+            log(number, if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE, simulated, report, reason)
+            PhotoResult(number, thumbnail(bytes), simulated, report, reason)
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.e(TAG, "photo=$number failed", e)
-        PhotoResult(number, null, null, e.message ?: "Foto non leggibile")
+        PhotoResult(number, null, error = e.message ?: "Foto non leggibile")
     }
 
     private fun thumbnail(bytes: ByteArray): Bitmap =
@@ -139,7 +252,12 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
 
     /** Results only: never the photo or its location. */
-    private fun log(number: Int, report: PhotoReport) {
+    private fun log(number: Int, mode: CaptureMode, simulated: Boolean, report: PhotoReport?, direct: DirectToEdge?) {
+        val start = "photo=$number mode=${mode.contractName} simulated_position=$simulated"
+        if (report == null) {
+            Log.i(TAG, "$start outcome=[direct_to_edge ${direct?.name?.lowercase()}]")
+            return
+        }
         val outcome = when (val decision = report.decision) {
             is LocalDecision.Recognized -> "recognized ${decision.artworkId}"
             is LocalDecision.AskEdge -> "ask_edge ${decision.reason.name.lowercase()}"
@@ -147,8 +265,9 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         val top = report.ranking.take(3).joinToString { "${it.name}=${"%.3f".format(Locale.ROOT, it.similarity)}" }
         Log.i(
             TAG,
-            "photo=$number outcome=[$outcome] top_similarity=[$top] open_ms=${report.openTime.inWholeMilliseconds} " +
-                "embed_ms=${report.embedTime.inWholeMilliseconds} compare_us=${report.compareTime.inWholeMicroseconds}",
+            "$start candidates=${report.ranking.size} outcome=[$outcome] top_similarity=[$top] " +
+                "open_ms=${report.openTime.inWholeMilliseconds} embed_ms=${report.embedTime.inWholeMilliseconds} " +
+                "compare_us=${report.compareTime.inWholeMicroseconds}",
         )
     }
 
@@ -177,8 +296,9 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         /** The mock edge on the computer, see README. The app will get the address from `GET /v1/nodes`. */
         const val TEST_EDGE_URL = "http://localhost:8000"
 
-        /** TEST ONLY: until the app reads the GPS, a fixed point in Rome and a radius with all the test artworks. */
-        val TEST_POSITION = PointDto(lat = 41.8967, lon = 12.4822)
-        const val TEST_RADIUS_M = 10_000
+        const val TEST_PLACE_KEY = "test_place"
+
+        /** After a failed automatic download. The button works at any time. */
+        val RETRY_AFTER = 60.seconds
     }
 }

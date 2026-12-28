@@ -42,8 +42,8 @@ when it uses it.
    adb reverse tcp:8000 tcp:8000
    ```
 
-3. In the app press "Aggiorna catalogo", then take a photo or choose some from the gallery. The mock can now be
-   stopped: the catalogue stays on the phone.
+3. In the app turn on "Posizione finta" and choose a place: it downloads the artworks around it. Then take a photo or
+   choose some from the gallery. The mock can now be stopped: the catalogue stays on the phone.
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
 
@@ -55,7 +55,40 @@ when it uses it.
 - If `embedding_version` is not the one of the app, the vectors are not saved and every photo must go to the edge.
 - A wrong vector refuses the whole answer.
 
-Still missing: GPS (the position is fixed, in the test screen), login, choice of the node, sending photos to the edge.
+Still missing: compass, login, choice of the node, sending photos to the edge.
+
+## How the position works
+
+The position only selects the artworks to compare. It never proves which artwork it is, so the thresholds do not change.
+
+| Case | What the app does |
+|---|---|
+| In front of the artwork (`on_site`) | Compares the saved artworks within 300 m plus the estimated error |
+| "Dal vivo" turned off, or gallery (`image_only`) | No comparison on the phone: the photo goes to the edge |
+| No permission, position off, only approximate, error over 100 m | As `image_only`, and it says why |
+| Position still being searched | Waits up to 3 seconds after the shot |
+| Old position | The error grows by 1.5 m every second, a provisional value |
+| Moved by more than 100 m, or app just opened | Downloads the catalogue again. After an error it waits 60 seconds |
+| No artwork nearby, or without network far from the saved area | The photo goes to the edge |
+
+The app cannot detect a photo of a photo: the user declares it with the switch, which is on every time the camera opens.
+
+The position comes from the Google location services, only while the app is open. It is kept in memory, sent only to the
+edge to ask for the nearby artworks, and never saved nor logged.
+
+"Posizione finta" is **only for tests**. Screen and log declare it, and the gallery photos are compared as if they were
+taken there. The radius is the real one, 300 m, plus an invented error of 10 m:
+
+| Place | Artworks nearby in the mock catalogue |
+|---|---|
+| Pantheon | 1, so there is no second artwork to compare |
+| Colosseo | 2 |
+| San Pietro in Vincoli | 2 in the same place |
+| Santa Maria degli Angeli | 4 |
+| Tutta Roma | 20, radius 10 km |
+
+To try the app around Rome without a computer, choose "Tutta Roma", stop the mock, then turn "Posizione finta" off: the
+automatic download fails and the 20 saved artworks stay.
 
 ## How the camera works
 
@@ -83,6 +116,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue | Phone or emulator |
+| `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
@@ -110,6 +144,7 @@ Times measured on the emulator are not results.
 |---|---|
 | `app/src/main/.../recognition` | Model, ranking and acceptance rule. It stays in the final app |
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
+| `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
 | `app/src/main/.../testscreen` | Temporary test screen |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
