@@ -18,9 +18,10 @@ docker compose --profile mock up --build
 ```
 
 `get-models` downloads the weights of the recognition models (969 MB) into `models/`, once for every computer. The
-first build downloads about 3.2 GB of libraries.
+first build downloads about 300 MB of libraries. This version works on any PC and on Macs, without a graphics card.
 
-On a computer with an NVIDIA card and a recent driver, also remove the `#` from the two `COMPOSE_` lines of `.env`.
+On a computer with an NVIDIA card and a recent driver, also remove the `#` from the two `COMPOSE_` lines of `.env`: the
+build then downloads the libraries for the card too, about 3.2 GB.
 
 `--profile mock` also starts a mock of the cloud. Leave it out when `CLOUD_URL` is the real cloud.
 
@@ -163,7 +164,8 @@ of this page: at the start the logs say `test_authentication_enabled`.
 docker compose run --rm --build test
 ```
 
-Those of the real model are skipped if its weights are missing, and those of the graphics card if there is no card.
+The image of the tests always has the libraries for the card, about 3.2 GB. The tests of the real model are skipped if
+its weights are missing, and those of the graphics card if there is no card.
 The tests compare the answers with the contract. Those of the synchronization and of the photos for the cloud use the
 mock cloud on a real local port, including interrupted downloads, a slow cloud and a cloud that is switched off. Those of
 the user tokens sign them with their own keys, so they need neither Internet nor a real user.
@@ -191,4 +193,5 @@ candidates, the points that agree, the time in the queue (`wait_ms`), of the mod
 | `mock_cloud/` | Mock of the cloud, only for development |
 | `tests/` | Automatic tests |
 
-`requirements.txt`, `requirements-gpu.txt` (PyTorch) and `requirements-dev.txt` (tests) pin every package.
+`requirements.txt`, `requirements-cpu.txt` or `requirements-gpu.txt` (PyTorch) and `requirements-dev.txt` (tests) pin
+every package.

@@ -1,6 +1,8 @@
 # Added to compose.yaml on the computers with an NVIDIA graphics card, see .env.example.
 services:
   edge:
+    build: { args: { VARIANT: gpu } }
+    image: artlens-edge-gpu
     gpus: all
   test:
     gpus: all

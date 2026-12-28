@@ -1,0 +1,13 @@
+# PyTorch without the NVIDIA libraries, for PCs without a card and for Macs. Direct: torch, safetensors. The others are
+# their dependencies. The versions are those of requirements-gpu.txt, except LightGlue: without a card SIFT is used.
+--extra-index-url https://download.pytorch.org/whl/cpu
+filelock==4.7.0
+fsspec==2026.9.0
+jinja2==3.1.6
+markupsafe==3.0.4
+mpmath==1.3.0
+networkx==3.7
+safetensors==0.8.0
+setuptools==84.2.1
+sympy==1.14.0
+torch==2.16.0+cpu

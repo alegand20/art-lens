@@ -57,10 +57,12 @@ def _load_details(settings: Settings, on_gpu: bool) -> DetailCheck | None:
     if settings.details == "off":
         return None
     if settings.details == "lightglue" or (settings.details == "auto" and on_gpu):
-        from . import lightglue
-
         try:
+            from . import lightglue
+
             return lightglue.load(settings.models_dir, "cuda" if on_gpu else "cpu")
+        except ImportError:
+            raise ConfigError("DETAILS: LightGlue is only in the image for NVIDIA cards, use auto or sift") from None
         # Also the errors of CUDA, for example when the memory is not enough.
         except RuntimeError as error:
             reason = str(error).splitlines()[0]

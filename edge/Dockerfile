@@ -1,3 +1,6 @@
+# cpu: any PC or Mac. gpu: computers with an NVIDIA card. compose.gpu.yaml changes it.
+ARG VARIANT=cpu
+
 # The digest covers amd64 and arm64.
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS packages
 # A small file can declare a huge picture: OPENCV_... is the limit in pixels.
@@ -10,12 +13,18 @@ COPY requirements.txt ./
 # The cache keeps the packages on this computer: a new build does not download them again.
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt
 
-# PyTorch with the NVIDIA libraries: about 3.2 GB to download the first time. It works without a card too.
+# PyTorch for the processor only: about 230 MB to download the first time.
 # The code comes after, so that a change does not install everything again.
+FROM packages AS cpu-packages
+COPY requirements-cpu.txt ./
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-cpu.txt
+
+# PyTorch with the NVIDIA libraries: about 3.2 GB.
 FROM packages AS gpu-packages
 COPY requirements-gpu.txt ./
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-gpu.txt
 
+# With the NVIDIA libraries on every computer: they are needed to test LightGlue.
 FROM gpu-packages AS test
 COPY requirements-dev.txt pyproject.toml ./
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-dev.txt
@@ -35,7 +44,7 @@ USER nobody
 EXPOSE 9000
 CMD ["python", "-m", "mock_cloud"]
 
-FROM gpu-packages AS runtime
+FROM ${VARIANT}-packages AS runtime
 COPY src ./src
 # A new volume mounted on /data gets this owner.
 RUN useradd --system --uid 10001 --no-create-home edge && install -d -o edge /data
