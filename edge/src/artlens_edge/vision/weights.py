@@ -25,6 +25,14 @@ MEGALOC = Weights(
     size=914_577_436,
     sha256="d4f9f2bcb60018f91eb6a8e061ed054fd55654e10c2569cf13841ea986ffb4f8",
 )
+# DISK and LightGlue together. Only the nodes with a graphics card use it.
+LIGHTGLUE = Weights(
+    file="lightglue_disk.safetensors",
+    url="https://huggingface.co/ETH-CVG/lightglue_disk/resolve/2df49cd2b07eda0b72cf62a56ece8b5cf0fff02e/model.safetensors",
+    size=54_314_488,
+    sha256="dd831d7372c85bc8b7aa1a5e17d6aee20fb13049d3aaf6fc3753734bdf1dd02b",
+)
+ALL = (MEGALOC, LIGHTGLUE)
 
 
 def find(weights: Weights, folder: Path) -> Path:
@@ -64,7 +72,7 @@ def download(weights: Weights, folder: Path) -> None:
 
 
 def main(folder: Path) -> int:
-    for weights in (MEGALOC,):
+    for weights in ALL:
         try:
             find(weights, folder)
         except ConfigError:

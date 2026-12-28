@@ -22,4 +22,4 @@ def open_node(settings: Settings, models: Models) -> Node:
         catalog = CatalogStore(settings.data_dir, settings.node_id, settings.cloud_url, models)
     except (OSError, sqlite3.Error) as error:
         raise ConfigError(f"DATA_DIR: the folder cannot be used ({error})") from None
-    return Node(catalog, Recognizer(settings, catalog, models.edge), models.compute_level)
+    return Node(catalog, Recognizer(settings, catalog, models), models.compute_level)

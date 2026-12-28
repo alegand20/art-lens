@@ -17,7 +17,7 @@ docker compose run --rm --build get-models
 docker compose --profile mock up --build
 ```
 
-`get-models` downloads the weights of the recognition model (915 MB) into `models/`, once for every computer. The
+`get-models` downloads the weights of the recognition models (969 MB) into `models/`, once for every computer. The
 first build downloads about 3.2 GB of libraries.
 
 On a computer with an NVIDIA card and a recent driver, also remove the `#` from the two `COMPOSE_` lines of `.env`.
@@ -54,10 +54,15 @@ computes them on the processor when an image arrives, before the new catalogue i
    The compass is not used: near a monument it is often wrong by tens of degrees.
 3. [MegaLoc](https://github.com/gmberton/MegaLoc) turns the photo into 8448 numbers, which are compared with those of
    every reference image. For every artwork the most similar image counts.
-4. The similarity becomes a score, `(similarity - SIMILARITY_MEAN) / SIMILARITY_DEVIATION`. If the best one reaches
-   `MIN_SCORE`, that artwork is the answer. The score is not a probability.
+4. The similarity becomes a score, `(similarity - SIMILARITY_MEAN) / SIMILARITY_DEVIATION`.
+5. The 5 best artworks get a second look: how many points of the photo are found in their images too, with the same
+   arrangement? The score grows by `log2(1 + points)`. With the graphics card the points come from
+   [LightGlue](https://github.com/cvg/LightGlue) with DISK, otherwise from SIFT, which needs no neural network.
+   `DETAILS` forces the method or switches this step off.
+6. If the best score reaches the threshold, that artwork is the answer. The score is not a probability.
 
-`MIN_SCORE` is provisional: it comes from trials with 2,843 photos of statues, paintings and monuments, with at most 5
+There is one threshold for each method: `MIN_SCORE_LIGHTGLUE`, `MIN_SCORE_SIFT`, and `MIN_SCORE` without the second
+look. They are provisional: they come from trials with 2,843 photos of statues, paintings and monuments, with at most 5
 wrong answers out of 100 when the artwork is not in the catalogue. All these values must be the same on every node.
 
 One photo at a time is analysed. When `MAX_PENDING` photos are already waiting the node answers 429 `busy` at once,
@@ -65,9 +70,10 @@ and the app tries another node.
 
 At start the node tries the graphics card for real: the same image must give the same result as on the processor. If
 not, or if less than `GPU_MIN_FREE_MB` of its memory is free, it uses the processor and writes `gpu_not_used` in the
-logs. `DEVICE=cpu` or `DEVICE=gpu` forces the choice. The result is the same, only the time changes: on our PC an
-answer takes less than 0.1 seconds with an RTX 4070 SUPER and 0.3 with the processor only. So far the image has been
-tried only on that PC, not on a Mac.
+logs. If only LightGlue does not work, it uses SIFT and writes `lightglue_not_used`. `DEVICE=cpu` or `DEVICE=gpu`
+forces the choice. MegaLoc gives the same result on both, while LightGlue recognizes some more photos than SIFT. On our
+PC an answer takes about 0.2 seconds with an RTX 4070 SUPER and LightGlue, 0.4 with the processor only and SIFT. So far
+the image has been tried only on that PC, not on a Mac.
 
 ```sh
 curl -H "Authorization: Bearer test-alice" -F "image=@photo.jpg;type=image/jpeg" \
@@ -127,7 +133,8 @@ local port, including interrupted downloads and a cloud that is switched off.
 
 One JSON object per line, with `node_id`, `request_id`, status and `duration_ms`. Photos, tokens and
 positions are never logged. For every photo, `recognition` has the two best artworks with their scores, the number of
-candidates, the time in the queue (`wait_ms`) and the time of the model (`model_ms`).
+candidates, the points that agree, the time in the queue (`wait_ms`), of the model (`model_ms`) and of the second look
+(`details_ms`).
 
 ## Code
 
@@ -137,7 +144,7 @@ candidates, the time in the queue (`wait_ms`) and the time of the model (`model_
 | `src/artlens_edge/logs.py` | Structured logs |
 | `src/artlens_edge/api/` | Endpoints, error format, request log |
 | `src/artlens_edge/auth/` | User tokens |
-| `src/artlens_edge/recognition/` | Candidates, score and queue |
+| `src/artlens_edge/recognition/` | Candidates, score, second look and queue |
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
 | `src/artlens_edge/vision/` | Images and embeddings |

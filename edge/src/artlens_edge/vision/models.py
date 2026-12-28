@@ -1,12 +1,15 @@
 """The neural networks of the node."""
 
+import logging
 import time
 from dataclasses import dataclass
 from typing import Protocol
 
-from ..config import Settings
+from ..config import ConfigError, Settings
 from ..logs import log
+from .details import DetailCheck
 from .phone import PhoneModel
+from .sift import SiftCheck
 
 
 class Embedder(Protocol):
@@ -25,6 +28,8 @@ class Models:
     edge: Embedder
     # 1 = processor only, 2 = graphics card. The cloud sorts the nodes with it.
     compute_level: int
+    # Second look at the artworks proposed by `edge`. None: switched off.
+    details: DetailCheck | None = None
 
 
 def load_models(settings: Settings) -> Models:
@@ -37,10 +42,29 @@ def load_models(settings: Settings) -> Models:
     # Another model needs one more line here, one more value for `EDGE_MODEL` and its own thresholds.
     load = {megaloc.VERSION: megaloc.load}[settings.edge_model]
     edge, on_gpu = load(settings.models_dir, settings.device, settings.gpu_min_free_mb)
+    details = _load_details(settings, on_gpu)
     log(
         "models_loaded",
         edge_model=edge.version,
+        details=details.version if details else None,
         device="gpu" if on_gpu else "cpu",
         duration_ms=round((time.perf_counter() - start) * 1000),
     )
-    return Models(phone, edge, compute_level=2 if on_gpu else 1)
+    return Models(phone, edge, compute_level=2 if on_gpu else 1, details=details)
+
+
+def _load_details(settings: Settings, on_gpu: bool) -> DetailCheck | None:
+    if settings.details == "off":
+        return None
+    if settings.details == "lightglue" or (settings.details == "auto" and on_gpu):
+        from . import lightglue
+
+        try:
+            return lightglue.load(settings.models_dir, "cuda" if on_gpu else "cpu")
+        # Also the errors of CUDA, for example when the memory is not enough.
+        except RuntimeError as error:
+            reason = str(error).splitlines()[0]
+            if settings.details == "lightglue":
+                raise ConfigError(f"DETAILS: LightGlue cannot be used ({reason})") from None
+            log("lightglue_not_used", logging.WARNING, reason=reason)
+    return SiftCheck()

@@ -1,6 +1,8 @@
 """Which artworks can be in the photo, and how much each one looks like it."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from math import log2
 
 import numpy as np
 
@@ -18,6 +20,8 @@ class Match:
     similarity: float
     # The similarity on a scale that does not depend on the model. It is not a probability.
     score: float
+    # Points of the photo that agree with the best image of the artwork. None: details not checked.
+    points: int | None = None
 
 
 def candidates(catalog: Catalog, metadata: RecognitionMetadata, settings: Settings) -> list[int]:
@@ -48,5 +52,23 @@ def rank(catalog: Catalog, among: list[int], embedding: bytes, settings: Setting
         )
         for n in among
     ]
+    return _in_order(matches)
+
+
+def add_details(
+    checked: list[Match], others: list[Match], points: Mapping[str, int], settings: Settings
+) -> list[Match]:
+    """New order after the detail check. `points`: how many agree, by hash of the reference image.
+
+    The first points say much more than the last ones, hence the logarithm. `others` keep their score.
+    """
+    closer = []
+    for match in checked:
+        most = max((points.get(reference.sha256, 0) for reference in match.artwork.references), default=0)
+        closer.append(replace(match, points=most, score=match.score + settings.details_weight * log2(1 + most)))
+    return _in_order(closer + others)
+
+
+def _in_order(matches: list[Match]) -> list[Match]:
     # With the same score the identifier decides, so that the answer never changes between two requests.
     return sorted(matches, key=lambda match: (-match.score, match.artwork.artwork_id))

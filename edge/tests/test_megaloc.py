@@ -201,7 +201,7 @@ def test_a_different_weights_file_is_refused(tmp_path):
 
 def test_the_command_that_downloads_the_weights(source, tmp_path, monkeypatch, capsys):
     app, small = source
-    monkeypatch.setattr(weights, "MEGALOC", small)
+    monkeypatch.setattr(weights, "ALL", (small,))
     assert weights.main(tmp_path) == 0
     app.state.content = b""  # The second time nothing is downloaded.
     assert weights.main(tmp_path) == 0

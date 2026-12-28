@@ -52,13 +52,20 @@ class Settings(BaseModel):
     # Recognition on the edge. The thresholds are provisional, see README.md.
     edge_model: Literal["megaloc-322"] = Field(alias="EDGE_MODEL", default="megaloc-322")
     device: Literal["auto", "gpu", "cpu"] = Field(alias="DEVICE", default="auto")
-    gpu_min_free_mb: int = Field(alias="GPU_MIN_FREE_MB", default=2000, ge=0)
+    gpu_min_free_mb: int = Field(alias="GPU_MIN_FREE_MB", default=4000, ge=0)
     search_radius_m: float = Field(alias="SEARCH_RADIUS_M", default=300, gt=0, allow_inf_nan=False)
     max_gps_error_m: float = Field(alias="MAX_GPS_ERROR_M", default=100, ge=0, allow_inf_nan=False)
     # Similarity between images of different artworks. It gives the score a scale that does not depend on the model.
     similarity_mean: float = Field(alias="SIMILARITY_MEAN", default=0.0463, allow_inf_nan=False)
     similarity_deviation: float = Field(alias="SIMILARITY_DEVIATION", default=0.0425, gt=0, allow_inf_nan=False)
+    # Second look at the most similar artworks. auto: lightglue with the graphics card, otherwise sift.
+    details: Literal["auto", "lightglue", "sift", "off"] = Field(alias="DETAILS", default="auto")
+    details_artworks: int = Field(alias="DETAILS_ARTWORKS", default=5, ge=1)
+    details_weight: float = Field(alias="DETAILS_WEIGHT", default=1, ge=0, allow_inf_nan=False)
+    # One threshold for each method, because the points found are not comparable. The first one is for `off`.
     min_score: float = Field(alias="MIN_SCORE", default=6.8, allow_inf_nan=False)
+    min_score_lightglue: float = Field(alias="MIN_SCORE_LIGHTGLUE", default=11.6, allow_inf_nan=False)
+    min_score_sift: float = Field(alias="MIN_SCORE_SIFT", default=10.3, allow_inf_nan=False)
     max_pending: int = Field(alias="MAX_PENDING", default=8, ge=1)
     # Folders of the container, see compose.yaml.
     data_dir: Path = Field(alias="DATA_DIR", default=Path("/data"))

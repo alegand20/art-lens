@@ -2,7 +2,7 @@
 
 import logging
 import sqlite3
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS artworks (
     position INTEGER PRIMARY KEY,
     card TEXT NOT NULL
 );
+-- Everything computed from an image, also the points for the detail check. `version` is the recipe.
 CREATE TABLE IF NOT EXISTS embeddings (
     version TEXT NOT NULL,
     sha256 TEXT NOT NULL,
@@ -76,33 +77,51 @@ class CatalogStore:
     def prepare(self, version: int, artworks: Iterable[Artwork]) -> Catalog:
         """Compute what is missing. All the images must already be on disk. Raises `UnreadableImage`.
 
-        Every embedding is saved at once: an attempt that stops halfway does not start again from zero.
+        Every result is saved at once: an attempt that stops halfway does not start again from zero.
         """
         artworks = tuple(artworks)
         references = list(references_of(artworks))
-        phone, edge = self.models.phone, self.models.edge
         with closing(sqlite3.connect(self._database)) as db:
-            query = "SELECT sha256, embedding FROM embeddings WHERE version = ?"
-            saved = {model.version: dict(db.execute(query, (model.version,))) for model in (phone, edge)}
+            saved = set(db.execute("SELECT version, sha256 FROM embeddings"))
             for reference in references:
-                for model in (phone, edge):
-                    if reference.sha256 in saved[model.version]:
+                for recipe, compute in self._recipes().items():
+                    if (recipe, reference.sha256) in saved:
                         continue
                     try:
-                        embedding = model.embed(self.image_path(reference.sha256).read_bytes())
+                        result = compute(self.image_path(reference.sha256).read_bytes())
                     except UnreadableImage as error:
                         raise UnreadableImage(f"{reference.image_id}: {error}") from None
                     with db:
-                        db.execute("INSERT INTO embeddings VALUES (?, ?, ?)", (model.version, reference.sha256, embedding))
-                    saved[model.version][reference.sha256] = embedding
-        rows = [np.frombuffer(saved[edge.version][reference.sha256], "<f4") for reference in references]
+                        db.execute("INSERT INTO embeddings VALUES (?, ?, ?)", (recipe, reference.sha256, result))
+                    saved.add((recipe, reference.sha256))
+            query = "SELECT sha256, embedding FROM embeddings WHERE version = ?"
+            phone, edge = (
+                dict(db.execute(query, (model.version,))) for model in (self.models.phone, self.models.edge)
+            )
+        rows = [np.frombuffer(edge[reference.sha256], "<f4") for reference in references]
         return Catalog(
             version,
             artworks,
-            phone_embeddings={reference.sha256: saved[phone.version][reference.sha256] for reference in references},
+            phone_embeddings={reference.sha256: phone[reference.sha256] for reference in references},
             edge_embeddings=np.stack(rows) if rows else np.empty((0, 0), "<f4"),
             edge_owners=np.array([n for n, artwork in enumerate(artworks) for _ in artwork.references], int),
         )
+
+    def points(self, hashes: Iterable[str]) -> dict[str, bytes]:
+        """The points for the detail check, by hash of the image. They stay on disk because they are big.
+
+        Those of an image that has just left the catalogue are not there any more.
+        """
+        query = "SELECT sha256, embedding FROM embeddings WHERE version = ? AND sha256 = ?"
+        with closing(sqlite3.connect(self._database)) as db:
+            rows = [db.execute(query, (self.models.details.version, name)).fetchone() for name in hashes]
+        return dict(row for row in rows if row)
+
+    def _recipes(self) -> dict[str, Callable[[bytes], bytes]]:
+        """What must be computed from every image, by version."""
+        models = self.models
+        recipes = {models.phone.version: models.phone.embed, models.edge.version: models.edge.embed}
+        return recipes | ({models.details.version: models.details.points} if models.details else {})
 
     def activate(self, catalog: Catalog) -> None:
         """Replace the whole catalogue with one that comes from `prepare`."""
@@ -151,7 +170,7 @@ class CatalogStore:
         for path in self._images.iterdir():
             if path.suffix != ".jpg" or path.stem not in used:
                 path.unlink(missing_ok=True)
-        versions = {self.models.phone.version, self.models.edge.version}
+        versions = self._recipes().keys()
         with closing(sqlite3.connect(self._database)) as db, db:
             rows = db.execute("SELECT version, sha256 FROM embeddings").fetchall()
             unused = [row for row in rows if row[0] not in versions or row[1] not in used]

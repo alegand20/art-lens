@@ -1,11 +1,12 @@
 # Model files
 
-The node reads this folder at start, checks the SHA-256 of both files and does not start if one is different.
+The node reads this folder at start, checks the SHA-256 of the files it uses and does not start if one is different.
 
 | File | Size | Use | How it gets here |
 |---|---|---|---|
 | `dinov2s_224_int8.onnx` | 23 MB | Embeddings for the phone, recipe `dinov2s-224-v1` of [`openapi.yaml`](../../contracts/openapi.yaml) | It is part of the project |
 | `megaloc.safetensors` | 915 MB | Recognition on the edge | `docker compose run --rm --build get-models` |
+| `lightglue_disk.safetensors` | 54 MB | Second look at the best artworks, only with a graphics card | The same command |
 
 ## `dinov2s_224_int8.onnx`
 
@@ -24,3 +25,11 @@ version. It can also be copied here by hand from another node.
 
 Origin: [MegaLoc](https://github.com/gmberton/MegaLoc) by Gabriele Berton and Carlo Masone,
 [MIT License](../src/artlens_edge/vision/LICENSE-megaloc.txt), not changed.
+
+## `lightglue_disk.safetensors`
+
+Downloaded in the same way from [Hugging Face](https://huggingface.co/ETH-CVG/lightglue_disk), not changed.
+
+Origin: [LightGlue](https://github.com/cvg/LightGlue) by Philipp Lindenberger, Paul-Edouard Sarlin and Marc Pollefeys,
+with the points of [DISK](https://github.com/cvlab-epfl/disk) by Michał Tyszkiewicz, Pascal Fua and Eduard Trulls.
+Both have the Apache License 2.0.

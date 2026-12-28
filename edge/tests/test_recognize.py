@@ -304,7 +304,7 @@ def test_the_log_has_the_identifier_of_the_app_and_nothing_personal(look_like, p
     recognition, request = [json.loads(line) for line in output.splitlines() if '"event": "re' in line]
     assert recognition["request_id"] == request["request_id"] == REQUEST_ID
     assert (recognition["recognized"], recognition["model"], recognition["candidates"]) == (True, "megaloc-322", 2)
-    assert recognition["best"][0] == {"artwork_id": ARENA, "similarity": 0.9, "score": 20.09}
+    assert recognition["best"][0] == {"artwork_id": ARENA, "similarity": 0.9, "points": None, "score": 20.09}
     assert recognition["model_ms"] >= 0 and recognition["wait_ms"] >= 0
     for private in ("41.8903", "12.4922", "PRIVATE", "test-alice"):
         assert private not in output

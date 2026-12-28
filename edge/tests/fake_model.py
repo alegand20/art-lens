@@ -26,5 +26,30 @@ class FakeModel:
         return (numbers / np.linalg.norm(numbers)).astype("<f4").tobytes()
 
 
-def fake_models(phone: FakeModel | None = None, compute_level: int = 1) -> Models:
-    return Models(phone or FakeModel(), FakeModel("megaloc-322", 8448), compute_level)
+class FakeDetails:
+    """No point agrees, except where the test says so."""
+
+    def __init__(self, method: str = "lightglue", version: str = "fake-details") -> None:
+        self.method = method
+        self.version = version
+        self.calls = 0
+        # Points that agree with a reference image, by hash of the image.
+        self.known: dict[str, int] = {}
+        # Hashes of the images compared with the last photo.
+        self.compared: list[str] = []
+
+    def points(self, image: bytes) -> bytes:
+        self.calls += 1
+        decode(image)
+        return sha256(image).hexdigest().encode()
+
+    def agreeing(self, photo: bytes, references: list[bytes]) -> list[int]:
+        self.compared = [reference.decode() for reference in references]
+        return [self.known.get(name, 0) for name in self.compared]
+
+
+def fake_models(
+    phone: FakeModel | None = None, compute_level: int = 1, details: FakeDetails | None = None
+) -> Models:
+    """Without `details` the recognition uses only the embeddings."""
+    return Models(phone or FakeModel(), FakeModel("megaloc-322", 8448), compute_level, details)
