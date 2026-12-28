@@ -15,14 +15,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * @property items null until the database is read.
+ * @property refreshes how many times the history was updated. [refreshing] may be too short to be seen by the screen.
  * @property upToDate false when the cloud did not answer: then [items] are only the ones of this phone.
  */
-data class HistoryUiState(val items: List<HistoryItem>? = null, val refreshing: Boolean = false, val upToDate: Boolean = true)
+data class HistoryUiState(
+    val items: List<HistoryItem>? = null,
+    val refreshing: Boolean = false,
+    val upToDate: Boolean = true,
+    val refreshes: Int = 0,
+)
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
     private val history = appHistory(application)
@@ -40,7 +47,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         val user = accounts.user.value ?: return
         refreshing?.cancel()
         refreshing = viewModelScope.launch {
-            exchange.value = HistoryUiState(refreshing = true)
+            exchange.update { it.copy(refreshing = true, refreshes = it.refreshes + 1) }
             val done = try {
                 history.refresh(user.id)
                 true
@@ -48,7 +55,20 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 Log.w(TAG, "history not updated: ${e.message}")
                 false
             }
-            exchange.value = HistoryUiState(upToDate = done)
+            exchange.update { it.copy(refreshing = false, upToDate = done) }
+        }
+    }
+
+    /** The entry disappears at once. If the cloud does not answer, it is told the next time. */
+    fun remove(requestId: String) {
+        val user = accounts.user.value ?: return
+        viewModelScope.launch {
+            history.remove(user.id, requestId)
+            try {
+                history.send(user.id)
+            } catch (e: ApiException) {
+                Log.w(TAG, "history not sent: ${e.message}")
+            }
         }
     }
 

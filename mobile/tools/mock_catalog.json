@@ -17,7 +17,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Colosseo_2020.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+    "author": "FeaturedPics",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -59,7 +64,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Saint_Peter%27s_Basilica_facade,_Rome,_Italy.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Saint_Peter%27s_Basilica_facade,_Rome,_Italy.jpg",
+    "author": "Jebulon",
+    "license": "CC0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -101,7 +111,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Rome_(IT),_Trevi-Brunnen_--_2013_--_3600.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rome_(IT),_Trevi-Brunnen_--_2013_--_3600.jpg",
+    "author": "Dietmar Rabich",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -143,7 +158,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Trajan%27s_Column_HD.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trajan%27s_Column_HD.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -185,7 +205,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Castel_Sant%27Angelo_(_Mausoleo_di_Andriano).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Castel_Sant%27Angelo_(_Mausoleo_di_Andriano).jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -227,7 +252,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Vittoriano_Altare_della_Patria_2013-09-16.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vittoriano_Altare_della_Patria_2013-09-16.jpg",
+    "author": "Max_Ryazanov",
+    "license": "CC BY-SA 3.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -269,7 +299,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Arch_of_Constantine_at_Night_(Rome).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Arch_of_Constantine_at_Night_(Rome).jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -311,7 +346,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Danube_fontana_dei_Quattro_Fiumi_Rome.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Danube_fontana_dei_Quattro_Fiumi_Rome.jpg",
+    "author": "Jastrow",
+    "license": "Public domain"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -353,7 +393,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Piramide_Cestia.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Piramide_Cestia.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -395,7 +440,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Pantheon_Rom_1_cropped.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Pantheon_Rom_1_cropped.jpg",
+    "author": "Rabax63",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -437,7 +487,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Rome_-_Basilique_Sainte-Marie_Majeure.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rome_-_Basilique_Sainte-Marie_Majeure.jpg",
+    "author": "Jean-Pol GRANDMONT",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -479,7 +534,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/San_Pietro_in_Vincoli.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:San_Pietro_in_Vincoli.JPG",
+    "author": "Gobbler",
+    "license": "CC BY-SA 1.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -521,7 +581,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ecstasy_of_St._Teresa_HDR.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ecstasy_of_St._Teresa_HDR.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -563,7 +628,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/PalaisBarberini-Facade_avant_du_palais.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:PalaisBarberini-Facade_avant_du_palais.JPG",
+    "author": "Mallowtek",
+    "license": "CC BY-SA 3.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -605,7 +675,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Mos%C3%A9_(2475015425).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Mos%C3%A9_(2475015425).jpg",
+    "author": "Dino Quinzani from Brescia, Italy",
+    "license": "CC BY-SA 2.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -647,7 +722,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Basilica_di_Santa_Maria_degli_Angeli_e_dei_Martiri_-_22-11-2019.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Santa_Maria_degli_Angeli_e_dei_Martiri_-_22-11-2019.jpg",
+    "author": "Gustavo La Pizza",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -689,7 +769,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Teatro_Costanzi_-_palchi.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Teatro_Costanzi_-_palchi.jpg",
+    "author": "Udine2812",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -731,7 +816,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Santa_Prassede_Fa%C3%A7ade.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Santa_Prassede_Fa%C3%A7ade.jpg",
+    "author": "Mari27454",
+    "license": "CC BY-SA 3.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -773,7 +863,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/San_Bernardo_alle_Terme_(Rome)_-_Front.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:San_Bernardo_alle_Terme_(Rome)_-_Front.jpg",
+    "author": "Architas",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [
@@ -815,7 +910,12 @@
      "title": "Wikidata"
     }
    ],
-   "image": null,
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Chiesa_di_Sant%27Eusebio.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Sant%27Eusebio.JPG",
+    "author": "LPLT",
+    "license": "CC BY-SA 4.0"
+   },
    "node_id": "mock-rome",
    "revision": 1,
    "references": [

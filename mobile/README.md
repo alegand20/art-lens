@@ -211,7 +211,20 @@ while the app is closed.
 The database is `history.db`, separate from the one of the catalogue: that one is deleted and downloaded again when its
 tables change, the history cannot be. Its tables are described in `app/schemas`; a change needs a Room migration.
 
-The screen is still a simple list. Images, sources and the button to remove an entry are missing.
+The screen shows image, type, date, who found the artwork and, with "Dettagli", description and sources:
+
+| Case | What the app does |
+|---|---|
+| Image of the artwork | Downloaded from the web, always with author and license. It is never the photo of the user |
+| Image already seen | Visible also without network, from the cache of the app |
+| Image that does not arrive | "Immagine non disponibile". "Aggiorna cronologia" asks for it again |
+| Card without image or sources, as many proposals | That part is not shown |
+| Touch on the credits or on a source | Opens the browser, only for `http` and `https` addresses |
+| "Togli" | Asks to confirm, then the entry disappears here and in the cloud |
+| Type not known by this version | "Altra opera" |
+
+[Coil](https://github.com/coil-kt/coil) downloads and reduces the images. Wikimedia Commons refuses the default name of
+OkHttp (403), so the app introduces itself as `ArtLens`. The version is 3.6.3 because 3.7.0 needs a newer Android SDK.
 
 Tried on the emulator with the mock cloud and with the code of the real cloud running on the computer, not on Cloud Run.
 
@@ -233,7 +246,7 @@ keeps the accounts. The app never saves the password and stays signed in until "
 | Account disabled or deleted | Back to the login when the token is renewed, within one hour |
 | "Esci" during a search | The search is closed and the photos are forgotten, so the next user does not see them |
 
-The login screen is in English and Italian and follows the language of the phone. The other screens are still only in
+Login and history are in English and Italian and follow the language of the phone. The other screens are still only in
 Italian. Tokens and passwords are never logged by the app. The Firebase library writes the email of the user in logcat,
 which on the phone is readable only by the system and through USB debugging.
 
@@ -333,6 +346,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
 | `UnconfirmedProposalTest` | When "Forse è…, non confermato" is shown | Computer |
 | `HistoryRepositoryTest`, `HistoryNoteTest` | What is saved, sending, removing, pages, errors, two users | Computer |
+| `HistoryLabelsTest` | Names of the types, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
@@ -363,7 +377,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../network` | Token, times and errors, the same for edge and cloud. It stays in the final app |
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
-| `app/src/main/.../history` | Saved history and exchange with the cloud. The list is temporary, the rest stays |
+| `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |

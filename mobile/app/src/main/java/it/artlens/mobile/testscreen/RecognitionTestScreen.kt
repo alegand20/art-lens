@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.BuildConfig
+import it.artlens.mobile.R
 import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.history.HistoryScreen
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -136,7 +138,7 @@ private fun Header(
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
         ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = !state.busy)
-        ActionButton("Cronologia", onHistory)
+        ActionButton(stringResource(R.string.history_title), onHistory)
         if (state.analyzing) Text("Analisi in corso…")
     }
 }

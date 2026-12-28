@@ -60,6 +60,17 @@ def coordinates(wikidata_ids: list[str]) -> dict[str, dict]:
     return result
 
 
+def web_image(reference: dict) -> dict:
+    """The first reference photo, reduced by Wikimedia Commons, with its real author and license."""
+    title = reference["source_url"].split("/wiki/File:", 1)[1]
+    return {
+        "url": f"https://commons.wikimedia.org/wiki/Special:FilePath/{title}?width=960",
+        "source_url": reference["source_url"],
+        "author": reference["author"],
+        "license": reference["license"],
+    }
+
+
 def main() -> None:
     session = onnxruntime.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
     types = {key: value["type"] for key, value in json.loads((ROOT / "references.json").read_text("utf-8")).items()}
@@ -91,7 +102,7 @@ def main() -> None:
             "location": positions[wikidata_id],
             "verification_status": "verified",
             "sources": [{"url": f"https://www.wikidata.org/wiki/{wikidata_id}", "title": "Wikidata"}],
-            "image": None,
+            "image": web_image(references[0]),
             "node_id": "mock-rome",
             "revision": 1,
             "references": references,
