@@ -33,9 +33,9 @@ The app asks the cloud which edges exist, then it calls the edges. `tools/mock_c
 gives the addresses of the mock edges, answers to the photos with invented artworks and spends no credits. The app shows
 "CLOUD FINTO" when the cloud is on the computer.
 
-The real edge does not accept the accounts of the app yet. `tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the
-vectors of 20 real artworks in Rome, but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the
-photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it.
+`tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the vectors of 20 real artworks in Rome, but
+it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the photos are invented
+("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it. For the real edge see "Try the app with the real edge".
 
 1. Start the two mocks on the computer, each in its own terminal:
 
@@ -74,6 +74,28 @@ search and `--busy 2` to refuse the first two photos. To try an edge that did no
 
 Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
 `http` except towards `localhost` in the debug version.
+
+## Try the app with the real edge
+
+The node runs on this computer with Docker, together with the mock cloud of the edge: no credits are spent. The guide of
+the edge, `edge/README.md`, is on the branch `edge` until it is merged.
+
+1. In `edge/.env` set `AUTH_MODE=firebase`, `FIREBASE_PROJECT_ID` with the `project_id` of `google-services.json` and
+   `NODE_BASE_URL=http://localhost:8000/`. Then start the node as its guide says.
+2. Connect the phone. The app looks for the cloud on the port 8100, the mock cloud of the edge is on the port 9000:
+
+   ```bash
+   adb reverse tcp:8000 tcp:8000
+   adb reverse tcp:8100 tcp:9000
+   ```
+
+3. Sign in with a real account, choose the fake position "Colosseo" and touch "Aggiorna catalogo": 2 artworks arrive.
+4. Turn "Dal vivo" off, otherwise the phone may answer alone, and photograph `edge/mock_cloud/sample/arena-01.jpg`.
+
+Tried on 28 December 2026 with an Oppo A72 and a Mac: account accepted, drawing recognized by the edge, another photo
+passed on to the mock cloud. The sample catalogue contains only drawings, so this says nothing about real artworks.
+
+An answer of the mock cloud shows "CLOUD FINTO" also when it comes through the edge.
 
 ## How the edge is chosen
 
@@ -180,7 +202,7 @@ The login screen is in English and Italian and follows the language of the phone
 Italian. Tokens and passwords are never logged by the app. The Firebase library writes the email of the user in logcat,
 which on the phone is readable only by the system and through USB debugging.
 
-The real edge accepts only its own test tokens until it has `AUTH_MODE=firebase`, so for now it refuses these accounts.
+The edge accepts these accounts with `AUTH_MODE=firebase`. With `AUTH_MODE=test` it refuses them.
 
 ### Try the login without the real project
 

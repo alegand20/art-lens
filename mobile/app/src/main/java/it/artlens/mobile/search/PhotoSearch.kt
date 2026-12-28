@@ -95,7 +95,7 @@ class PhotoSearch(
     ): SearchAnswer? {
         for (node in nodes) {
             try {
-                return edge(node).recognize(jpeg, request)
+                return markMock(edge(node).recognize(jpeg, request))
             } catch (e: ApiException) {
                 onEdgeFailure(node, e)
                 when (e) {
@@ -120,6 +120,10 @@ class PhotoSearch(
         }
         return null
     }
+
+    /** A real edge passes on the answer of the cloud as it is. Edge and app use the same cloud, so both know if it is a mock. */
+    private fun markMock(answer: SearchAnswer): SearchAnswer =
+        if (answer.resolvedBy == "cloud" && cloud.isMock) answer.copy(mock = true) else answer
 
     private suspend fun askCloud(jpeg: ByteArray, request: SearchRequest): SearchAnswer = try {
         busyWaits.forEach { wait ->

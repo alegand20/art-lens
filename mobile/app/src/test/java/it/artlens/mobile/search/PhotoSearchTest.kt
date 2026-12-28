@@ -55,6 +55,19 @@ class PhotoSearchTest {
     }
 
     @Test
+    fun `an answer of the mock cloud is declared also when it comes through a real edge`() {
+        assertEquals("the mock cloud is on this computer", "localhost", cloud.url("/").host)
+        first.enqueue(recognized)
+        assertFalse("the edge answered", search().mock)
+        val body = File("../../contracts/fixtures/recognition_recognized.json").readText()
+        first.enqueue(MockResponse(body = body.replace("\"resolved_by\": \"edge\"", "\"resolved_by\": \"cloud\"")))
+        val passedOn = search()
+        assertEquals("cloud", passedOn.resolvedBy)
+        assertTrue(passedOn.mock)
+        assertCalls(first = 2, second = 0, cloud = 0)
+    }
+
+    @Test
     fun `a busy or broken edge leaves the turn to the next one`() {
         listOf(busy, unavailable, MockResponse(code = 500), MockResponse(body = "<html></html>")).forEach {
             first.enqueue(it)
