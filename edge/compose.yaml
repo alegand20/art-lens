@@ -14,6 +14,7 @@ services:
     volumes:
       # Local catalogue. It survives restarts; `docker compose down --volumes` deletes it.
       - data:/data
+      - ./models:/models:ro
 
   # docker compose --profile mock up --build
   mock-cloud:
@@ -36,6 +37,7 @@ services:
     network_mode: none
     volumes:
       - ../contracts:/contracts:ro
+      - ./models:/models:ro
     environment:
       CONTRACTS_DIR: /contracts
 

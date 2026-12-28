@@ -49,8 +49,9 @@ class Settings(BaseModel):
     auth_mode: Literal["test", "firebase"] = Field(alias="AUTH_MODE")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(alias="LOG_LEVEL", default="INFO")
     sync_interval_s: float = Field(alias="SYNC_INTERVAL_S", default=30, gt=0, allow_inf_nan=False)
-    # The volume of the container, see compose.yaml.
+    # Folders of the container, see compose.yaml.
     data_dir: Path = Field(alias="DATA_DIR", default=Path("/data"))
+    models_dir: Path = Field(alias="MODELS_DIR", default=Path("/models"))
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:

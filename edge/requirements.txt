@@ -1,14 +1,21 @@
-# Direct: fastapi, httpx2 (requests to the cloud), uvicorn. The others are their dependencies, pinned too.
+# Direct: fastapi, httpx2 (requests to the cloud), numpy, onnxruntime (embeddings of the phone),
+# opencv-python-headless (images), uvicorn. The others are their dependencies, pinned too.
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 click==8.5.1
 fastapi==0.169.0
+flatbuffers==26.12.11
 h11==0.16.0
 httpcore2==2.18.2
 httpx2==2.18.2
 idna==3.22
+numpy==2.5.5
+onnxruntime==1.32.0
+opencv-python-headless==4.14.0.94
 opentelemetry-api==1.46.2
+packaging==26.4
+protobuf==7.37.1
 pydantic==2.14.4
 pydantic-core==2.50.5
 starlette==1.11.2
