@@ -1,5 +1,6 @@
 package it.artlens.mobile.catalog
 
+import it.artlens.mobile.network.ApiException
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -58,26 +59,26 @@ class EdgeApiTest {
     @Test
     fun `a new token refused again is an error, without other attempts`() {
         repeat(3) { server.enqueue(MockResponse(code = 401)) }
-        assertThrows(EdgeException.Unauthorized::class.java) { call(token = "test-token") }
+        assertThrows(ApiException.Unauthorized::class.java) { call(token = "test-token") }
         assertEquals(2, server.requestCount)
     }
 
     @Test
     fun `nothing is sent when the token is not available`() {
-        val api = EdgeApi(server.url("/"), token = { throw EdgeException.NoToken() })
-        assertThrows(EdgeException.NoToken::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
+        val api = EdgeApi(server.url("/"), token = { throw ApiException.NoToken() })
+        assertThrows(ApiException.NoToken::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
         assertEquals(0, server.requestCount)
     }
 
     @Test
     fun `every error has its own meaning`() {
         listOf(
-            MockResponse(code = 401) to EdgeException.Unauthorized::class.java,
-            MockResponse(code = 429) to EdgeException.Unavailable::class.java,
-            MockResponse(code = 503) to EdgeException.Unavailable::class.java,
-            MockResponse(code = 500) to EdgeException.InvalidAnswer::class.java,
-            MockResponse(body = "<html>login</html>") to EdgeException.InvalidAnswer::class.java,
-            MockResponse(body = "{\"node_id\":\"rome\"}") to EdgeException.InvalidAnswer::class.java,
+            MockResponse(code = 401) to ApiException.Unauthorized::class.java,
+            MockResponse(code = 429) to ApiException.Unavailable::class.java,
+            MockResponse(code = 503) to ApiException.Unavailable::class.java,
+            MockResponse(code = 500) to ApiException.InvalidAnswer::class.java,
+            MockResponse(body = "<html>login</html>") to ApiException.InvalidAnswer::class.java,
+            MockResponse(body = "{\"node_id\":\"rome\"}") to ApiException.InvalidAnswer::class.java,
         ).forEach { (response, expected) ->
             server.enqueue(response)
             assertThrows(expected) { call() }
@@ -88,7 +89,7 @@ class EdgeApiTest {
     fun `a server that is off is unreachable`() {
         val api = EdgeApi(server.url("/"))
         server.close()
-        assertThrows(EdgeException.Unreachable::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
+        assertThrows(ApiException.Unreachable::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
     }
 
     private fun call(token: String? = null) =

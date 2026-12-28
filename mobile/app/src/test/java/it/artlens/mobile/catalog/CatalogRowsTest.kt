@@ -1,5 +1,7 @@
 package it.artlens.mobile.catalog
 
+import it.artlens.mobile.network.ApiException
+import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.recognition.ImageEmbedder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,12 +55,12 @@ class CatalogRowsTest {
     fun `one wrong vector refuses the whole answer`() {
         val artwork = answer.artworks.first()
         val broken = artwork.copy(references = artwork.references.map { it.copy(embeddingB64 = "AAAA") })
-        assertThrows(EdgeException.InvalidAnswer::class.java) { answer.copy(artworks = listOf(broken)).toRows(now) }
+        assertThrows(ApiException.InvalidAnswer::class.java) { answer.copy(artworks = listOf(broken)).toRows(now) }
     }
 
     @Test
     fun `the same artwork twice refuses the whole answer`() {
         val twice = answer.artworks + answer.artworks.first()
-        assertThrows(EdgeException.InvalidAnswer::class.java) { answer.copy(artworks = twice).toRows(now) }
+        assertThrows(ApiException.InvalidAnswer::class.java) { answer.copy(artworks = twice).toRows(now) }
     }
 }

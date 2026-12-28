@@ -11,12 +11,12 @@ import android.util.Size
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.auth.User
 import it.artlens.mobile.auth.accounts
 import it.artlens.mobile.catalog.CatalogDatabase
 import it.artlens.mobile.catalog.CatalogRepository
 import it.artlens.mobile.catalog.EdgeApi
-import it.artlens.mobile.catalog.EdgeException
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.GoogleLocationSource
@@ -25,6 +25,11 @@ import it.artlens.mobile.location.PositionTracker
 import it.artlens.mobile.location.SearchArea
 import it.artlens.mobile.location.needsNewCatalog
 import it.artlens.mobile.location.within
+import it.artlens.mobile.network.ApiException
+import it.artlens.mobile.nodes.CloudApi
+import it.artlens.mobile.nodes.EdgeNode
+import it.artlens.mobile.nodes.NodeChoice
+import it.artlens.mobile.nodes.NodeDirectory
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
@@ -49,6 +54,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.opencv.android.OpenCVLoader
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -73,7 +79,7 @@ sealed interface EdgeSearch {
     /**
      * It does not mean that the artwork is unknown.
      *
-     * @property nobodySearched see [EdgeException.nobodySearched].
+     * @property nobodySearched see [ApiException.nobodySearched].
      */
     data class Failed(val reason: String, val canRetry: Boolean, val nobodySearched: Boolean) : EdgeSearch
 }
@@ -118,6 +124,10 @@ data class RecognitionTestUiState(
     val downloading: Boolean = false,
     val analyzing: Boolean = false,
     val catalog: LocalCatalog? = null,
+    /** Edges for the last position, null until the first download. */
+    val nodes: NodeChoice? = null,
+    /** False when [nodes] comes from the saved list, because the cloud did not answer. */
+    val cloudAnswered: Boolean = true,
     /** Not null when an invented position replaces the real one. */
     val testPlace: TestPlace? = null,
     val position: PositionStatus = PositionStatus.Searching,
@@ -131,14 +141,13 @@ data class RecognitionTestUiState(
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db")
-        // Only a copy of the edge: after a change of the tables it is downloaded again.
+        // Only copies: after a change of the tables they are downloaded again.
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
-    private val edge = EdgeApi(
-        TEST_EDGE_URL.toHttpUrl(),
-        token = { refresh -> accounts.token(refresh) ?: throw EdgeException.NoToken() },
-    )
-    private val repository = CatalogRepository(edge, database.catalog())
+    private val client = OkHttpClient()
+    private val token: suspend (Boolean) -> String? = { refresh -> accounts.token(refresh) ?: throw ApiException.NoToken() }
+    private val directory = NodeDirectory(CloudApi(BuildConfig.CLOUD_URL.toHttpUrl(), client, token), database.nodes(), ::now)
+    private val repository = CatalogRepository(database.catalog(), ::edge)
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
     private val tracker = PositionTracker(source, now = ::now)
@@ -237,15 +246,21 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
 
     fun refreshCatalog() {
         val area = currentArea()
-        if (area == null) _state.update { it.copy(error = "serve la posizione per scaricare le opere vicine") } else download(area)
+        if (area == null) {
+            _state.update { it.copy(error = "serve la posizione per scaricare le opere vicine") }
+        } else {
+            download(area, newNodes = true)
+        }
     }
 
-    private fun download(area: SearchArea) {
+    /** @param newNodes true to ask the cloud for the nodes also when the last list is recent. */
+    private fun download(area: SearchArea, newNodes: Boolean = false) {
         if (!_state.value.ready || _state.value.downloading || _state.value.analyzing) return
         _state.update { it.copy(downloading = true, error = null) }
         viewModelScope.launch {
             try {
-                val catalog = repository.refresh(area.center, ceil(area.radiusM).toInt())
+                val nodes = findNodes(area, newNodes)
+                val catalog = repository.refresh(nodes, area.center, ceil(area.radiusM).toInt(), ::nodeFailed)
                 downloadedFrom = area.center
                 Log.i(
                     TAG,
@@ -254,7 +269,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                         "simulated_position=${area.simulated}",
                 )
                 _state.update { it.copy(catalog = catalog) }
-            } catch (e: EdgeException) {
+            } catch (e: ApiException) {
                 Log.w(TAG, "catalog failed: ${e.message}")
                 nextAutomaticDownload = now() + RETRY_AFTER
                 _state.update { it.copy(error = e.text()) }
@@ -263,6 +278,28 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
             }
         }
     }
+
+    /** When the cloud does not answer, the saved list is good enough: the edges rarely change. */
+    private suspend fun findNodes(area: SearchArea, force: Boolean): List<EdgeNode> {
+        val cloudAnswered = try {
+            directory.update(area.center, force)
+            true
+        } catch (e: ApiException) {
+            Log.w(TAG, "nodes failed, using the saved ones: ${e.message}")
+            false
+        }
+        val choice = directory.around(area.center)
+        Log.i(TAG, "nodes=${choice.nodes.map { it.nodeId }} covering=${choice.covering} from_cloud=$cloudAnswered")
+        _state.update { it.copy(nodes = choice, cloudAnswered = cloudAnswered) }
+        return choice.nodes
+    }
+
+    private fun nodeFailed(node: EdgeNode, problem: ApiException) {
+        Log.w(TAG, "node=${node.nodeId} failed: ${problem.message}")
+        if (problem is ApiException.Unreachable) directory.unreachable(node)
+    }
+
+    private fun edge(node: EdgeNode) = EdgeApi(node.url, client, token = token)
 
     /**
      * Nobody knows where a gallery photo was taken, so it goes to the edge. With the test position it is compared
@@ -338,9 +375,9 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         searches[number] = viewModelScope.launch {
             val outcome = try {
                 edgeTurn.withLock { ask(number, photo, request) }
-            } catch (e: EdgeException) {
+            } catch (e: ApiException) {
                 Log.w(TAG, "search photo=$number request_id=${request.requestId} failed: ${e.message}")
-                val canRetry = e !is EdgeException.StillSearching && e !is EdgeException.Refused
+                val canRetry = e !is ApiException.StillSearching && e !is ApiException.Refused
                 EdgeSearch.Failed(e.text(), canRetry, e.nobodySearched)
             } catch (e: IOException) {
                 Log.e(TAG, "search photo=$number request_id=${request.requestId} cannot prepare the photo", e)
@@ -355,17 +392,33 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         val original = photo()
         val jpeg = withContext(Dispatchers.Default) { uploadJpeg(original) }
         val prepared = now()
-        val answer = edge.recognize(jpeg, request)
+        val node = nodeFor(request)
+        val answer = try {
+            edge(node).recognize(jpeg, request)
+        } catch (e: ApiException) {
+            nodeFailed(node, e)
+            throw e
+        }
         val end = now()
         Log.i(
             TAG,
-            "search photo=$number request_id=${request.requestId} mode=${request.mode.contractName} " +
+            "search photo=$number request_id=${request.requestId} node=${node.nodeId} mode=${request.mode.contractName} " +
                 "simulated_position=${request.area?.simulated ?: false} excluded=${request.excluded.size} " +
                 "upload_bytes=${jpeg.size} outcome=${answer.outcome::class.simpleName?.lowercase()} " +
                 "artwork=${answer.outcome.artwork?.artworkId} resolved_by=${answer.resolvedBy} mock=${answer.mock} " +
                 "prepare_ms=${(prepared - start).inWholeMilliseconds} answer_ms=${(end - prepared).inWholeMilliseconds}",
         )
         return EdgeSearch.Answered(answer, end - start)
+    }
+
+    /** Without a position the last edge that gave a catalogue is the most sensible one. */
+    private suspend fun nodeFor(request: SearchRequest): EdgeNode {
+        val node = if (request.area != null) {
+            directory.around(request.area.center).nodes.firstOrNull() ?: findNodes(request.area, force = false).firstOrNull()
+        } else {
+            _state.value.catalog?.let { directory.find(it.nodeId) }
+        }
+        return node ?: throw ApiException.NoNode()
     }
 
     private fun now(): Duration = SystemClock.elapsedRealtimeNanos().nanoseconds
@@ -439,16 +492,17 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         throw IOException("manca il modello, vedi mobile/README.md", e)
     }
 
-    private fun EdgeException.text(): String = when (this) {
-        is EdgeException.Unreachable -> "l'edge non risponde"
-        is EdgeException.TooSlow -> "l'edge ci mette troppo"
-        is EdgeException.NoToken -> "serve Internet per confermare il tuo accesso"
-        is EdgeException.Unauthorized -> "l'edge non accetta il tuo accesso"
-        is EdgeException.Unavailable -> "l'edge è occupato, riprova tra poco"
-        is EdgeException.CloudUnreachable -> "l'edge non conosce l'opera e non riesce a chiedere al cloud"
-        is EdgeException.StillSearching -> "il cloud non ha ancora finito"
-        is EdgeException.Refused -> "l'edge non accetta questa foto"
-        is EdgeException.InvalidAnswer -> "la risposta dell'edge non è valida"
+    private fun ApiException.text(): String = when (this) {
+        is ApiException.Unreachable -> "l'edge non risponde"
+        is ApiException.TooSlow -> "l'edge ci mette troppo"
+        is ApiException.NoToken -> "serve Internet per confermare il tuo accesso"
+        is ApiException.Unauthorized -> "l'edge non accetta il tuo accesso"
+        is ApiException.Unavailable -> "l'edge è occupato, riprova tra poco"
+        is ApiException.NoNode -> "non conosco nessun edge da usare"
+        is ApiException.CloudUnreachable -> "l'edge non conosce l'opera e non riesce a chiedere al cloud"
+        is ApiException.StillSearching -> "il cloud non ha ancora finito"
+        is ApiException.Refused -> "l'edge non accetta questa foto"
+        is ApiException.InvalidAnswer -> "la risposta dell'edge non è valida"
     }
 
     override fun onCleared() {
@@ -459,9 +513,6 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private companion object {
         const val TAG = "RecognitionTest"
         const val THUMBNAIL_PX = 400
-
-        /** The mock edge on the computer, see README. The app will get the address from `GET /v1/nodes`. */
-        const val TEST_EDGE_URL = "http://localhost:8000"
 
         const val TEST_PLACE_KEY = "test_place"
 

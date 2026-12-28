@@ -4,7 +4,7 @@ import it.artlens.mobile.catalog.ArtworkDto
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.catalog.NearbyCatalogDto
 import it.artlens.mobile.catalog.PointDto
-import it.artlens.mobile.catalog.contractJson
+import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.recognition.ArtworkVectors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

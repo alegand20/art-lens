@@ -1,8 +1,8 @@
 package it.artlens.mobile.testscreen
 
 import it.artlens.mobile.catalog.PointDto
-import it.artlens.mobile.catalog.contractJson
 import it.artlens.mobile.location.distanceM
+import it.artlens.mobile.network.contractJson
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

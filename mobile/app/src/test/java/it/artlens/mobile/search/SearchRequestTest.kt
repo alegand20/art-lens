@@ -1,8 +1,8 @@
 package it.artlens.mobile.search
 
 import it.artlens.mobile.catalog.PointDto
-import it.artlens.mobile.catalog.contractJson
 import it.artlens.mobile.location.SearchArea
+import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.recognition.CaptureMode
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject

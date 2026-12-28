@@ -2,6 +2,7 @@
 """MOCK edge node, to develop the app before the real one is ready. It only needs Python.
 
 It answers as in the API contract. It only logs whether a token is there: it never checks nor prints it. Its node_id is `mock-rome`.
+The app finds it through the mock cloud, tools/mock_cloud.py.
 
 - `GET /v1/artworks`: the catalogue of tools/mock_catalog.json.
 - `POST /v1/recognize`: it checks the request but never looks at the photo. The artworks in the answer are INVENTED.
@@ -13,6 +14,7 @@ It answers as in the API contract. It only logs whether a token is there: it nev
     python3 tools/mock_edge.py --max-artworks 1           it sends fewer artworks than the ones nearby, as in a museum
     python3 tools/mock_edge.py --status 503               always an error, also 401 and 429
     python3 tools/mock_edge.py --embedding-version other  catalogue made with another model
+    python3 tools/mock_edge.py --node mock-rome-2 --port 8001   a second node, see NODES of the mock cloud
 
 Then, with the phone connected: adb reverse tcp:8000 tcp:8000
 """
@@ -90,7 +92,7 @@ def distance_m(lat: float, lon: float, point: dict) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(half))
 
 
-def nearby(query: dict[str, list[str]], embedding_version: str, max_artworks: int) -> dict:
+def nearby(query: dict[str, list[str]], node_id: str, embedding_version: str, max_artworks: int) -> dict:
     """Raises KeyError or ValueError when a parameter is missing or wrong."""
     lat, lon = float(query["lat"][0]), float(query["lon"][0])
     radius_m, limit = float(query.get("radius_m", ["300"])[0]), int(query.get("limit", ["50"])[0])
@@ -99,7 +101,7 @@ def nearby(query: dict[str, list[str]], embedding_version: str, max_artworks: in
     found = sorted((distance_m(lat, lon, artwork["location"]), i) for i, artwork in enumerate(CATALOG["artworks"]))
     found = [CATALOG["artworks"][i] for distance, i in found if distance <= radius_m]
     return {
-        "node_id": "mock-rome",
+        "node_id": node_id,
         "catalog_version": 1,
         "embedding_version": embedding_version,
         "total_in_radius": len(found),
@@ -109,6 +111,7 @@ def nearby(query: dict[str, list[str]], embedding_version: str, max_artworks: in
 
 class Handler(BaseHTTPRequestHandler):
     status = 200
+    node_id = "mock-rome"
     embedding_version = CATALOG["embedding_version"]
     max_artworks = 50
     photo_case = "recognized"
@@ -122,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, {"status": "ok", "api_version": "v1"})
         elif url.path == "/v1/artworks":
             try:
-                self.answer(200, nearby(parse_qs(url.query), self.embedding_version, self.max_artworks))
+                self.answer(200, nearby(parse_qs(url.query), self.node_id, self.embedding_version, self.max_artworks))
             except (KeyError, ValueError):
                 self.fail(400)
         else:
@@ -206,16 +209,17 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description="MOCK edge node for the development of the app")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--node", default="mock-rome", choices=["mock-rome", "mock-rome-2", "mock-new-york"], help="its node_id")
     parser.add_argument("--status", type=int, choices=[401, 429, 503], help="always answer with this error")
     parser.add_argument("--photo", choices=PHOTO_CASES, default="recognized", help="answer to every photo")
     parser.add_argument("--photo-delay", type=float, default=0, metavar="SECONDS", help="wait before that answer")
     parser.add_argument("--embedding-version", default=CATALOG["embedding_version"])
     parser.add_argument("--max-artworks", type=int, default=50, metavar="N", help="artworks sent at most")
     args = parser.parse_args()
-    Handler.status = args.status or 200
+    Handler.status, Handler.node_id = args.status or 200, args.node
     Handler.embedding_version, Handler.max_artworks = args.embedding_version, args.max_artworks
     Handler.photo_case, Handler.photo_delay = args.photo, args.photo_delay
-    print(f"MOCK EDGE on http://localhost:{args.port}, {len(CATALOG['artworks'])} artworks. Ctrl+C to stop.", flush=True)
+    print(f"MOCK EDGE {args.node} on http://localhost:{args.port}, {len(CATALOG['artworks'])} artworks. Ctrl+C to stop.", flush=True)
     print(f"MOCK EDGE answers to the photos: {args.photo}, invented, after {args.photo_delay:g} s", flush=True)
     try:
         ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

@@ -1,8 +1,8 @@
 package it.artlens.mobile.testscreen
 
-import it.artlens.mobile.catalog.EdgeException
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.SearchArea
+import it.artlens.mobile.network.ApiException
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.search.ArtworkName
 import it.artlens.mobile.search.SearchRequest
@@ -23,10 +23,11 @@ class UnconfirmedProposalTest {
     fun `the phone proposes only when nobody searched`() {
         val cause = IOException()
         listOf(
-            EdgeException.Unreachable(cause), EdgeException.TooSlow(cause), EdgeException.NoToken(),
-            EdgeException.Unauthorized(), EdgeException.Unavailable(429), EdgeException.InvalidAnswer("test"),
+            ApiException.Unreachable(cause), ApiException.TooSlow(cause), ApiException.NoToken(),
+            ApiException.Unauthorized(), ApiException.Unavailable(429), ApiException.InvalidAnswer("test"),
+            ApiException.NoNode(),
         ).forEach { assertEquals(it.message, colosseum, result(failed(it)).unconfirmed) }
-        listOf(EdgeException.CloudUnreachable(), EdgeException.StillSearching())
+        listOf(ApiException.CloudUnreachable(), ApiException.StillSearching())
             .forEach { assertNull(it.message, result(failed(it)).unconfirmed) }
     }
 
@@ -52,9 +53,9 @@ class UnconfirmedProposalTest {
             .forEach { assertNull(result(offline, it).unconfirmed) }
     }
 
-    private val offline = failed(EdgeException.Unreachable(IOException()))
+    private val offline = failed(ApiException.Unreachable(IOException()))
 
-    private fun failed(e: EdgeException) = EdgeSearch.Failed("test", canRetry = true, e.nobodySearched)
+    private fun failed(e: ApiException) = EdgeSearch.Failed("test", canRetry = true, e.nobodySearched)
 
     private fun result(search: EdgeSearch?, reason: LocalDecision.Reason = LocalDecision.Reason.INCOMPLETE_LIST) = PhotoResult(
         number = 1,

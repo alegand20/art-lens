@@ -2,10 +2,6 @@ package it.artlens.mobile.catalog
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-
-/** Clients must ignore unknown fields (API contract). */
-val contractJson = Json { ignoreUnknownKeys = true }
 
 /** Answer of `GET /v1/artworks`, API contract 1.3. Only the fields that the app uses. */
 @Serializable

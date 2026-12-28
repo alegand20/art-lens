@@ -4,6 +4,9 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import it.artlens.mobile.network.ApiException
+import it.artlens.mobile.nodes.EdgeNode
+import it.artlens.mobile.nodes.NodeEntity
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
@@ -60,12 +63,23 @@ class CatalogDatabaseTest {
     fun aFailedDownloadLeavesTheOldCatalogue() {
         runBlocking { dao.replace(rows(version = 1, "a")) }
         // Nothing listens on port 1.
-        val repository = CatalogRepository(EdgeApi("http://localhost:1".toHttpUrl()), dao)
-        assertThrows(EdgeException.Unreachable::class.java) {
-            runBlocking { repository.refresh(PointDto(0.0, 0.0), radiusM = 300) }
+        val node = EdgeNode("off", PointDto(0.0, 0.0), radiusM = 1_000.0, "http://localhost:1".toHttpUrl())
+        val repository = CatalogRepository(dao) { EdgeApi(it.url) }
+        assertThrows(ApiException.Unreachable::class.java) {
+            runBlocking { repository.refresh(listOf(node), PointDto(0.0, 0.0), radiusM = 300) }
         }
         assertEquals(1L, runBlocking { dao.read()!!.catalog.catalogVersion })
     }
+
+    @Test
+    fun aNewListOfNodesReplacesTheOldOne() = runBlocking {
+        val nodes = database.nodes()
+        nodes.replace(listOf(node("a", 0), node("b", 1)))
+        nodes.replace(listOf(node("c", 1), node("b", 0)))
+        assertEquals(listOf("b", "c"), nodes.read().map { it.nodeId })
+    }
+
+    private fun node(id: String, order: Int) = NodeEntity(id, order, 0.0, 0.0, 1_000.0, "http://localhost:1")
 
     private fun rows(version: Long, vararg ids: String) = CatalogRows(
         CatalogEntity("synthetic", version, "synthetic", "2026-12-27T10:00:05Z", totalInRadius = 312),

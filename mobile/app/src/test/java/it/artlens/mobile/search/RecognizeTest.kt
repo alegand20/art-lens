@@ -1,7 +1,7 @@
 package it.artlens.mobile.search
 
 import it.artlens.mobile.catalog.EdgeApi
-import it.artlens.mobile.catalog.EdgeException
+import it.artlens.mobile.network.ApiException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -80,19 +80,19 @@ class RecognizeTest {
     @Test
     fun `errors are never an unknown artwork`() {
         listOf(
-            fixture("error_unauthorized", 401) to EdgeException.Unauthorized::class.java,
-            MockResponse(code = 400) to EdgeException.Refused::class.java,
-            MockResponse(code = 413) to EdgeException.Refused::class.java,
-            MockResponse(code = 429) to EdgeException.Unavailable::class.java,
+            fixture("error_unauthorized", 401) to ApiException.Unauthorized::class.java,
+            MockResponse(code = 400) to ApiException.Refused::class.java,
+            MockResponse(code = 413) to ApiException.Refused::class.java,
+            MockResponse(code = 429) to ApiException.Unavailable::class.java,
             MockResponse(code = 503, body = "{\"error\":{\"code\":\"unavailable\",\"message\":\"\"}}") to
-                EdgeException.Unavailable::class.java,
-            MockResponse(code = 503, body = "<html></html>") to EdgeException.Unavailable::class.java,
-            fixture("error_cloud_unavailable", 503) to EdgeException.CloudUnreachable::class.java,
-            fixture("error_cloud_timeout", 503) to EdgeException.StillSearching::class.java,
-            fixture("recognition_processing", 202) to EdgeException.StillSearching::class.java,
-            fixture("recognition_processing") to EdgeException.StillSearching::class.java,
-            MockResponse(code = 500) to EdgeException.InvalidAnswer::class.java,
-            MockResponse(body = "<html>login</html>") to EdgeException.InvalidAnswer::class.java,
+                ApiException.Unavailable::class.java,
+            MockResponse(code = 503, body = "<html></html>") to ApiException.Unavailable::class.java,
+            fixture("error_cloud_unavailable", 503) to ApiException.CloudUnreachable::class.java,
+            fixture("error_cloud_timeout", 503) to ApiException.StillSearching::class.java,
+            fixture("recognition_processing", 202) to ApiException.StillSearching::class.java,
+            fixture("recognition_processing") to ApiException.StillSearching::class.java,
+            MockResponse(code = 500) to ApiException.InvalidAnswer::class.java,
+            MockResponse(body = "<html>login</html>") to ApiException.InvalidAnswer::class.java,
         ).forEach { (response, expected) ->
             server.enqueue(response)
             assertThrows(expected) { send() }
@@ -110,20 +110,20 @@ class RecognizeTest {
             fixtureText("recognition_unknown").replace("\"unknown\"", "\"recognized\""),
         ).forEach { body ->
             server.enqueue(MockResponse(body = body))
-            assertThrows(EdgeException.InvalidAnswer::class.java) { send() }
+            assertThrows(ApiException.InvalidAnswer::class.java) { send() }
         }
         server.enqueue(MockResponse(body = good))
         val refused = request.copy(excluded = listOf(ArtworkName("wd:Q10285", "Colosseo")))
-        assertThrows(EdgeException.InvalidAnswer::class.java) { send(refused) }
+        assertThrows(ApiException.InvalidAnswer::class.java) { send(refused) }
     }
 
     @Test
     fun `a slow edge and a closed one are different problems`() {
         val api = EdgeApi(server.url("/"), recognizeTimeout = Duration.ofMillis(300))
         server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
-        assertThrows(EdgeException.TooSlow::class.java) { runBlocking { api.recognize(jpeg, request) } }
+        assertThrows(ApiException.TooSlow::class.java) { runBlocking { api.recognize(jpeg, request) } }
         server.close()
-        assertThrows(EdgeException.Unreachable::class.java) { runBlocking { api.recognize(jpeg, request) } }
+        assertThrows(ApiException.Unreachable::class.java) { runBlocking { api.recognize(jpeg, request) } }
     }
 
     @Test

@@ -1,6 +1,6 @@
 package it.artlens.mobile.search
 
-import it.artlens.mobile.catalog.EdgeException
+import it.artlens.mobile.network.ApiException
 
 /**
  * A finished search.
@@ -25,19 +25,19 @@ data class EdgeAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Bo
 
 /** Refuses an answer that is not about this request or that says more than it can prove. */
 fun RecognitionResultDto.toAnswer(request: SearchRequest, mock: Boolean): EdgeAnswer {
-    if (requestId != request.requestId) throw EdgeException.InvalidAnswer("Answer of another request")
-    if (status == "processing") throw EdgeException.StillSearching()
+    if (requestId != request.requestId) throw ApiException.InvalidAnswer("Answer of another request")
+    if (status == "processing") throw ApiException.StillSearching()
     if (artwork != null && request.excluded.any { it.artworkId == artwork.artworkId }) {
-        throw EdgeException.InvalidAnswer("The answer is an artwork refused by the user")
+        throw ApiException.InvalidAnswer("The answer is an artwork refused by the user")
     }
     val outcome = when (status) {
         "recognized" -> {
-            if (artwork?.verificationStatus != "verified") throw EdgeException.InvalidAnswer("Recognized without a verified card")
+            if (artwork?.verificationStatus != "verified") throw ApiException.InvalidAnswer("Recognized without a verified card")
             EdgeAnswer.Recognized(artwork)
         }
         "uncertain" -> EdgeAnswer.Uncertain(artwork)
         "unknown" -> EdgeAnswer.Unknown
-        else -> throw EdgeException.InvalidAnswer("Unknown status")
+        else -> throw ApiException.InvalidAnswer("Unknown status")
     }
-    return EdgeAnswer(outcome, resolvedBy ?: throw EdgeException.InvalidAnswer("Missing resolved_by"), mock)
+    return EdgeAnswer(outcome, resolvedBy ?: throw ApiException.InvalidAnswer("Missing resolved_by"), mock)
 }

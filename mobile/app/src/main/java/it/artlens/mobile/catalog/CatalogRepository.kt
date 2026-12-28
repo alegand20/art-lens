@@ -1,5 +1,8 @@
 package it.artlens.mobile.catalog
 
+import it.artlens.mobile.network.ApiException
+import it.artlens.mobile.network.contractJson
+import it.artlens.mobile.nodes.EdgeNode
 import it.artlens.mobile.recognition.ArtworkVectors
 import it.artlens.mobile.recognition.ImageEmbedder
 import java.time.Instant
@@ -27,16 +30,38 @@ class LocalCatalog(
 }
 
 /** The edge is the source, the database is a copy of the last downloaded area. */
-class CatalogRepository(private val api: EdgeApi, private val dao: CatalogDao) {
+class CatalogRepository(private val dao: CatalogDao, private val edge: (EdgeNode) -> EdgeApi) {
 
     /** Null until the first download. */
     suspend fun saved(): LocalCatalog? = dao.read()?.toLocalCatalog()
 
-    /** Replaces the saved catalogue. @throws EdgeException when it fails: the saved catalogue does not change. */
-    suspend fun refresh(position: PointDto, radiusM: Int): LocalCatalog {
-        val rows = api.nearbyArtworks(position, radiusM).toRows(downloadedAt = Instant.now())
-        dao.replace(rows)
-        return rows.toLocalCatalog()
+    /**
+     * Replaces the saved catalogue with the one of the first node that gives a good answer.
+     *
+     * @param onFailure called for every node that does not give one.
+     * @throws ApiException when all the nodes fail: the problem of the first one. The saved catalogue does not change.
+     */
+    suspend fun refresh(
+        nodes: List<EdgeNode>,
+        position: PointDto,
+        radiusM: Int,
+        onFailure: (EdgeNode, ApiException) -> Unit = { _, _ -> },
+    ): LocalCatalog {
+        var problem: ApiException? = null
+        for (node in nodes) {
+            val rows = try {
+                edge(node).nearbyArtworks(position, radiusM).toRows(downloadedAt = Instant.now())
+            } catch (e: ApiException) {
+                onFailure(node, e)
+                // The other nodes would refuse the same user.
+                if (e is ApiException.NoToken || e is ApiException.Unauthorized) throw e
+                problem = problem ?: e
+                continue
+            }
+            dao.replace(rows)
+            return rows.toLocalCatalog()
+        }
+        throw problem ?: ApiException.NoNode()
     }
 }
 
@@ -44,7 +69,7 @@ class CatalogRepository(private val api: EdgeApi, private val dao: CatalogDao) {
 fun NearbyCatalogDto.toRows(downloadedAt: Instant): CatalogRows {
     val comparable = embeddingVersion == ImageEmbedder.VERSION
     if (artworks.distinctBy { it.artworkId }.size != artworks.size) {
-        throw EdgeException.InvalidAnswer("The catalogue contains the same artwork twice")
+        throw ApiException.InvalidAnswer("The catalogue contains the same artwork twice")
     }
     return CatalogRows(
         CatalogEntity(nodeId, catalogVersion, embeddingVersion, downloadedAt.truncatedTo(ChronoUnit.SECONDS).toString(), totalInRadius),
@@ -62,7 +87,7 @@ fun NearbyCatalogDto.toRows(downloadedAt: Instant): CatalogRows {
 private fun ReferenceDto.vectorBytes(): ByteArray = try {
     EmbeddingCodec.bytesFromBase64(embeddingB64)
 } catch (e: IllegalArgumentException) {
-    throw EdgeException.InvalidAnswer("Wrong vector for image $imageId", e)
+    throw ApiException.InvalidAnswer("Wrong vector for image $imageId", e)
 }
 
 fun CatalogRows.toLocalCatalog() = LocalCatalog(

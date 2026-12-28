@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.camera.CameraScreen
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Temporary screen to try the recognition on photos of the camera or of the gallery. It will not be part of the final app. */
 @Composable
@@ -122,6 +123,7 @@ private fun Header(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
         PositionPanel(state, onTestPlace, onPermission)
+        NodeText(state)
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
         ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = !state.busy)
@@ -141,6 +143,26 @@ private fun PhotoButtons(enabled: Boolean, onShoot: () -> Unit, onPick: () -> Un
             ActionButton("Scegli foto", onPick, Modifier.weight(1f), main = true, enabled = enabled)
         }
     }
+}
+
+@Composable
+private fun NodeText(state: RecognitionTestUiState) {
+    // Only a cloud on the computer, reached with "adb reverse", has this address.
+    if (BuildConfig.CLOUD_URL.toHttpUrl().host == "localhost") {
+        Text("CLOUD FINTO, solo per le prove", color = MaterialTheme.colorScheme.error)
+    }
+    val choice = state.nodes ?: return
+    if (!state.cloudAnswered) {
+        Text("Il cloud non ha dato l'elenco degli edge" + if (choice.nodes.isEmpty()) "." else ": uso l'ultimo salvato.")
+    }
+    val names = choice.nodes.joinToString { it.nodeId }
+    Text(
+        when {
+            choice.nodes.isEmpty() -> "Nessun edge conosciuto"
+            choice.covering -> "Edge della zona: $names"
+            else -> "Nessun edge copre questa zona, uso il più vicino: $names"
+        },
+    )
 }
 
 @Composable

@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import it.artlens.mobile.nodes.NodeDao
+import it.artlens.mobile.nodes.NodeEntity
 
 /** The only row says where the saved catalogue comes from. */
 @Entity(tableName = "catalog")
@@ -97,7 +99,13 @@ abstract class CatalogDao {
     protected abstract suspend fun insertReferences(references: List<ReferenceEntity>)
 }
 
-@Database(entities = [CatalogEntity::class, ArtworkEntity::class, ReferenceEntity::class], version = 2, exportSchema = false)
+/** Copies of what the edge and the cloud have. */
+@Database(
+    entities = [CatalogEntity::class, ArtworkEntity::class, ReferenceEntity::class, NodeEntity::class],
+    version = 3,
+    exportSchema = false,
+)
 abstract class CatalogDatabase : RoomDatabase() {
     abstract fun catalog(): CatalogDao
+    abstract fun nodes(): NodeDao
 }

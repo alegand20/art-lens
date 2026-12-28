@@ -7,6 +7,9 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
+// The mock cloud on the computer. For another one: -PcloudUrl=https://...
+val cloudUrl: String = providers.gradleProperty("cloudUrl").getOrElse("http://localhost:8100")
+
 android {
     namespace = "it.artlens.mobile"
     compileSdk = 37
@@ -20,6 +23,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // OpenCV ships native code for four architectures. Phones and the emulator on Apple Silicon are arm64.
         ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("String", "CLOUD_URL", "\"$cloudUrl\"")
     }
 
     buildTypes {

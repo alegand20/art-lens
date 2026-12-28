@@ -27,13 +27,20 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:installDebug
 ```
 
-## Try the app with the mock edge
+## Try the app with the mocks
 
-The real edge is not ready yet. `tools/mock_edge.py` is a **mock**: it answers like the API contract, with the
+The app asks the cloud which edges exist, then it calls the edges. `tools/mock_cloud.py` is a **mock** of the cloud: it
+gives the addresses of the mock edges and spends no credits. The app shows "CLOUD FINTO" when the cloud is on the computer.
+
+The real edge does not accept the accounts of the app yet. `tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the
 vectors of 20 real artworks in Rome, but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the
 photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it.
 
-1. Start the mock on the computer:
+1. Start the two mocks on the computer, each in its own terminal:
+
+   ```bash
+   python3 tools/mock_cloud.py
+   ```
 
    ```bash
    python3 tools/mock_edge.py
@@ -42,11 +49,12 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
 2. Connect the phone by USB and let it reach the computer, again every time the cable is connected:
 
    ```bash
+   adb reverse tcp:8100 tcp:8100
    adb reverse tcp:8000 tcp:8000
    ```
 
 3. In the app turn on "Posizione finta" and choose a place: it downloads the artworks around it. Then take a photo or
-   choose some from the gallery. If the mock is stopped, the catalogue stays on the
+   choose some from the gallery. If the mock edge is stopped, the catalogue stays on the
    phone and the photos that need the edge show "Riprova".
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
@@ -54,6 +62,37 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
 `unauthorized`, `too_large`, `busy`, `unavailable`, `cloud_unavailable`, `cloud_timeout`, `other_request`, `not_json`.
 `--photo-delay 10` waits 10 seconds before it. `--max-artworks 1` sends only the closest artwork: with "Colosseo", where
 there are 2, the list is incomplete, as in a big museum.
+
+To try two edges in the same area, start the cloud with `--nodes mock-rome mock-rome-2` and a second edge with
+`--node mock-rome-2 --port 8001`, then `adb reverse tcp:8001 tcp:8001`. `mock-rome-2` is the more powerful one, so it comes
+first. `--status 503` and `--delay 12` make the mock cloud fail or answer late.
+
+Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
+`http` except towards `localhost` in the debug version.
+
+## How the edge is chosen
+
+The cloud advises, the app contacts the edges directly. The photos never pass through the cloud to be sorted.
+
+1. Before downloading the catalogue, the app calls `GET /v1/nodes` with its position rounded to three decimals, about
+   100 m. It asks again only after 10 minutes, after 1 km, when an edge was not reachable or with "Aggiorna catalogo".
+   These values are provisional.
+2. The cloud puts first the most powerful edge that covers the position. The app keeps this order.
+3. The list is saved in the Room database. The position is not.
+
+| Case | What the app does |
+|---|---|
+| The cloud is off, slow (over 10 seconds) or answers with an error | Uses the last saved list and says it |
+| No list was ever received | The phone still uses its saved catalogue. A photo to send asks for the list again |
+| An edge is off, busy, slow or answers badly to the catalogue request | Asks the next one that covers the area |
+| An edge was not reachable | For one minute it is tried after the others |
+| No edge covers the position | Uses only the closest one |
+| An edge has a wrong address, or is disabled | It is skipped |
+| "Dal vivo" off or no position | Uses the edge of the saved catalogue |
+| The edge refuses the token also after a new one | Stops: the other edges would refuse it too |
+
+For now a photo is sent to one edge only. If that one is off, "Riprova" uses the next one. The automatic change of edge
+and the direct call to the cloud come in the next step.
 
 ## How the catalogue works
 
@@ -65,7 +104,7 @@ there are 2, the list is incomplete, as in a big museum.
 - The edge sends at most the 50 closest artworks, but it also says how many there are (`total_in_radius`). When there are
   more, the list is incomplete: see "How the recognition works".
 
-Still missing: compass, choice of the node, direct calls to the cloud, history.
+Still missing: compass, photos sent to the next edge or to the cloud, address of the edge typed by hand, history.
 
 ## How a photo is sent to the edge
 
@@ -153,8 +192,8 @@ The position only selects the artworks to compare. It never proves which artwork
 
 The app cannot detect a photo of a photo: the user declares it with the switch, which is on every time the camera opens.
 
-The position comes from the Google location services, only while the app is open. It is kept in memory, sent only to the
-edge to ask for the nearby artworks, and never saved nor logged.
+The position comes from the Google location services, only while the app is open. It is kept in memory, never saved
+nor logged. The edge receives it to find the nearby artworks, the cloud only rounded to about 100 m to choose the edge.
 
 "Posizione finta" is **only for tests**. Screen and log declare it, and the gallery photos are compared as if they were
 taken there. The radius is the real one, 300 m, plus an invented error of 10 m:
@@ -202,10 +241,11 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 |---|---|---|
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
+| `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
-| `CatalogDatabaseTest` | Saving and replacing the catalogue | Phone or emulator |
+| `CatalogDatabaseTest` | Saving and replacing the catalogue and the list of the edges | Phone or emulator |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
@@ -236,10 +276,12 @@ Times measured on the emulator are not results.
 |---|---|
 | `app/src/main/.../recognition` | Model, ranking and acceptance rule. It stays in the final app |
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
+| `app/src/main/.../network` | Token, times and errors, the same for edge and cloud. It stays in the final app |
+| `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
 | `app/src/main/.../testscreen` | Temporary test screen |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |
-| `tools` | Mock edge and its catalogue, download of the references, export of the model |
+| `tools` | Mock cloud, mock edge and its catalogue, download of the references, export of the model |
