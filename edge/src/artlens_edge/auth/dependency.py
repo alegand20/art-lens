@@ -4,7 +4,8 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ..api.errors import ApiError
-from .verifier import InvalidToken, User
+from ..logs import log
+from .verifier import InvalidToken, KeysUnavailable, User
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -18,5 +19,8 @@ async def current_user(
         if credentials is None:
             raise InvalidToken("no bearer token")
         return await request.app.state.verifier.verify(credentials.credentials)
-    except InvalidToken:
+    except InvalidToken as error:
+        log("token_refused", reason=str(error))
         raise ApiError("unauthorized", "Missing, invalid or expired token") from None
+    except KeysUnavailable:
+        raise ApiError("unavailable", "The node cannot check the tokens now") from None

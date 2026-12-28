@@ -1,9 +1,11 @@
-# Direct: fastapi, httpx2 (requests to the cloud), numpy, onnxruntime (embeddings of the phone),
-# opencv-python-headless (images), uvicorn. The others are their dependencies, pinned too.
+# Direct: cryptography and pyjwt (user tokens), fastapi, httpx2 (requests to the cloud), numpy, onnxruntime
+# (embeddings of the phone), opencv-python-headless (images), uvicorn. The others are their dependencies, pinned too.
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
+cffi==2.1.1
 click==8.5.1
+cryptography==51.0.1
 fastapi==0.169.0
 flatbuffers==26.12.11
 h11==0.16.0
@@ -16,8 +18,10 @@ opencv-python-headless==4.14.0.94
 opentelemetry-api==1.46.2
 packaging==26.4
 protobuf==7.37.1
+pycparser==3.12
 pydantic==2.14.4
 pydantic-core==2.50.5
+pyjwt==2.15.1
 starlette==1.11.2
 truststore==0.10.5
 typing-extensions==4.16.0

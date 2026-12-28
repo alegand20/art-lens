@@ -22,13 +22,15 @@ from .requests import RequestLog
 @contextlib.asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Everything slow happens in the background: the node answers at once, also if only to say `unavailable`."""
-    task = asyncio.create_task(_run(app))
+    tasks = [asyncio.create_task(app.state.verifier.run()), asyncio.create_task(_run(app))]
     try:
         yield
     finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         if app.state.node is not None:
             await app.state.node.cloud.close()
 
@@ -66,7 +68,7 @@ def create_app(
     app = FastAPI(title="Art Lens edge", openapi_url=None, docs_url=None, redoc_url=None, lifespan=_lifespan)
     app.state.settings = settings
     app.state.on_failure = on_failure
-    app.state.verifier = create_verifier(settings.auth_mode)
+    app.state.verifier = create_verifier(settings)
     app.state.node = open_node(settings, models) if models else None
     add_error_handlers(app)
     app.add_middleware(RequestLog)

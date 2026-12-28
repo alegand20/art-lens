@@ -33,6 +33,7 @@ def test_missing_value_is_named(env, name, value):
         ("NODE_RADIUS_M", "0"), ("NODE_RADIUS_M", "inf"), ("NODE_RADIUS_M", "far"),
         ("NODE_BASE_URL", "edge.example.org"),
         ("CLOUD_URL", "https://user:node-secret@cloud.example.org"), ("AUTH_MODE", "none"), ("LOG_LEVEL", "loud"),
+        ("FIREBASE_PROJECT_ID", "https://example.org"), ("FIREBASE_PROJECT_ID", '"my-project"'),
     ],
 )  # fmt: skip
 def test_wrong_value_is_named_but_not_shown(env, name, value):
@@ -45,12 +46,19 @@ def test_wrong_value_is_named_but_not_shown(env, name, value):
 def test_all_problems_are_reported_together(env):
     del env["NODE_ID"], env["NODE_TOKEN"]
     with pytest.raises(ConfigError) as error:
-        load_settings(env)
-    assert str(error.value).splitlines() == ["NODE_ID: missing", "NODE_TOKEN: missing"]
+        load_settings(env | {"AUTH_MODE": "firebase"})
+    assert str(error.value).splitlines() == ["NODE_ID: missing", "NODE_TOKEN: missing", "FIREBASE_PROJECT_ID: missing"]
+
+
+def test_only_firebase_needs_a_project(env):
+    assert load_settings(env).firebase_project_id is None
+    settings = load_settings(env | {"AUTH_MODE": "firebase", "FIREBASE_PROJECT_ID": "my-project-1"})
+    assert settings.firebase_project_id == "my-project-1"
 
 
 @pytest.mark.parametrize(
-    ("change", "expected"), [({"NODE_LAT": ""}, "NODE_LAT: missing"), ({"AUTH_MODE": "firebase"}, "not available yet")]
+    ("change", "expected"),
+    [({"NODE_LAT": ""}, "NODE_LAT: missing"), ({"AUTH_MODE": "firebase"}, "FIREBASE_PROJECT_ID: missing")],
 )
 def test_the_process_stops_with_a_clear_message(env, change, expected):
     result = subprocess.run(

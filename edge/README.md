@@ -5,7 +5,7 @@ The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
 artworks with their embeddings. It recognizes the photos of the artworks in its catalogue and sends the others to the
-cloud. So far it has been tried only with the mock cloud. The real check of the user tokens is not available yet.
+cloud, and accepts only the users of the app. So far it has been tried only with the mock cloud.
 
 ## Start
 
@@ -32,7 +32,7 @@ If a value is missing or wrong, the node stops and says which one.
 
 | Request | Answer |
 |---|---|
-| `GET /v1/health` | The node is ready; 503 while the models are loading. The only one without a user token |
+| `GET /v1/health` | The node is ready; 503 while the models are loading or without the keys of Google. The only one without a user token |
 | `POST /v1/recognize` | The artwork in a photo |
 | `GET /v1/artworks?lat=..&lon=..` | Nearby artworks from the closest, with the embeddings for the phone |
 | `GET /v1/references/{image_id}/thumbnail` | Small JPEG preview |
@@ -116,9 +116,9 @@ Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavail
 
 ## Mock cloud
 
-It implements registration, synchronization, images and recognition as in the contract, and forgets everything when it
-restarts. It does not look at the photos: it gives all of them the chosen answer, at the beginning `unknown`. Its page
-<http://localhost:9000/docs> can be used to try these requests:
+It implements registration, list of the nodes, synchronization, images and recognition as in the contract, and forgets
+everything when it restarts. It accepts any token. It does not look at the photos: it gives all of them the chosen
+answer, at the beginning `unknown`. Its page <http://localhost:9000/docs> can be used to try these requests:
 
 | Request | Effect |
 |---|---|
@@ -138,9 +138,24 @@ To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and
 Everything comes from `.env`: nothing about a node is written in the code. [`.env.example`](.env.example)
 explains the usual ones; [`config.py`](src/artlens_edge/config.py) has them all. `.env` contains the secret of the node and is never committed.
 
-By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`).
+By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`). The app finds the node at `NODE_BASE_URL`,
+which must be an address that the phone can open: from the Android emulator this computer is `http://10.0.2.2:8000`.
 
-`AUTH_MODE=test` accepts tokens such as `test-alice` without any check. Use it only for development.
+## Users
+
+With `AUTH_MODE=firebase` the node accepts only the tokens that the app gets from Firebase after the sign-in. It needs
+`FIREBASE_PROJECT_ID`, the `project_id` in the `google-services.json` of the app, and no secret.
+
+- The signature must be of Google; the token must be of that project and not expired. Otherwise the answer is 401, and
+  `token_refused` in the logs says why, without the token.
+- The public keys of Google are downloaded at the start, and again when they expire. If Internet is missing the old ones
+  stay in use. Without any key the node cannot check anybody: it answers 503, and the app tries another node.
+- The clock of the computer can be wrong by one minute at most.
+
+In the logs: `user_keys_updated`, `user_keys_failed`, `token_refused`.
+
+`AUTH_MODE=test` accepts tokens such as `test-alice` without any check. Use it only for development, as in the examples
+of this page: at the start the logs say `test_authentication_enabled`.
 
 ## Tests
 
@@ -150,7 +165,8 @@ docker compose run --rm --build test
 
 Those of the real model are skipped if its weights are missing, and those of the graphics card if there is no card.
 The tests compare the answers with the contract. Those of the synchronization and of the photos for the cloud use the
-mock cloud on a real local port, including interrupted downloads, a slow cloud and a cloud that is switched off.
+mock cloud on a real local port, including interrupted downloads, a slow cloud and a cloud that is switched off. Those of
+the user tokens sign them with their own keys, so they need neither Internet nor a real user.
 
 ## Logs
 

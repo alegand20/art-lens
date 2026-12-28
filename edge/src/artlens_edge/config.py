@@ -5,7 +5,19 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, AnyHttpUrl, BaseModel, ConfigDict, Field, SecretStr, TypeAdapter, ValidationError
+from pydantic import (
+    AfterValidator,
+    AnyHttpUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    TypeAdapter,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
 
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
@@ -47,11 +59,14 @@ class Settings(BaseModel):
     cloud_url: BaseUrl = Field(alias="CLOUD_URL")
     # No default: the test mode must always be a visible choice.
     auth_mode: Literal["test", "firebase"] = Field(alias="AUTH_MODE")
+    firebase_project_id: str | None = Field(
+        alias="FIREBASE_PROJECT_ID", default=None, pattern=r"^[a-z0-9-]+\z", validate_default=True
+    )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(alias="LOG_LEVEL", default="INFO")
     sync_interval_s: float = Field(alias="SYNC_INTERVAL_S", default=30, gt=0, allow_inf_nan=False)
     # Longest wait for the cloud to recognize a photo. The app waits 50 s for the edge.
     cloud_timeout_s: float = Field(alias="CLOUD_TIMEOUT_S", default=40, gt=0, allow_inf_nan=False)
-    # Recognition on the edge. The thresholds are provisional, see README.md.
+    # Recognition on the edge. The values are explained in README.md.
     edge_model: Literal["megaloc-322"] = Field(alias="EDGE_MODEL", default="megaloc-322")
     device: Literal["auto", "gpu", "cpu"] = Field(alias="DEVICE", default="auto")
     gpu_min_free_mb: int = Field(alias="GPU_MIN_FREE_MB", default=4000, ge=0)
@@ -74,6 +89,13 @@ class Settings(BaseModel):
     data_dir: Path = Field(alias="DATA_DIR", default=Path("/data"))
     models_dir: Path = Field(alias="MODELS_DIR", default=Path("/models"))
 
+    @field_validator("firebase_project_id")
+    @classmethod
+    def _needed_by_firebase(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is None and info.data.get("auth_mode") == "firebase":
+            raise PydanticCustomError("missing", "missing")
+        return value
+
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Read the settings. An empty variable counts as missing."""
@@ -84,6 +106,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     except ValidationError as error:
         problems = []
         for item in error.errors(include_input=False, include_url=False, include_context=False):
-            name = str(item["loc"][0])
+            # A missing optional value has the name of the field, which is the same in lowercase.
+            name = str(item["loc"][0]).upper()
             problems.append(f"{name}: {'missing' if item['type'] == 'missing' else item['msg']}")
         raise ConfigError("\n".join(problems)) from None
