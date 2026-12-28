@@ -17,7 +17,7 @@ STATUS_BY_CODE = {
 }
 
 # Errors raised by the framework, for example an unknown path.
-_CODE_BY_STATUS = {401: "unauthorized", 404: "not_found", 413: "image_too_large", 429: "busy"}
+_CODE_BY_STATUS = {401: "unauthorized", 403: "forbidden", 404: "not_found", 413: "image_too_large", 429: "busy"}
 
 
 class ApiError(Exception):

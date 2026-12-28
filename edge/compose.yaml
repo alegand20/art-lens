@@ -11,6 +11,22 @@ services:
     ports:
       # Only this computer can reach the node, unless EDGE_BIND says otherwise.
       - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8000}:8000"
+    volumes:
+      # Local catalogue. It survives restarts; `docker compose down --volumes` deletes it.
+      - data:/data
+
+  # docker compose --profile mock up --build
+  mock-cloud:
+    profiles: [mock]
+    build: { context: ., target: mock-cloud }
+    image: artlens-mock-cloud
+    init: true
+    ports:
+      - "127.0.0.1:${MOCK_CLOUD_PORT:-9000}:9000"
+    volumes:
+      - "${MOCK_CATALOG:-./mock_cloud/sample}:/catalog:ro"
+    environment:
+      MOCK_CATALOG_DIR: /catalog
 
   # docker compose run --rm --build test
   test:
@@ -22,3 +38,6 @@ services:
       - ../contracts:/contracts:ro
     environment:
       CONTRACTS_DIR: /contracts
+
+volumes:
+  data:

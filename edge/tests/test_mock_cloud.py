@@ -1,0 +1,97 @@
+"""The mock must follow the contract, otherwise the tests of the synchronization prove nothing."""
+
+from hashlib import sha256
+
+import pytest
+from contract import check_error, check_response
+from fastapi.testclient import TestClient
+from mock_server import SAMPLE
+
+from mock_cloud.app import create_app
+from mock_cloud.state import MockCloud, Point, distance_m
+
+ARENA = "art:11111111-1111-4111-8111-111111111111"
+ROME = {"center": {"lat": 41.8902, "lon": 12.4922}, "radius_m": 10000, "base_url": "https://a.example.org", "compute_level": 1}
+NODE, SYNC, ASSET = "/v1/nodes/{node_id}", "/v1/nodes/{node_id}/sync", "/v1/assets/{image_id}"
+
+
+@pytest.fixture
+def cloud() -> TestClient:
+    return TestClient(create_app(MockCloud(SAMPLE)), headers={"Authorization": "Bearer node-secret"})
+
+
+def sync(cloud, node_id="rome", version=None):
+    response = cloud.post(f"/v1/nodes/{node_id}/sync", json={"applied_version": version})
+    check_response("post", SYNC, response)
+    return response
+
+
+def test_registration_and_catalogue_of_the_area(cloud):
+    check_error(sync(cloud), 404, "not_found")
+    response = cloud.put("/v1/nodes/rome", json=ROME)
+    check_response("put", NODE, response)
+    assert response.status_code == 204
+
+    answer = sync(cloud).json()
+    assert (answer["catalog_version"], answer["unchanged"]) == (1, False)
+    assert [card["name"] for card in answer["artworks"]] == [
+        "Sample arena (Rome)", "Sample fountain (Rome)", "Sample temple (Rome)",
+    ]  # fmt: skip
+    for card in answer["artworks"]:
+        for reference in card["references"]:
+            image = cloud.get(reference["asset_path"])
+            check_response("get", ASSET, image)
+            assert sha256(image.content).hexdigest() == reference["sha256"]
+
+    # Registering again changes nothing.
+    cloud.put("/v1/nodes/rome", json=ROME)
+    assert sync(cloud, version=1).json() | {"node_id": ""} == {
+        "node_id": "", "catalog_version": 1, "unchanged": True, "artworks": [],
+    }  # fmt: skip
+
+
+def test_the_version_grows_only_when_the_node_is_affected(cloud):
+    cloud.put("/v1/nodes/rome", json=ROME)
+    cloud.put("/v1/nodes/ocean", json=ROME | {"center": {"lat": 0, "lon": 0}})
+    empty = sync(cloud, "ocean").json()
+    assert (empty["catalog_version"], empty["unchanged"], empty["artworks"]) == (0, False, [])
+    assert sync(cloud).json()["catalog_version"] == 1
+
+    assert cloud.delete(f"/mock/artworks/{ARENA}").status_code == 204
+    changed = sync(cloud, version=1).json()
+    assert (changed["catalog_version"], len(changed["artworks"])) == (2, 2)
+    assert cloud.put(f"/mock/artworks/{ARENA}").status_code == 204
+    assert len(sync(cloud, version=2).json()["artworks"]) == 3
+    assert sync(cloud, "ocean").json()["catalog_version"] == 0
+    check_error(cloud.delete("/mock/artworks/unknown"), 404, "not_found")
+
+
+def test_two_nodes_in_the_same_area_get_the_same_artworks(cloud):
+    cloud.put("/v1/nodes/rome-b", json=ROME)
+    cloud.put("/v1/nodes/rome-a", json=ROME)
+    first, second = sync(cloud, "rome-a").json(), sync(cloud, "rome-b").json()
+    assert first["artworks"] == second["artworks"]
+    assert {card["node_id"] for card in first["artworks"]} == {"rome-a"}
+
+
+def test_errors_follow_the_contract(cloud):
+    no_token = TestClient(cloud.app).put("/v1/nodes/rome", json=ROME)
+    check_error(no_token, 401, "unauthorized")
+    response = cloud.put("/v1/nodes/rome", json=ROME | {"compute_level": 0})
+    check_error(response, 400, "invalid_request")
+    check_error(cloud.get("/v1/assets/unknown"), 404, "not_found")
+
+    cloud.put("/mock/faults", json={"register_status": 403, "sync_status": 503, "asset_status": 503})
+    check_error(cloud.put("/v1/nodes/rome", json=ROME), 403, "forbidden")
+    check_error(sync(cloud), 503, "unavailable")
+    check_error(cloud.get("/v1/assets/arena-01"), 503, "unavailable")
+    cloud.put("/mock/faults", json={})
+    assert cloud.get("/v1/assets/arena-01").status_code == 200
+    assert cloud.get("/mock/state").json()["nodes"] == {}
+
+
+def test_distance():
+    rome, paris = Point(lat=41.8902, lon=12.4922), Point(lat=48.8584, lon=2.2945)
+    assert distance_m(rome, rome) == 0
+    assert distance_m(rome, paris) == pytest.approx(1_108_000, rel=0.01)
+    assert distance_m(rome, Point(lat=41.8912, lon=12.4922)) == pytest.approx(111.2, abs=0.1)
