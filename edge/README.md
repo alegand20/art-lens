@@ -49,9 +49,9 @@ computes them on the processor when an image arrives, before the new catalogue i
 ## Recognition
 
 1. The node reads the JPEG photo (at most 5 MB) and its metadata. The photo stays in memory and is never saved.
-2. It chooses the candidates. With `on_site` they are the artworks within 300 m plus the error of the GPS, up to
-   100 m more; with `image_only`, or without a position, the whole catalogue. The artworks in `excluded_ids` are out.
-   The compass is not used: near a monument it is often wrong by tens of degrees.
+2. It chooses the candidates. With `on_site` they are the artworks within 1000 m (`SEARCH_RADIUS_M`) plus the error of
+   the GPS, up to 100 m more; with `image_only`, or without a position, the whole catalogue. The artworks in
+   `excluded_ids` are out. The compass is not used: near a monument it is often wrong by tens of degrees.
 3. [MegaLoc](https://github.com/gmberton/MegaLoc) turns the photo into 8448 numbers, which are compared with those of
    every reference image. For every artwork the most similar image counts.
 4. The similarity becomes a score, `(similarity - SIMILARITY_MEAN) / SIMILARITY_DEVIATION`.
@@ -62,8 +62,10 @@ computes them on the processor when an image arrives, before the new catalogue i
 6. If the best score reaches the threshold, that artwork is the answer. The score is not a probability.
 
 There is one threshold for each method: `MIN_SCORE_LIGHTGLUE`, `MIN_SCORE_SIFT`, and `MIN_SCORE` without the second
-look. They are provisional: they come from trials with 2,843 photos of statues, paintings and monuments, with at most 5
-wrong answers out of 100 when the artwork is not in the catalogue. All these values must be the same on every node.
+look. They come from 1,721 photos of statues, paintings and monuments: about 5 wrong answers out of 100 when the
+artwork is not in the catalogue. Then they were tried on 110 new photos taken by us or with Android phones, almost all
+of monuments and statues: no wrong answer, and with LightGlue 37 of the 58 photos of artworks in the catalogue were
+recognized. The other photos go to the cloud. All these values must be the same on every node.
 
 One photo at a time is analysed. When `MAX_PENDING` photos are already waiting the node answers 429 `busy` at once,
 and the app tries another node.

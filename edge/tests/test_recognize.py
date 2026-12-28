@@ -145,9 +145,9 @@ def test_with_the_same_score_the_answer_is_always_the_same(look_like, post):
 @pytest.mark.parametrize(
     ("metres", "accuracy_m", "expected"),
     [
-        (299, 0, TEMPLE), (301, 0, None), (339, 40, TEMPLE), (341, 40, None),
+        (999, 0, TEMPLE), (1001, 0, None), (1039, 40, TEMPLE), (1041, 40, None),
         # The error of the GPS adds at most 100 m, also when it is unknown.
-        (399, 100, TEMPLE), (399, 5000, TEMPLE), (401, 5000, None), (399, None, TEMPLE), (401, None, None),
+        (1099, 100, TEMPLE), (1099, 5000, TEMPLE), (1101, 5000, None), (1099, None, TEMPLE), (1101, None, None),
     ],
 )  # fmt: skip
 def test_only_the_artworks_near_the_photo(look_like, post, cards, metres, accuracy_m, expected):

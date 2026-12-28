@@ -55,7 +55,8 @@ class Settings(BaseModel):
     edge_model: Literal["megaloc-322"] = Field(alias="EDGE_MODEL", default="megaloc-322")
     device: Literal["auto", "gpu", "cpu"] = Field(alias="DEVICE", default="auto")
     gpu_min_free_mb: int = Field(alias="GPU_MIN_FREE_MB", default=4000, ge=0)
-    search_radius_m: float = Field(alias="SEARCH_RADIUS_M", default=300, gt=0, allow_inf_nan=False)
+    # Big monuments are photographed from far away, and a wider search did not bring more wrong answers.
+    search_radius_m: float = Field(alias="SEARCH_RADIUS_M", default=1000, gt=0, allow_inf_nan=False)
     max_gps_error_m: float = Field(alias="MAX_GPS_ERROR_M", default=100, ge=0, allow_inf_nan=False)
     # Similarity between images of different artworks. It gives the score a scale that does not depend on the model.
     similarity_mean: float = Field(alias="SIMILARITY_MEAN", default=0.0463, allow_inf_nan=False)
