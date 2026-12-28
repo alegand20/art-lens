@@ -114,6 +114,22 @@ class MockCloud:
         else:
             self.nodes[node_id] = Node(registration)
 
+    def list_nodes(self, place: Point | None) -> list[dict[str, Any]]:
+        """In the order of the contract: first the nodes that cover the place, by power and distance, then the others."""
+
+        def preference(item: tuple[str, Node]) -> tuple[bool, int, float]:
+            area = item[1].registration
+            distance = distance_m(area.center, place)
+            covers = distance <= area.radius_m
+            return not covers, -area.compute_level if covers else 0, distance
+
+        nodes = list(self.nodes.items()) if place is None else sorted(self.nodes.items(), key=preference)
+        return [
+            {"node_id": node_id, "last_seen": node.last_seen, "enabled": True}
+            | node.registration.model_dump(exclude={"compute_level"})
+            for node_id, node in nodes
+        ]
+
     def sync(self, node_id: str, applied_version: int | None) -> dict[str, Any]:
         node = self.nodes[node_id]
         node.applied_version = applied_version

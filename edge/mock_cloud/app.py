@@ -1,11 +1,11 @@
-"""HTTP interface: the part of the contract used by the edge, plus `/mock/...` to control the mock."""
+"""HTTP interface: the part of the contract used with the edge, plus `/mock/...` to control the mock."""
 
 import asyncio
 import time
 from hashlib import sha256
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -13,11 +13,11 @@ from pydantic import BaseModel, Field
 from artlens_edge.api.errors import add_error_handlers
 from artlens_edge.api.upload import read_recognition_request
 
-from .state import Faults, MockCloud, Outcome, ReceivedPhoto, Registration
+from .state import Faults, MockCloud, Outcome, Point, ReceivedPhoto, Registration
 
-# Any token is fine, but the node must send one.
-_node_token = Depends(HTTPBearer())
-UserToken = Annotated[HTTPAuthorizationCredentials, _node_token]
+# Any token is fine, but there must be one.
+_any_token = Depends(HTTPBearer())
+UserToken = Annotated[HTTPAuthorizationCredentials, _any_token]
 
 
 class SyncRequest(BaseModel):
@@ -45,19 +45,28 @@ def create_app(cloud: MockCloud) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "api_version": "v1"}
 
-    @app.put("/v1/nodes/{node_id}", status_code=204, dependencies=[_node_token])
+    @app.get("/v1/nodes", dependencies=[_any_token])
+    async def list_nodes(
+        lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
+        lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
+    ) -> dict[str, Any]:
+        if (lat is None) != (lon is None):
+            raise HTTPException(400, "lat and lon: send both or none")
+        return {"nodes": cloud.list_nodes(None if lat is None else Point(lat=lat, lon=lon))}
+
+    @app.put("/v1/nodes/{node_id}", status_code=204, dependencies=[_any_token])
     async def register_node(node_id: str, body: Registration) -> None:
         await simulate(cloud.faults.register_status)
         cloud.register(node_id, body)
 
-    @app.post("/v1/nodes/{node_id}/sync", dependencies=[_node_token])
+    @app.post("/v1/nodes/{node_id}/sync", dependencies=[_any_token])
     async def sync_node(node_id: str, body: SyncRequest) -> dict[str, Any]:
         await simulate(cloud.faults.sync_status)
         if node_id not in cloud.nodes:
             raise HTTPException(404, "Unknown node")
         return cloud.sync(node_id, body.applied_version)
 
-    @app.get("/v1/assets/{image_id}", dependencies=[_node_token])
+    @app.get("/v1/assets/{image_id}", dependencies=[_any_token])
     async def get_asset(image_id: str) -> Response:
         await simulate(cloud.faults.asset_status)
         if image_id not in cloud.images:
