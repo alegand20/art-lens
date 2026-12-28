@@ -50,6 +50,19 @@ class RecognizeTest {
     }
 
     @Test
+    fun `after a refused token the photo keeps its request_id`() {
+        server.enqueue(fixture("error_unauthorized", 401))
+        server.enqueue(fixture("recognition_recognized"))
+        val api = EdgeApi(server.url("/"), token = { refresh -> if (refresh) "new" else "old" })
+        assertTrue(runBlocking { api.recognize(jpeg, request) }.outcome is EdgeAnswer.Recognized)
+        repeat(2) {
+            val body = server.takeRequest().body!!.toByteArray().toString(Charsets.ISO_8859_1)
+            assertTrue(body.contains("\"request_id\":\"${request.requestId}\""))
+            assertTrue(body.contains("\r\n\r\n" + jpeg.toString(Charsets.ISO_8859_1) + "\r\n"))
+        }
+    }
+
+    @Test
     fun `the three outcomes stay different`() {
         server.enqueue(fixture("recognition_recognized"))
         val recognized = send()

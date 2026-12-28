@@ -1,4 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Art Lens</string>
+    <string name="app_name" translatable="false">Art Lens</string>
+    <string name="login_intro">Sign in to recognize artworks.</string>
+    <string name="login_register_intro">Create an account with your email.</string>
+    <string name="login_simulated">SIMULATED ACCOUNTS, only for tests</string>
+    <string name="login_email">Email</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_rule">At least 6 characters</string>
+    <string name="login_show">Show</string>
+    <string name="login_hide">Hide</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_register">Create account</string>
+    <string name="login_wait">Please wait…</string>
+    <string name="login_new_account">I am new here</string>
+    <string name="login_have_account">I already have an account</string>
+    <string name="login_forgot">Forgot password</string>
+    <string name="login_reset_sent">If this email has an account, you will receive a message to choose a new password. Check the spam folder too.</string>
+    <string name="login_problem_credentials">Wrong email or password.</string>
+    <string name="login_problem_email">Write a valid email.</string>
+    <string name="login_problem_password">This password is too weak: use at least 6 characters.</string>
+    <string name="login_problem_in_use">This email already has an account. Tap \"I already have an account\".</string>
+    <string name="login_problem_disabled">This account has been disabled.</string>
+    <string name="login_problem_offline">No connection. Internet is needed to sign in: check it and try again.</string>
+    <string name="login_problem_too_many">Too many attempts. Wait a few minutes.</string>
+    <string name="login_problem_not_enabled">Access with email and password is not enabled in the Firebase project.</string>
+    <string name="login_problem_other">Something went wrong. Try again.</string>
 </resources>

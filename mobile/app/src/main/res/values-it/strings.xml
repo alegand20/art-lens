@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="login_intro">Accedi per riconoscere le opere.</string>
+    <string name="login_register_intro">Crea un account con la tua email.</string>
+    <string name="login_simulated">ACCOUNT SIMULATI, solo per le prove</string>
+    <string name="login_email">Email</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_rule">Almeno 6 caratteri</string>
+    <string name="login_show">Mostra</string>
+    <string name="login_hide">Nascondi</string>
+    <string name="login_sign_in">Accedi</string>
+    <string name="login_register">Crea account</string>
+    <string name="login_wait">Attendi…</string>
+    <string name="login_new_account">Non ho un account</string>
+    <string name="login_have_account">Ho già un account</string>
+    <string name="login_forgot">Password dimenticata</string>
+    <string name="login_reset_sent">Se questa email ha un account, riceverai un messaggio per scegliere una nuova password. Controlla anche lo spam.</string>
+    <string name="login_problem_credentials">Email o password sbagliata.</string>
+    <string name="login_problem_email">Scrivi un\'email valida.</string>
+    <string name="login_problem_password">Questa password è troppo debole: usa almeno 6 caratteri.</string>
+    <string name="login_problem_in_use">Questa email ha già un account. Tocca \"Ho già un account\".</string>
+    <string name="login_problem_disabled">Questo account è stato disattivato.</string>
+    <string name="login_problem_offline">Nessuna connessione. Per accedere serve Internet: controlla e riprova.</string>
+    <string name="login_problem_too_many">Troppi tentativi. Aspetta qualche minuto.</string>
+    <string name="login_problem_not_enabled">L\'accesso con email e password non è attivo nel progetto Firebase.</string>
+    <string name="login_problem_other">Qualcosa non ha funzionato. Riprova.</string>
+</resources>

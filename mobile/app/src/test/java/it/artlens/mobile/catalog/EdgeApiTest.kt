@@ -44,6 +44,32 @@ class EdgeApiTest {
     }
 
     @Test
+    fun `a refused token is renewed once and the same request is sent again`() {
+        server.enqueue(MockResponse(code = 401))
+        server.enqueue(MockResponse(body = fixture))
+        val api = EdgeApi(server.url("/"), token = { refresh -> if (refresh) "new" else "old" })
+        assertEquals(2, runBlocking { api.nearbyArtworks(position, 300) }.artworks.size)
+        val (first, second) = server.takeRequest() to server.takeRequest()
+        assertEquals(first.url, second.url)
+        assertEquals(listOf("Bearer old"), first.headers.values("Authorization"))
+        assertEquals(listOf("Bearer new"), second.headers.values("Authorization"))
+    }
+
+    @Test
+    fun `a new token refused again is an error, without other attempts`() {
+        repeat(3) { server.enqueue(MockResponse(code = 401)) }
+        assertThrows(EdgeException.Unauthorized::class.java) { call(token = "test-token") }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `nothing is sent when the token is not available`() {
+        val api = EdgeApi(server.url("/"), token = { throw EdgeException.NoToken() })
+        assertThrows(EdgeException.NoToken::class.java) { runBlocking { api.nearbyArtworks(position, 300) } }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `every error has its own meaning`() {
         listOf(
             MockResponse(code = 401) to EdgeException.Unauthorized::class.java,

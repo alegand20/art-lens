@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    // It reads google-services.json, which is not in Git: see README.
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -20,7 +22,16 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    buildFeatures { compose = true }
+    buildTypes {
+        // Accounts of the Firebase simulator on the computer, see README. A release never uses them.
+        debug { buildConfigField("boolean", "SIMULATED_ACCOUNTS", "${project.hasProperty("simulatedAccounts")}") }
+        release { buildConfigField("boolean", "SIMULATED_ACCOUNTS", "false") }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     // The model is already compact: compressing it would only make the first start slower.
     androidResources { noCompress += "onnx" }
 
@@ -38,6 +49,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.coroutines.play.services)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
     implementation(libs.opencv)
     implementation(libs.onnxruntime.android)
     implementation(libs.camera.camera2)
@@ -52,6 +66,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.coroutines.test)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

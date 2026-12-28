@@ -16,6 +16,9 @@ rm app/src/main/assets/models/dinov2s_224.onnx
 
 The second command removes the full-precision copy, which the app does not use.
 
+The app also needs `google-services.json`, the settings of the Firebase project of the group. It is not in Git: ask the
+group for it and put it in `app/`. Without it the build stops. It contains no password.
+
 Then open this folder in Android Studio, choose the phone and press Run. From the terminal, Gradle needs the Java of
 Android Studio:
 
@@ -27,7 +30,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ## Try the app with the mock edge
 
 The real edge is not ready yet. `tools/mock_edge.py` is a **mock**: it answers like the API contract, with the
-vectors of 20 real artworks in Rome, but it never looks at the photos and does not check tokens. Its answers to the
+vectors of 20 real artworks in Rome, but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the
 photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it.
 
 1. Start the mock on the computer:
@@ -59,7 +62,7 @@ photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it us
 - If `embedding_version` is not the one of the app, the vectors are not saved and every photo must go to the edge.
 - A wrong vector refuses the whole answer.
 
-Still missing: compass, login, choice of the node, direct calls to the cloud, history.
+Still missing: compass, choice of the node, direct calls to the cloud, history.
 
 ## How a photo is sent to the edge
 
@@ -76,8 +79,8 @@ never search at the same time: the phone usually needs less than a second, so li
 | `recognized` | Shows the card. An answer without a verified card is refused |
 | `uncertain` | "Forse è…", never as certain |
 | `unknown` | "Opera non trovata" |
-| Edge off, busy, slow, token refused, cloud not reached, wrong answer | "Ricerca non completata" and "Riprova" with the same `request_id` |
-| `cloud_timeout` or `processing` | The photo is not sent again. Asking the cloud for the outcome needs the login |
+| Edge off, busy, slow, token refused twice or not renewable, cloud not reached, wrong answer | "Ricerca non completata" and "Riprova" with the same `request_id` |
+| `cloud_timeout` or `processing` | The photo is not sent again. The app will ask the cloud for the outcome when it can call it |
 | 400 or 413 | No "Riprova": the same photo would be refused again |
 | "Non è quest'opera" | New request that excludes the artwork, also when the phone recognized it |
 | "Era la foto di un'immagine" | New `image_only` request without position |
@@ -85,6 +88,49 @@ never search at the same time: the phone usually needs less than a second, so li
 
 More photos are sent one at a time. A photo is never saved: if the app is closed while waiting, it must be taken again.
 For gallery photos `captured_at` is the moment in which they are chosen, because the app does not read their date.
+
+## How the login works
+
+Everybody needs an account with email and password, because edge and cloud must know the user. Firebase Authentication
+keeps the accounts. The app never saves the password and stays signed in until "Esci", also without network.
+
+`auth/Accounts.kt` gives a token to every request. It lasts one hour and Firebase renews it.
+
+| Case | What the app does |
+|---|---|
+| Unknown email or wrong password | The same message, not to tell who is registered |
+| Forgotten password | Firebase sends an email. Also here the app does not tell if the account exists |
+| First access without Internet | It explains that Internet is needed |
+| Already signed in, without Internet | The phone still recognizes the saved artworks |
+| The edge refuses the token | A new token and one more attempt with the same `request_id`, then "Riprova" |
+| Token to renew without Internet | "Riprova", nothing is sent |
+| Account disabled or deleted | Back to the login when the token is renewed, within one hour |
+| "Esci" during a search | The search is closed and the photos are forgotten, so the next user does not see them |
+
+The login screen is in English and Italian and follows the language of the phone. The other screens are still only in
+Italian. Tokens and passwords are never logged by the app. The Firebase library writes the email of the user in logcat,
+which on the phone is readable only by the system and through USB debugging.
+
+The real edge accepts only its own test tokens until it has `AUTH_MODE=firebase`, so for now it refuses these accounts.
+
+### Try the login without the real project
+
+The Firebase simulator keeps invented accounts on the computer. It needs Node.js and Java. From a folder outside the
+project that contains a `firebase.json` with `{"emulators": {"auth": {"port": 9099}, "ui": {"enabled": false}}}`:
+
+```bash
+npx firebase-tools@16.0.1 emulators:start --only auth --project demo-artlens
+```
+
+Then, from this folder:
+
+```bash
+adb reverse tcp:9099 tcp:9099
+./gradlew :app:installDebug -PsimulatedAccounts
+```
+
+The app shows "ACCOUNT SIMULATI". Uninstall it before going back to the normal version. If the simulator is stopped, the
+app says "Something went wrong" instead of "No connection": this happens only with the simulator.
 
 ## How the position works
 
@@ -147,6 +193,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
+| `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue | Phone or emulator |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
@@ -177,6 +224,7 @@ Times measured on the emulator are not results.
 |---|---|
 | `app/src/main/.../recognition` | Model, ranking and acceptance rule. It stays in the final app |
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
+| `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
 | `app/src/main/.../testscreen` | Temporary test screen |

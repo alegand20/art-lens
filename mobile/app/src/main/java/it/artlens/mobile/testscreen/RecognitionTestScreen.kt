@@ -26,18 +26,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.camera.CameraScreen
 
 /** Temporary screen to try the recognition on photos of the camera or of the gallery. It will not be part of the final app. */
 @Composable
 fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val user by viewModel.user.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia(), viewModel::analyzeGallery)
     var cameraOpen by rememberSaveable { mutableStateOf(false) }
     // Also while the camera is open: the position must be ready at the shot.
@@ -84,6 +88,7 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                AccountRow(user?.email.orEmpty(), viewModel::signOut)
                 Header(
                     state,
                     onTestPlace = viewModel::useTestPlace,
@@ -93,6 +98,17 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
             }
             items(state.results, key = { it.number }) { ResultCard(it, actions) }
         }
+    }
+}
+
+@Composable
+private fun AccountRow(email: String, onSignOut: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(2f)) {
+            Text(email, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (BuildConfig.SIMULATED_ACCOUNTS) Text("ACCOUNT SIMULATO", color = MaterialTheme.colorScheme.error)
+        }
+        ActionButton("Esci", onSignOut, Modifier.weight(1f))
     }
 }
 

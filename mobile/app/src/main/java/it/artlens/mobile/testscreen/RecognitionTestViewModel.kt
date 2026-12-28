@@ -11,6 +11,8 @@ import android.util.Size
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import it.artlens.mobile.auth.User
+import it.artlens.mobile.auth.accounts
 import it.artlens.mobile.catalog.CatalogDatabase
 import it.artlens.mobile.catalog.CatalogRepository
 import it.artlens.mobile.catalog.EdgeApi
@@ -37,6 +39,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -113,7 +118,10 @@ data class RecognitionTestUiState(
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db").build()
-    private val edge = EdgeApi(TEST_EDGE_URL.toHttpUrl())
+    private val edge = EdgeApi(
+        TEST_EDGE_URL.toHttpUrl(),
+        token = { refresh -> accounts.token(refresh) ?: throw EdgeException.NoToken() },
+    )
     private val repository = CatalogRepository(edge, database.catalog())
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
@@ -124,6 +132,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     /** They read a photo again when it must be sent, so that only the last ones shot by the app stay in memory. */
     private var photos: List<suspend () -> ByteArray> = emptyList()
     private val searches = mutableMapOf<Int, Job>()
+    private var analysis: Job? = null
 
     /** One photo at a time, not to saturate the edge. */
     private val edgeTurn = Mutex()
@@ -134,7 +143,14 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private val _state = MutableStateFlow(RecognitionTestUiState(testPlace = savedTestPlace()))
     val state: StateFlow<RecognitionTestUiState> = _state.asStateFlow()
 
+    /** Null for a moment while the user is signing out. */
+    val user: StateFlow<User?> = accounts.user
+
     init {
+        viewModelScope.launch {
+            // This object outlives the login screen: the next user must not see the photos of the previous one.
+            accounts.user.map { it?.id }.distinctUntilChanged().drop(1).collect { forgetPhotos() }
+        }
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.Default) {
@@ -150,6 +166,17 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                 _state.update { it.copy(error = e.message ?: "Errore nel caricamento") }
             }
         }
+    }
+
+    fun signOut() = accounts.signOut()
+
+    private fun forgetPhotos() {
+        analysis?.cancel()
+        searches.values.forEach { it.cancel() }
+        searches.clear()
+        photos = emptyList()
+        nextAutomaticDownload = Duration.ZERO
+        _state.update { it.copy(analyzing = false, results = emptyList(), error = null) }
     }
 
     /** While the screen is visible. Call it again after a change of the permission. */
@@ -241,7 +268,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         searches.clear()
         this.photos = photos
         _state.update { it.copy(analyzing = true, results = emptyList()) }
-        viewModelScope.launch {
+        analysis = viewModelScope.launch {
             val capturedAt = Instant.now()
             val area = if (direct != null) null else _state.value.testPlace?.area ?: tracker.areaForShot()
             // One at a time, so that the measured times are not affected by the other photos.
@@ -397,7 +424,8 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private fun EdgeException.text(): String = when (this) {
         is EdgeException.Unreachable -> "l'edge non risponde"
         is EdgeException.TooSlow -> "l'edge ci mette troppo"
-        is EdgeException.Unauthorized -> "l'edge non accetta l'accesso, serve il login"
+        is EdgeException.NoToken -> "serve Internet per confermare il tuo accesso"
+        is EdgeException.Unauthorized -> "l'edge non accetta il tuo accesso"
         is EdgeException.Unavailable -> "l'edge è occupato, riprova tra poco"
         is EdgeException.CloudUnreachable -> "l'edge non conosce l'opera e non riesce a chiedere al cloud"
         is EdgeException.StillSearching -> "il cloud non ha ancora finito"

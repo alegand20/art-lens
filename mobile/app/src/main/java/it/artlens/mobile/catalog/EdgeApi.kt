@@ -28,7 +28,10 @@ sealed class EdgeException(message: String, cause: Throwable? = null) : IOExcept
     /** Connected, but no answer within the limit. */
     class TooSlow(cause: IOException) : EdgeException("The edge did not answer in time", cause)
 
-    /** Missing or expired token: only the local recognition is left. */
+    /** The token cannot be renewed without Internet: only the local recognition is left. */
+    class NoToken : EdgeException("No valid token")
+
+    /** Refused also after a new token. */
     class Unauthorized : EdgeException("Token refused by the edge")
 
     /** 429 or 503: another node, or the same one later, can answer. */
@@ -39,7 +42,7 @@ sealed class EdgeException(message: String, cause: Throwable? = null) : IOExcept
 
     /**
      * The cloud has the photo but has not finished. The contract says to ask the cloud for the outcome and not to send
-     * the photo again. The app cannot do it until the login exists.
+     * the photo again. The app cannot do it until it can call the cloud.
      */
     class StillSearching : EdgeException("The cloud has not finished yet")
 
@@ -52,13 +55,14 @@ sealed class EdgeException(message: String, cause: Throwable? = null) : IOExcept
 /**
  * Client of one edge node.
  *
- * @param token Firebase token of the user, null until the login exists.
+ * @param token Firebase token of the user. It receives true when the edge refused the last one and a new one is needed.
+ * With null the request has no token.
  */
 class EdgeApi(
     private val baseUrl: HttpUrl,
     client: OkHttpClient = OkHttpClient(),
     recognizeTimeout: Duration = RECOGNIZE_TIMEOUT,
-    private val token: suspend () -> String? = { null },
+    private val token: suspend (refresh: Boolean) -> String? = { null },
 ) {
     private val client = client.newBuilder()
         .connectTimeout(CONNECT_TIMEOUT)
@@ -101,9 +105,20 @@ class EdgeApi(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    /** A refused token is renewed once. The edge did nothing yet, so the same request can be sent again. */
     private suspend fun <T> execute(client: OkHttpClient, request: Request.Builder, read: (Response) -> T): T {
-        token()?.let { request.header("Authorization", "Bearer $it") }
+        val token = token(false)
+        return try {
+            send(client, request, token, read)
+        } catch (e: EdgeException.Unauthorized) {
+            if (token == null) throw e
+            send(client, request, token(true), read)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun <T> send(client: OkHttpClient, request: Request.Builder, token: String?, read: (Response) -> T): T {
+        token?.let { request.header("Authorization", "Bearer $it") }
         return withContext(Dispatchers.IO) {
             try {
                 client.newCall(request.build()).executeAsync().use { response ->

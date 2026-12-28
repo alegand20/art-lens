@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MOCK edge node, to develop the app before the real one is ready. It only needs Python.
 
-It answers as in the API contract, but does not check tokens. Its node_id is `mock-rome`.
+It answers as in the API contract. It only logs whether a token is there: it never checks nor prints it. Its node_id is `mock-rome`.
 
 - `GET /v1/artworks`: the catalogue of tools/mock_catalog.json.
 - `POST /v1/recognize`: it checks the request but never looks at the photo. The artworks in the answer are INVENTED.
@@ -194,7 +194,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
         # The path only: the query contains the position of the user.
-        print(f"MOCK EDGE {urlsplit(self.path).path} -> {status}, {len(data)} bytes", flush=True)
+        token = "with a token" if self.headers.get("Authorization", "").startswith("Bearer ") else "WITHOUT token"
+        print(f"MOCK EDGE {urlsplit(self.path).path} {token} -> {status}, {len(data)} bytes", flush=True)
 
     def log_message(self, *args: object) -> None:
         """The default log would print the position."""
