@@ -48,7 +48,7 @@ class SearchAreaTest {
     @Test
     fun `only the artworks around the phone are candidates`() {
         val catalog = catalog("near" to north(299.0), "far" to north(301.0), "unknown" to null)
-        val nearby = catalog.within(SearchArea(here, 300.0, simulated = false))
+        val nearby = catalog.within(SearchArea(here, 300.0, errorM = 0.0, simulated = false))
         assertEquals(listOf("near"), nearby.cards.map { it.artworkId })
         assertEquals(listOf("near"), nearby.vectors.map { it.artworkId })
         assertEquals("the saved catalogue does not change", 3, catalog.cards.size)
@@ -56,7 +56,7 @@ class SearchAreaTest {
 
     @Test
     fun `a catalogue of another city has no candidates`() {
-        val milan = SearchArea(PointDto(45.4642, 9.19), 300.0, simulated = false)
+        val milan = SearchArea(PointDto(45.4642, 9.19), 300.0, errorM = 0.0, simulated = false)
         assertTrue(catalog("near" to here).within(milan).cards.isEmpty())
     }
 

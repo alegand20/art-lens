@@ -17,8 +17,12 @@ import kotlin.time.DurationUnit
  */
 data class PhonePosition(val point: PointDto, val accuracyM: Double, val takenAt: Duration, val simulated: Boolean)
 
-/** Where the photographed artwork is expected to be. It selects the candidates, it never proves the identity. */
-data class SearchArea(val center: PointDto, val radiusM: Double, val simulated: Boolean)
+/**
+ * Where the photographed artwork is expected to be. It selects the candidates, it never proves the identity.
+ *
+ * @property errorM possible error of [center], already included in [radiusM].
+ */
+data class SearchArea(val center: PointDto, val radiusM: Double, val errorM: Double, val simulated: Boolean)
 
 /** An old position gets worse, because in the meantime the user may have walked. */
 fun PhonePosition.errorM(now: Duration): Double =
@@ -27,7 +31,7 @@ fun PhonePosition.errorM(now: Duration): Double =
 /** Null when the error is too big: then the photo is sent as `image_only`. */
 fun PhonePosition.searchArea(now: Duration): SearchArea? {
     val error = errorM(now)
-    return if (error <= MAX_ERROR_M) SearchArea(point, ARTWORK_RADIUS_M + error, simulated) else null
+    return if (error <= MAX_ERROR_M) SearchArea(point, ARTWORK_RADIUS_M + error, error, simulated) else null
 }
 
 /** The part of the catalogue around the phone: without network the saved one can be of another place. */

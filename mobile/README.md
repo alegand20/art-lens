@@ -27,8 +27,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ## Try the app with the mock edge
 
 The real edge is not ready yet. `tools/mock_edge.py` is a **mock**: it answers like the API contract, with the
-vectors of 20 real artworks in Rome, but it recognizes nothing and does not check tokens. The app shows "EDGE FINTO"
-when it uses it.
+vectors of 20 real artworks in Rome, but it never looks at the photos and does not check tokens. Its answers to the
+photos are invented ("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it.
 
 1. Start the mock on the computer:
 
@@ -43,9 +43,13 @@ when it uses it.
    ```
 
 3. In the app turn on "Posizione finta" and choose a place: it downloads the artworks around it. Then take a photo or
-   choose some from the gallery. The mock can now be stopped: the catalogue stays on the phone.
+   choose some from the gallery. If the mock is stopped, the catalogue stays on the
+   phone and the photos that need the edge show "Riprova".
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
+`--photo CASE` changes only the answer to the photos: `recognized` (default), `uncertain`, `unknown`, `processing`,
+`unauthorized`, `too_large`, `busy`, `unavailable`, `cloud_unavailable`, `cloud_timeout`, `other_request`, `not_json`.
+`--photo-delay 10` waits 10 seconds before it.
 
 ## How the catalogue works
 
@@ -55,7 +59,32 @@ when it uses it.
 - If `embedding_version` is not the one of the app, the vectors are not saved and every photo must go to the edge.
 - A wrong vector refuses the whole answer.
 
-Still missing: compass, login, choice of the node, sending photos to the edge.
+Still missing: compass, login, choice of the node, direct calls to the cloud, history.
+
+## How a photo is sent to the edge
+
+The phone tries first. The photo is sent, without asking, only if the phone is not sure or cannot compare. Phone and edge
+never search at the same time: the phone usually needs less than a second, so little time would be saved.
+
+1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
+   position and the other hidden data of a gallery photo are removed.
+2. `POST /v1/recognize` sends it with the position, only for `on_site`, and the 5 best local candidates as a hint.
+3. The app waits up to 50 seconds. "Annulla" closes the connection, so the edge can avoid calling the cloud.
+
+| Case | What the app does |
+|---|---|
+| `recognized` | Shows the card. An answer without a verified card is refused |
+| `uncertain` | "Forse è…", never as certain |
+| `unknown` | "Opera non trovata" |
+| Edge off, busy, slow, token refused, cloud not reached, wrong answer | "Ricerca non completata" and "Riprova" with the same `request_id` |
+| `cloud_timeout` or `processing` | The photo is not sent again. Asking the cloud for the outcome needs the login |
+| 400 or 413 | No "Riprova": the same photo would be refused again |
+| "Non è quest'opera" | New request that excludes the artwork, also when the phone recognized it |
+| "Era la foto di un'immagine" | New `image_only` request without position |
+| New photo while waiting | The old search is closed |
+
+More photos are sent one at a time. A photo is never saved: if the app is closed while waiting, it must be taken again.
+For gallery photos `captured_at` is the moment in which they are chosen, because the app does not read their date.
 
 ## How the position works
 
@@ -96,7 +125,8 @@ automatic download fails and the 20 saved artworks stay.
   cloud. The preview shows exactly what ends up in the photo.
 - The camera screen stays in portrait and only the buttons turn. The photo is upright however the phone is held.
 - The photo is not saved in the gallery and contains no position. CameraX writes a temporary file in the private folder
-  of the app and deletes it right after the shot; then the photo is only in memory until the end of the recognition.
+  of the app and deletes it right after the shot; then the photo is only in memory until the next
+  one, because the user can search again.
 - The camera permission is asked when the camera is opened. Without it the gallery still works.
 
 ## How the recognition works
@@ -115,10 +145,13 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 |---|---|---|
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
+| `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
+| `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue | Phone or emulator |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
+| `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |
 | `ExportSampleVectorTest` | Nothing: it writes the vector of `sample.jpg`, to compare phone and edge | Phone |

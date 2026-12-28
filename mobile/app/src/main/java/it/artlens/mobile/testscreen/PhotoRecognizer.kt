@@ -5,6 +5,7 @@ import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.recognition.RecognitionDecision
 import it.artlens.mobile.recognition.rankArtworks
+import it.artlens.mobile.search.ArtworkName
 import kotlin.time.Duration
 import kotlin.time.measureTimedValue
 
@@ -18,6 +19,10 @@ data class PhotoReport(
     val compareTime: Duration,
 ) {
     val totalTime: Duration get() = openTime + embedTime + compareTime
+
+    /** Null when the phone is not sure. */
+    val recognized: ArtworkName?
+        get() = (decision as? LocalDecision.Recognized)?.let { ArtworkName(it.artworkId, ranking.first().name) }
 }
 
 /** Runs the local recognition on one photo and measures every step. */

@@ -53,6 +53,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import it.artlens.mobile.ActionButton
 import it.artlens.mobile.openAppSettings
 import it.artlens.mobile.recognition.CaptureMode
 import kotlinx.coroutines.CancellationException
@@ -204,10 +205,8 @@ private fun PermissionDenied(onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Text("Per scattare serve il permesso della fotocamera. Puoi attivarlo nelle impostazioni, oppure scegliere una foto dalla galleria.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { context.openAppSettings() }) { Text("Apri le impostazioni") }
-            OutlinedButton(onClick = onClose) { Text("Torna indietro") }
-        }
+        ActionButton("Apri le impostazioni", { context.openAppSettings() }, main = true)
+        ActionButton("Torna indietro", onClose)
     }
 }
 

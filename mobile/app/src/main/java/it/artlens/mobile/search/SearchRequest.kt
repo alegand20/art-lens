@@ -1,0 +1,54 @@
+package it.artlens.mobile.search
+
+import it.artlens.mobile.location.SearchArea
+import it.artlens.mobile.recognition.CaptureMode
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+data class ArtworkName(val artworkId: String, val name: String)
+
+/**
+ * One question to the edge about one photo. A retry sends the same object again, so the cloud can recognize the same
+ * [requestId]. When the question changes, the id changes too, otherwise the old answer would come back.
+ *
+ * @property area null when the position is not usable or does not matter: then the request is `image_only`.
+ * @property candidateIds best local candidates, only a hint for the edge.
+ * @property excluded artworks refused by the user.
+ */
+data class SearchRequest(
+    val capturedAt: Instant,
+    val area: SearchArea?,
+    val candidateIds: List<String> = emptyList(),
+    val excluded: List<ArtworkName> = emptyList(),
+    val requestId: String = UUID.randomUUID().toString(),
+) {
+    val mode: CaptureMode get() = if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE
+
+    /** "It is not this artwork". */
+    fun without(artwork: ArtworkName) = copy(
+        candidateIds = candidateIds - artwork.artworkId,
+        excluded = (excluded + artwork).distinctBy { it.artworkId },
+        requestId = UUID.randomUUID().toString(),
+    )
+
+    /** "It was the photo of a picture": the position and the candidates chosen with it are not sent. */
+    fun asPicture() = copy(area = null, candidateIds = emptyList(), requestId = UUID.randomUUID().toString())
+
+    fun toMetadata() = RecognitionMetadataDto(
+        requestId = requestId,
+        capturedAt = capturedAt.truncatedTo(ChronoUnit.SECONDS).toString(),
+        mode = mode.contractName,
+        location = area?.let { MeasuredPointDto(it.center.lat, it.center.lon, it.errorM) },
+        headingDeg = null,
+        headingAccuracyDeg = null,
+        candidateIds = candidateIds.take(MAX_CANDIDATES),
+        excludedIds = excluded.map { it.artworkId },
+        ocrText = null,
+        language = "it",
+    )
+
+    private companion object {
+        const val MAX_CANDIDATES = 5
+    }
+}

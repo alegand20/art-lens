@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import it.artlens.mobile.ActionButton
 import it.artlens.mobile.location.PositionStatus
 import it.artlens.mobile.location.askToTurnLocationOn
 import it.artlens.mobile.openAppSettings
@@ -101,7 +101,8 @@ private fun PermissionButton(text: String, onResult: () -> Unit) {
             activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) != true
         onResult()
     }
-    OutlinedButton(
+    ActionButton(
+        if (onlySettings) "Apri le impostazioni" else text,
         onClick = {
             if (onlySettings) {
                 context.openAppSettings()
@@ -109,14 +110,15 @@ private fun PermissionButton(text: String, onResult: () -> Unit) {
                 request.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             }
         },
-    ) { Text(if (onlySettings) "Apri le impostazioni" else text) }
+    )
 }
 
 @Composable
 private fun TurnOnButton() {
     val context = LocalContext.current
     val window = rememberLauncherForActivityResult(StartIntentSenderForResult()) { }
-    OutlinedButton(
+    ActionButton(
+        "Accendi la posizione",
         onClick = {
             askToTurnLocationOn(
                 context,
@@ -124,5 +126,5 @@ private fun TurnOnButton() {
                 onUnavailable = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
             )
         },
-    ) { Text("Accendi la posizione") }
+    )
 }

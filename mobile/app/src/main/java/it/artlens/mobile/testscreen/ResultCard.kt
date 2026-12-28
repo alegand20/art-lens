@@ -1,0 +1,152 @@
+package it.artlens.mobile.testscreen
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.dp
+import it.artlens.mobile.ActionButton
+import it.artlens.mobile.recognition.CaptureMode
+import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.search.EdgeAnswer
+
+class ResultActions(
+    val onCancel: (Int) -> Unit,
+    val onRetry: (Int) -> Unit,
+    val onRefuse: (Int) -> Unit,
+    val onPicture: (Int) -> Unit,
+)
+
+/** First the answer that counts, then the buttons, last the numbers of the phone. */
+@Composable
+fun ResultCard(result: PhotoResult, actions: ResultActions) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                result.thumbnail?.let {
+                    Image(it.asImageBitmap(), contentDescription = "Foto ${result.number}", Modifier.size(96.dp))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Foto ${result.number}", style = MaterialTheme.typography.bodySmall)
+                    Headline(result)
+                }
+            }
+            (result.search as? EdgeSearch.Answered)?.let { AnswerDetails(it) }
+            result.request?.let { request ->
+                if (request.excluded.isNotEmpty()) Text("Hai escluso: ${request.excluded.joinToString { it.name }}")
+                if (result.search != null && result.direct == null && request.mode == CaptureMode.IMAGE_ONLY) {
+                    Text("Mandata come foto di un'immagine, senza posizione")
+                }
+            }
+            Buttons(result, actions)
+            PhoneDetails(result)
+        }
+    }
+}
+
+@Composable
+private fun Headline(result: PhotoResult) {
+    val red = MaterialTheme.colorScheme.error
+    val style = MaterialTheme.typography.titleMedium
+    when (val search = result.search) {
+        null -> when {
+            result.error != null -> Text("Errore: ${result.error}", color = red, style = style)
+            result.report?.recognized != null -> Text(result.report.recognized!!.name, style = style)
+            // Only for a moment, before the photo is sent.
+            else -> Text("Il telefono non è sicuro", style = style)
+        }
+        EdgeSearch.Running -> {
+            Text("Cerco sull'edge…", style = style)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        EdgeSearch.Cancelled -> Text("Ricerca annullata", style = style)
+        is EdgeSearch.Failed -> Text("Ricerca non completata: ${search.reason}", color = red, style = style)
+        is EdgeSearch.Answered -> {
+            if (search.answer.mock) Text("EDGE FINTO: risposta inventata", color = red)
+            Text(search.answer.outcome.text(), style = style)
+        }
+    }
+}
+
+private fun EdgeAnswer.Outcome.text(): String = when (this) {
+    is EdgeAnswer.Recognized -> artwork.name
+    is EdgeAnswer.Uncertain -> artwork?.let { "Forse è ${it.name}, ma non è sicuro" } ?: "Risultato incerto"
+    EdgeAnswer.Unknown -> "Opera non trovata"
+}
+
+@Composable
+private fun AnswerDetails(search: EdgeSearch.Answered) {
+    val artwork = search.answer.outcome.artwork
+    artwork?.description?.let { Text(it) }
+    if (!artwork?.sources.isNullOrEmpty()) {
+        Text("Fonte: ${artwork.sources.joinToString { it.title }}", style = MaterialTheme.typography.bodySmall)
+    }
+    Text(
+        "Ha risposto: ${search.answer.resolvedBy}, in ${search.time.inWholeMilliseconds} ms",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun Buttons(result: PhotoResult, actions: ResultActions) {
+    val search = result.search
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (search == EdgeSearch.Running) {
+            ActionButton("Annulla", { actions.onCancel(result.number) })
+            return@Column
+        }
+        if (search == EdgeSearch.Cancelled || (search is EdgeSearch.Failed && search.canRetry)) {
+            ActionButton("Riprova", { actions.onRetry(result.number) }, main = true)
+        }
+        if (result.shownArtwork != null) {
+            ActionButton("Non è quest'opera", { actions.onRefuse(result.number) })
+        }
+        if (result.request?.mode == CaptureMode.ON_SITE) {
+            ActionButton("Era la foto di un'immagine", { actions.onPicture(result.number) })
+        }
+    }
+}
+
+@Composable
+private fun PhoneDetails(result: PhotoResult) {
+    val style = MaterialTheme.typography.bodySmall
+    if (result.simulatedPosition) Text("Posizione finta", color = MaterialTheme.colorScheme.error, style = style)
+    result.direct?.let { Text("Sul telefono: nessun confronto, ${it.text()}", style = style) }
+    result.report?.let { report ->
+        Text("Sul telefono: ${report.outcomeText()}", style = style)
+        report.ranking.take(2).forEachIndexed { index, artwork ->
+            Text("${index + 1}. ${artwork.name}: somiglianza ${"%.2f".format(artwork.similarity)}", style = style)
+        }
+        Text(
+            "${report.totalTime.inWholeMilliseconds} ms in totale, di cui ${report.embedTime.inWholeMilliseconds} per il modello",
+            style = style,
+        )
+    }
+}
+
+private fun DirectToEdge.text(): String = when (this) {
+    DirectToEdge.PICTURE -> "foto di un'immagine"
+    DirectToEdge.GALLERY -> "foto della galleria"
+    DirectToEdge.NO_POSITION -> "posizione non disponibile"
+    DirectToEdge.NOTHING_NEARBY -> "nessuna opera del catalogo vicina a te"
+    DirectToEdge.OTHER_MODEL -> "vettori di un altro modello"
+}
+
+private fun PhotoReport.outcomeText(): String = when (val outcome = decision) {
+    is LocalDecision.Recognized -> "riconosciuta, ${ranking.first().name}"
+    is LocalDecision.AskEdge -> when (outcome.reason) {
+        LocalDecision.Reason.NO_CANDIDATES -> "nessun candidato"
+        LocalDecision.Reason.WEAK_MATCH -> "somiglianza debole"
+        LocalDecision.Reason.AMBIGUOUS -> "due opere simili"
+    }
+}

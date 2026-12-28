@@ -26,6 +26,10 @@ import it.artlens.mobile.location.within
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.search.ArtworkName
+import it.artlens.mobile.search.EdgeAnswer
+import it.artlens.mobile.search.SearchRequest
+import it.artlens.mobile.search.uploadJpeg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,12 +40,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.opencv.android.OpenCVLoader
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.time.Instant
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
@@ -52,7 +59,22 @@ import kotlin.time.Duration.Companion.seconds
 /** Why a photo goes to the edge without any comparison on the phone. */
 enum class DirectToEdge { PICTURE, GALLERY, NO_POSITION, NOTHING_NEARBY, OTHER_MODEL }
 
-/** Exactly one of [report], [direct] and [error] is not null. */
+/** What happens to a photo sent to the edge. */
+sealed interface EdgeSearch {
+    data object Running : EdgeSearch
+    data object Cancelled : EdgeSearch
+    data class Answered(val answer: EdgeAnswer, val time: Duration) : EdgeSearch
+
+    /** It does not mean that the artwork is unknown. */
+    data class Failed(val reason: String, val canRetry: Boolean) : EdgeSearch
+}
+
+/**
+ * Exactly one of [report], [direct] and [error] is not null.
+ *
+ * @property request question for the edge, ready also when the phone recognized the photo. Null only after an error.
+ * @property search null when the phone was enough.
+ */
 data class PhotoResult(
     val number: Int,
     val thumbnail: Bitmap?,
@@ -60,7 +82,17 @@ data class PhotoResult(
     val report: PhotoReport? = null,
     val direct: DirectToEdge? = null,
     val error: String? = null,
-)
+    val request: SearchRequest? = null,
+    val search: EdgeSearch? = null,
+) {
+    /** The artwork that the user sees as the answer or as the proposal. */
+    val shownArtwork: ArtworkName?
+        get() = when (search) {
+            null -> report?.recognized
+            is EdgeSearch.Answered -> search.answer.outcome.artwork?.let { ArtworkName(it.artworkId, it.name) }
+            else -> null
+        }
+}
 
 data class RecognitionTestUiState(
     /** False until the model and the saved catalogue are in memory. */
@@ -81,12 +113,20 @@ data class RecognitionTestUiState(
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
     private val database = Room.databaseBuilder(application, CatalogDatabase::class.java, "catalog.db").build()
-    private val repository = CatalogRepository(EdgeApi(TEST_EDGE_URL.toHttpUrl()), database.catalog())
+    private val edge = EdgeApi(TEST_EDGE_URL.toHttpUrl())
+    private val repository = CatalogRepository(edge, database.catalog())
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
     private val tracker = PositionTracker(source, now = ::now)
     private val settings = application.getSharedPreferences("test_screen", Context.MODE_PRIVATE)
     private var following: Job? = null
+
+    /** They read a photo again when it must be sent, so that only the last ones shot by the app stay in memory. */
+    private var photos: List<suspend () -> ByteArray> = emptyList()
+    private val searches = mutableMapOf<Int, Job>()
+
+    /** One photo at a time, not to saturate the edge. */
+    private val edgeTurn = Mutex()
 
     /** Only in memory: the position of the user is never saved. */
     private var downloadedFrom: PointDto? = null
@@ -189,23 +229,98 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         analyze(photos.map { uri -> suspend { read(uri) } }, direct)
     }
 
-    /** The photo stays in memory only until the end of the analysis: then just the thumbnail is left. */
+    /** The photo is never saved: it stays in memory until the next one, because the user can search again. */
     fun analyzeShot(photo: ByteArray, mode: CaptureMode) =
         analyze(listOf(suspend { photo }), if (mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null)
 
     private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?) {
         val recognizer = PhotoRecognizer(embedder ?: return)
         if (photos.isEmpty() || _state.value.analyzing) return
+        // The answers for the old photos are not needed any more.
+        searches.values.forEach { it.cancel() }
+        searches.clear()
+        this.photos = photos
         _state.update { it.copy(analyzing = true, results = emptyList()) }
         viewModelScope.launch {
+            val capturedAt = Instant.now()
             val area = if (direct != null) null else _state.value.testPlace?.area ?: tracker.areaForShot()
             // One at a time, so that the measured times are not affected by the other photos.
             photos.forEachIndexed { index, photo ->
-                val result = analyzeOne(index + 1, photo, recognizer, area, direct)
+                val result = analyzeOne(index + 1, photo, recognizer, area, direct, capturedAt)
                 _state.update { it.copy(results = it.results + result) }
             }
             _state.update { it.copy(analyzing = false) }
+            // After all the local results, not to slow them down.
+            _state.value.results.forEach { result ->
+                if (result.request != null && result.report?.recognized == null) search(result.number, result.request)
+            }
         }
+    }
+
+    /** Same question and same `request_id`. */
+    fun retry(number: Int) {
+        val result = result(number) ?: return
+        if (result.search is EdgeSearch.Failed || result.search is EdgeSearch.Cancelled) search(number, result.request ?: return)
+    }
+
+    fun cancelSearch(number: Int) {
+        if (result(number)?.search != EdgeSearch.Running) return
+        searches.remove(number)?.cancel()
+        change(number) { it.copy(search = EdgeSearch.Cancelled) }
+    }
+
+    /** Also when the phone recognized it. After the first tap nothing is shown, so a second one does nothing. */
+    fun refuseArtwork(number: Int) {
+        val result = result(number) ?: return
+        search(number, result.request?.without(result.shownArtwork ?: return) ?: return)
+    }
+
+    /** The user forgot to turn "Dal vivo" off. */
+    fun declarePicture(number: Int) {
+        val request = result(number)?.request ?: return
+        if (request.mode == CaptureMode.ON_SITE) search(number, request.asPicture())
+    }
+
+    private fun result(number: Int): PhotoResult? = _state.value.results.find { it.number == number }
+
+    private fun change(number: Int, change: (PhotoResult) -> PhotoResult) = _state.update { state ->
+        state.copy(results = state.results.map { if (it.number == number) change(it) else it })
+    }
+
+    private fun search(number: Int, request: SearchRequest) {
+        val photo = photos.getOrNull(number - 1) ?: return
+        searches.remove(number)?.cancel()
+        change(number) { it.copy(request = request, search = EdgeSearch.Running) }
+        searches[number] = viewModelScope.launch {
+            val outcome = try {
+                edgeTurn.withLock { ask(number, photo, request) }
+            } catch (e: EdgeException) {
+                Log.w(TAG, "search photo=$number request_id=${request.requestId} failed: ${e.message}")
+                EdgeSearch.Failed(e.text(), canRetry = e !is EdgeException.StillSearching && e !is EdgeException.Refused)
+            } catch (e: IOException) {
+                Log.e(TAG, "search photo=$number request_id=${request.requestId} cannot prepare the photo", e)
+                EdgeSearch.Failed("la foto non è leggibile", canRetry = false)
+            }
+            change(number) { it.copy(search = outcome) }
+        }
+    }
+
+    private suspend fun ask(number: Int, photo: suspend () -> ByteArray, request: SearchRequest): EdgeSearch {
+        val start = now()
+        val original = photo()
+        val jpeg = withContext(Dispatchers.Default) { uploadJpeg(original) }
+        val prepared = now()
+        val answer = edge.recognize(jpeg, request)
+        val end = now()
+        Log.i(
+            TAG,
+            "search photo=$number request_id=${request.requestId} mode=${request.mode.contractName} " +
+                "simulated_position=${request.area?.simulated ?: false} excluded=${request.excluded.size} " +
+                "upload_bytes=${jpeg.size} outcome=${answer.outcome::class.simpleName?.lowercase()} " +
+                "artwork=${answer.outcome.artwork?.artworkId} resolved_by=${answer.resolvedBy} mock=${answer.mock} " +
+                "prepare_ms=${(prepared - start).inWholeMilliseconds} answer_ms=${(end - prepared).inWholeMilliseconds}",
+        )
+        return EdgeSearch.Answered(answer, end - start)
     }
 
     private fun now(): Duration = SystemClock.elapsedRealtimeNanos().nanoseconds
@@ -221,6 +336,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         recognizer: PhotoRecognizer,
         area: SearchArea?,
         direct: DirectToEdge?,
+        capturedAt: Instant,
     ): PhotoResult = try {
         val bytes = photo()
         withContext(Dispatchers.Default) {
@@ -235,7 +351,8 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
             val simulated = area?.simulated ?: false
             val report = if (reason == null) recognizer.recognize(bytes, nearby!!) else null
             log(number, if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE, simulated, report, reason)
-            PhotoResult(number, thumbnail(bytes), simulated, report, reason)
+            val request = SearchRequest(capturedAt, area, report?.ranking.orEmpty().map { it.artworkId })
+            PhotoResult(number, thumbnail(bytes), simulated, report, reason, request = request)
         }
     } catch (e: CancellationException) {
         throw e
@@ -279,8 +396,12 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
 
     private fun EdgeException.text(): String = when (this) {
         is EdgeException.Unreachable -> "l'edge non risponde"
-        is EdgeException.Unauthorized -> "l'edge non accetta l'accesso"
+        is EdgeException.TooSlow -> "l'edge ci mette troppo"
+        is EdgeException.Unauthorized -> "l'edge non accetta l'accesso, serve il login"
         is EdgeException.Unavailable -> "l'edge è occupato, riprova tra poco"
+        is EdgeException.CloudUnreachable -> "l'edge non conosce l'opera e non riesce a chiedere al cloud"
+        is EdgeException.StillSearching -> "il cloud non ha ancora finito"
+        is EdgeException.Refused -> "l'edge non accetta questa foto"
         is EdgeException.InvalidAnswer -> "la risposta dell'edge non è valida"
     }
 

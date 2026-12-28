@@ -21,7 +21,7 @@ enum class TestPlace(val label: String, val area: SearchArea) {
     SANTA_MARIA_DEGLI_ANGELI("Santa Maria degli Angeli", near(41.903056, 12.496944)),
 
     /** All the artworks of the mock edge, to save them before going around Rome. */
-    ALL_ROME("Tutta Roma", SearchArea(PointDto(41.8967, 12.4822), radiusM = 10_000.0, simulated = true)),
+    ALL_ROME("Tutta Roma", SearchArea(PointDto(41.8967, 12.4822), radiusM = 10_000.0, errorM = 10.0, simulated = true)),
 }
 
-private fun near(lat: Double, lon: Double) = SearchArea(PointDto(lat, lon), radiusM = 310.0, simulated = true)
+private fun near(lat: Double, lon: Double) = SearchArea(PointDto(lat, lon), radiusM = 310.0, errorM = 10.0, simulated = true)
