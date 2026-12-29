@@ -34,6 +34,8 @@ def main() -> int:
     )
     if settings.auth_mode == "test":
         log("test_authentication_enabled", logging.WARNING, detail="Tokens are not verified")
+    if settings.simulated_delay_ms:
+        log("simulated_delay_enabled", logging.WARNING, simulated_delay_ms=settings.simulated_delay_ms)
 
     # Inside the container the port is fixed; compose.yaml chooses the one of the host.
     server = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=8000, log_config=None, access_log=False))

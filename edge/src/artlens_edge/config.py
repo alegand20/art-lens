@@ -85,6 +85,9 @@ class Settings(BaseModel):
     min_score_lightglue: float = Field(alias="MIN_SCORE_LIGHTGLUE", default=11.6, allow_inf_nan=False)
     min_score_sift: float = Field(alias="MIN_SCORE_SIFT", default=10.3, allow_inf_nan=False)
     max_pending: int = Field(alias="MAX_PENDING", default=8, ge=1)
+    # Added to every answer, to act as a node that is far away. With more than a second Docker, which waits 2 s for
+    # `/v1/health`, could take a slow node for a broken one.
+    simulated_delay_ms: int = Field(alias="SIMULATED_DELAY_MS", default=0, ge=0, le=1000)
     # Folders of the container, see compose.yaml.
     data_dir: Path = Field(alias="DATA_DIR", default=Path("/data"))
     models_dir: Path = Field(alias="MODELS_DIR", default=Path("/models"))

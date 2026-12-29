@@ -71,7 +71,7 @@ def create_app(
     app.state.verifier = create_verifier(settings)
     app.state.node = open_node(settings, models) if models else None
     add_error_handlers(app)
-    app.add_middleware(RequestLog)
+    app.add_middleware(RequestLog, delay_ms=settings.simulated_delay_ms)
     app.include_router(health_router)
     app.include_router(artworks_router)
     app.include_router(recognize_router)

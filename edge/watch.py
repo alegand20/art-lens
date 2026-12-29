@@ -45,7 +45,8 @@ def request(event: Event) -> tuple[str, str]:
     color = GREY if status is None or status < 400 else RED
     # Without a route the address does not exist.
     call = f"{event['method']} {event['route'] or 'unknown address'}"
-    return color, f"{call} -> {status or 'no answer'} in {seconds(event, 'duration_ms')}"
+    delay = f", {seconds(event, 'simulated_delay_ms')} of simulated delay" if "simulated_delay_ms" in event else ""
+    return color, f"{call} -> {status or 'no answer'} in {seconds(event, 'duration_ms')}{delay}"
 
 
 def describe(event: Event) -> tuple[str, str]:

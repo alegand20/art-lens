@@ -144,6 +144,12 @@ explains the usual ones; [`config.py`](src/artlens_edge/config.py) has them all.
 By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`). The app finds the node at `NODE_BASE_URL`,
 which must be an address that the phone can open: from the Android emulator this computer is `http://10.0.2.2:8000`.
 
+**A node that is far away.** On one computer, or in the same city, all the nodes answer equally fast. With
+`SIMULATED_DELAY_MS`, from 0 to 1000, a node adds the same wait to every answer, `/v1/health` included. It is off by
+default and must stay off when something is measured. The log says it at the start (`simulated_delay_enabled`) and in
+every `request`: `simulated_delay_ms` is a part of `duration_ms`, while `edge_ms` in the answer to the app does not
+include it.
+
 ## More nodes
 
 The number of nodes is not written anywhere: each one registers itself in the cloud, and they do not talk to each

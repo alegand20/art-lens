@@ -33,6 +33,7 @@ def test_missing_value_is_named(env, name, value):
         ("NODE_RADIUS_M", "0"), ("NODE_RADIUS_M", "inf"), ("NODE_RADIUS_M", "far"),
         ("NODE_BASE_URL", "edge.example.org"),
         ("CLOUD_URL", "https://user:node-secret@cloud.example.org"), ("AUTH_MODE", "none"), ("LOG_LEVEL", "loud"),
+        ("SIMULATED_DELAY_MS", "-1"), ("SIMULATED_DELAY_MS", "1001"), ("SIMULATED_DELAY_MS", "slow"),
         ("FIREBASE_PROJECT_ID", "https://example.org"), ("FIREBASE_PROJECT_ID", '"my-project"'),
     ],
 )  # fmt: skip

@@ -1,5 +1,6 @@
-"""One log line for every request, and a contract error for every unexpected failure."""
+"""One log line for every request, a contract error for every unexpected failure, and the simulated delay."""
 
+import asyncio
 import logging
 import time
 
@@ -13,8 +14,9 @@ from .errors import error_response
 class RequestLog:
     """Plain ASGI middleware: it does not buffer bodies and does not hide client disconnections."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, delay_ms: int = 0) -> None:
         self._app = app
+        self._delay_ms = delay_ms
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -29,6 +31,9 @@ class RequestLog:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
+                if self._delay_ms:
+                    # The work is finished: the wait does not slow down the other photos and is not in `edge_ms`.
+                    await asyncio.sleep(self._delay_ms / 1000)
             await send(message)
 
         try:
@@ -51,4 +56,6 @@ class RequestLog:
                 route=route,
                 status=status,
                 duration_ms=round((time.perf_counter() - start) * 1000, 1),
+                # Part of `duration_ms`. Without a delay the field is not there.
+                **({"simulated_delay_ms": self._delay_ms} if self._delay_ms and status is not None else {}),
             )

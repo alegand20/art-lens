@@ -19,6 +19,7 @@ services:
       - NODE_TOKEN
       - CLOUD_URL
       - DEVICE
+      - SIMULATED_DELAY_MS
       # The key of Tailscale is not for the node.
       - TS_AUTHKEY=
     ports:
