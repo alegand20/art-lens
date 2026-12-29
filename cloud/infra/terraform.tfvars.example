@@ -3,3 +3,4 @@ gemini_call_limit = 0
 node_hashes       = {}
 image             = ""
 min_artworks      = 20
+auto_populate     = true

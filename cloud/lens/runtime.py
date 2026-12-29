@@ -2,6 +2,7 @@ import json
 import os
 import re
 
+from . import jobs
 from .api import create
 from .core import Firestore, Problem
 from .gemini import Gemini
@@ -42,9 +43,17 @@ def production():
             raise Problem(401)
         return claims["uid"]
 
+    job = os.getenv("POPULATION_JOB")
+    minimum = int(os.getenv("MIN_ARTWORKS", "20"))
+    store = backend()
+
+    def schedule(cat):
+        jobs.schedule(store, cat, minimum, lambda: jobs.launch(job))
+
     return create(
-        backend(),
+        store,
         verify,
         hashes,
         Gemini("project-mobile-1", int(os.getenv("GEMINI_CALL_LIMIT", "0"))),
+        schedule=schedule if job else None,
     )

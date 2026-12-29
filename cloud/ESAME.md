@@ -4,13 +4,14 @@
 
 | Prova | Risultato osservato | Interpretazione |
 |---|---|---|
-| `./verifica-emulatore.sh` | 67 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
+| `./verifica-emulatore.sh` | 78 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
 | `./prova.sh` | 19 → 20 schede per entrambi i nodi romani, versione 1 → 2, 60 checksum corretti, 21.902.112 byte di JPEG | HTTP su loopback, nessun telefono o modello. Il download misura il contenuto dell’intero catalogo |
 | Emulator Firestore | Su 4 tentativi concorrenti, 2 prenotazioni e 2 rifiuti con limite 2 | Controllo transazionale del contatore, nessuna inferenza |
-| `local/terraform -chdir=infra validate` e `local/terraform -chdir=infra test` | Configurazione valida e 3 test passati con provider simulato | Blocco iniziale, bucket privato, limite a zero e autoscaling configurato e job separato |
+| `local/terraform -chdir=infra validate` e `local/terraform -chdir=infra test` | Configurazione valida e 6 test passati con provider simulato | Blocco iniziale, bucket privato, limite Gemini a zero, autoscaling e job con avvio automatico o manuale |
+| Popolamento in memoria con fonti Wikimedia | Due nodi di Roma vuoti, obiettivo di una sola opera, stessa scheda di Santa Maria Maggiore e tre immagini | Prova di recupero reale delle fonti. Invocazione Cloud Run simulata nei test separati |
 | Risorse a pagamento | 0 chiamate Gemini e nessun deploy | Nessuna stima sperimentale di costo o accuratezza di Gemini |
 
-Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 66 prove e salta quella dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
+Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 77 prove e salta quella dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
 
 ## Benchmark HTTP locale
 
@@ -18,11 +19,11 @@ Esegui `./prova.sh --benchmark` dalla cartella cloud. Il test usa FastAPI su loc
 
 | Operazione | 1 client | 4 client | 8 client | Byte per serie |
 |---|---:|---:|---:|---:|
-| Elenco nodi con posizione | 0,79 / 0,89 | 2,17 / 3,12 | 4,07 / 5,51 | 7.000 |
-| Sync invariato | 1,06 / 1,17 | 2,61 / 2,99 | 4,92 / 6,03 | 3.600 |
-| POST con risposta simulata | 6,59 / 6,81 | 14,40 / 16,71 | 27,14 / 31,27 | 17.331.920 |
+| Elenco nodi con posizione | 0,79 / 0,88 | 2,19 / 3,03 | 4,07 / 5,37 | 7.000 |
+| Sync invariato | 1,08 / 1,16 | 2,62 / 2,92 | 4,87 / 5,73 | 3.600 |
+| POST con risposta simulata | 6,64 / 6,90 | 14,15 / 16,29 | 26,71 / 31,45 | 17.331.920 |
 
-Tutte le 360 richieste misurate sono riuscite. Il JPEG di prova pesa 432.582 byte. La risposta di sincronizzazione completa pesa 46.377 byte prima di scaricare le immagini. Il cronometro parte a corpo HTTP preparato e si ferma dopo la ricezione della risposta. I risultati riguardano il Mac di sviluppo, escludono inferenza, rete fra dispositivi e servizi Google. La prova non misura autoscaling o accuratezza.
+Tutte le 360 richieste misurate sono riuscite. Il JPEG di prova pesa 432.582 byte. La risposta di sincronizzazione completa pesa 46.634 byte prima di scaricare le immagini. Il cronometro parte a corpo HTTP preparato e si ferma dopo la ricezione della risposta. I risultati riguardano il Mac di sviluppo, escludono inferenza, rete fra dispositivi e servizi Google. La prova non misura autoscaling o accuratezza.
 
 La [raccolta Postman](ArtLens.local.postman_collection.json) copre tutte le dieci operazioni cloud in 18 richieste verificate con Newman. I [test di guasto](tests/test_v13.py) usano nodi simulati per disconnessione, 429, 503, esaurimento degli edge, cloud indisponibile e timeout dopo l’invio. Controllano il riuso dell’ID e il numero di invocazioni del motore fittizio.
 

@@ -117,25 +117,57 @@ async def multipart(req):
         raise Problem(400) from None
 
 
-def create(store, verify, node_hashes, engine):
+def create(store, verify, node_hashes, engine, *, schedule=None):
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
-    @app.middleware("http")
-    async def protect(req, call_next):
+    def request_population(cat):
+        if schedule is None:
+            return
         try:
-            return await call_next(req)
+            schedule(cat)
         except Exception as exc:
+            # Registration is committed. A later sync can retry a failed dispatch.
             print(
                 json.dumps(
                     {
-                        "severity": "ERROR",
-                        "event": "dependency_failure",
+                        "severity": "WARNING",
+                        "event": "population_start_failed",
                         "type": type(exc).__name__,
                     }
                 ),
                 flush=True,
             )
-            return failure(503)
+
+    @app.middleware("http")
+    async def protect(req, call_next):
+        start = time.monotonic()
+        # Log only explicitly selected metadata. Never use raw URLs, headers or bodies.
+        req.state.fields = {}
+        try:
+            response = await call_next(req)
+        except Exception as exc:
+            req.state.fields["failure_type"] = type(exc).__name__
+            response = failure(503)
+        route = req.scope.get("route")
+        status = response.status_code
+        print(
+            json.dumps(
+                {
+                    "event": "api_request",
+                    "operation": getattr(route, "name", "unmatched"),
+                    "status": status,
+                    "duration_ms": round((time.monotonic() - start) * 1000, 2),
+                    "severity": "ERROR"
+                    if status >= 500
+                    else "WARNING"
+                    if status >= 400
+                    else "INFO",
+                    **req.state.fields,
+                }
+            ),
+            flush=True,
+        )
+        return response
 
     @app.exception_handler(Problem)
     async def error(req, err):
@@ -159,6 +191,7 @@ def create(store, verify, node_hashes, engine):
         hashed = hashlib.sha256(bearer(req).encode()).hexdigest()
         for key, digest in node_hashes.items():
             if hmac.compare_digest(hashed, digest):
+                req.state.fields["node_id"] = key
                 return key
         raise Problem(401)
 
@@ -189,15 +222,19 @@ def create(store, verify, node_hashes, engine):
         return {"nodes": rows}
 
     @app.put("/v1/nodes/{node_id}", status_code=204)
-    def register_node(node_id: str, body: dict, key=Depends(node)):
+    def register_node(req: Request, node_id: str, body: dict, key=Depends(node)):
         validate("NodeId", node_id)
         if key != node_id:
             raise Problem(403)
-        register(store, key, body)
+        cat = register(store, key, body)
+        req.state.fields.update(
+            catalog_version=cat["versions"][key], artworks=len(snapshot(cat, key))
+        )
+        request_population(cat)
         return Response(status_code=204)
 
     @app.post("/v1/nodes/{node_id}/sync")
-    def sync(node_id: str, body: dict, key=Depends(node)):
+    def sync(req: Request, node_id: str, body: dict, key=Depends(node)):
         if key != node_id:
             raise Problem(403)
         validate("SyncRequest", body)
@@ -211,6 +248,13 @@ def create(store, verify, node_hashes, engine):
             "beats/" + key,
             dict(last_seen=utc(), applied_version=body["applied_version"]),
         )
+        req.state.fields.update(
+            catalog_version=response["catalog_version"],
+            applied_version=body["applied_version"],
+            unchanged=response["unchanged"],
+            sent_artworks=len(response["artworks"]),
+        )
+        request_population(cat)
         return response
 
     @app.get("/v1/assets/{image_id}")
@@ -237,13 +281,15 @@ def create(store, verify, node_hashes, engine):
     @app.post("/v1/recognize")
     async def infer(req: Request, uid=Depends(user)):
         data, photo = await multipart(req)
+        req.state.fields["request_id"] = data["request_id"]
         status, result = await run_in_threadpool(
             recognize, store, engine, uid, data, photo
         )
         return JSONResponse(result, status_code=status)
 
     @app.get("/v1/recognitions/{request_id}")
-    def state(request_id: UUID, uid=Depends(user)):
+    def state(req: Request, request_id: UUID, uid=Depends(user)):
+        req.state.fields["request_id"] = str(request_id)
         old = store.get(f"users/{uid}/recognitions/{request_id}")
         if not old:
             raise Problem(404)
@@ -254,7 +300,8 @@ def create(store, verify, node_hashes, engine):
         return processing(str(request_id))
 
     @app.put("/v1/history/{request_id}", status_code=204)
-    def save(request_id: UUID, body: dict, uid=Depends(user)):
+    def save(req: Request, request_id: UUID, body: dict, uid=Depends(user)):
+        req.state.fields["request_id"] = str(request_id)
         row = entry(body)
         ts = datetime.fromisoformat(row["recognized_at"]).isoformat(
             timespec="microseconds"
@@ -266,7 +313,8 @@ def create(store, verify, node_hashes, engine):
         return Response(status_code=204)
 
     @app.delete("/v1/history/{request_id}", status_code=204)
-    def delete(request_id: UUID, uid=Depends(user)):
+    def delete(req: Request, request_id: UUID, uid=Depends(user)):
+        req.state.fields["request_id"] = str(request_id)
         store.put(f"users/{uid}/history/{request_id}", None)
         return Response(status_code=204)
 

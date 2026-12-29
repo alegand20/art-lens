@@ -61,6 +61,7 @@ terraform -chdir=infra apply base.tfplan
 mkdir -p local
 (umask 077 && python -c 'import secrets,hashlib,pathlib; s=secrets.token_urlsafe(32); pathlib.Path("local/rome.secret").open("x").write(s); print(hashlib.sha256(s.encode()).hexdigest())')
 export ASSET_BUCKET=$(terraform -chdir=infra output -raw bucket)
+python -m lens.seed
 python -m lens.bootstrap --publish-reviewed-catalog
 ```
 
@@ -91,13 +92,20 @@ Attendi 200 e poi 401. Verifica quindi con veri token di test che discovery e sy
 
 Dopo la pubblicazione ogni edge usa il proprio token per PUT /v1/nodes/{node_id} e poi per il sync. Controlla che il primo PUT restituisca 204, che il nodo compaia in discovery e che due nodi sovrapposti possano scaricare le stesse foto. L’ordine usa compute_level, senza interrogare l’hardware del nodo. La scelta del nodo è distinta dal bilanciamento delle istanze Cloud Run.
 
-Terraform predispone anche un Cloud Run Job con una singola attività e senza nuovi tentativi automatici. L’esecuzione consuma risorse del progetto anche se non usa Gemini. Solo dopo l’autorizzazione alla spesa, imposta min_artworks in terraform.tfvars, applica il piano controllato e avvia il job quando si registrano nodi con poche opere.
+Con `auto_populate = true` (predefinito) e un’immagine configurata, Terraform assegna al service account del backend il ruolo `roles/run.invoker` sul solo job `art-lens-populate`. Il servizio inoltra una richiesta [jobs.run](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs/run) senza override. L’API aspetta la conferma di avvio e restituisce il catalogo disponibile senza attendere la ricerca su Wikimedia. Il job può consumare credito anche con Gemini disattivato. Per un primo deploy esclusivamente manuale imposta `auto_populate = false` prima del piano. In questo caso il job rimane disponibile per l’esecuzione manuale.
+
+1. Carica le schede iniziali prima di collegare i nodi. Se ogni nodo abilitato ha almeno `min_artworks` opere e tutte le schede Wikidata hanno tre immagini, la registrazione e i sync non avviano il job.
+2. Quando manca una zona o una scheda ha poche viste, la prima registrazione o sincronizzazione valida prenota un avvio in `system/population` su Firestore. Ogni esecuzione considera tutti i nodi abilitati. Due nodi con identici centro e raggio condividono la ricerca. Un nodo registrato mentre il job è già in corso potrà innescare un secondo passaggio al prossimo sync se resta scoperto.
+3. Il job carica e verifica le schede progressivamente. Solo le schede con tre foto entrano come nuove opere del popolamento ordinario. La scoperta interattiva tramite Gemini può iniziare da una foto documentata e riceverne altre dopo il sync. Se le fonti non bastano, il log `population_incomplete` segnala quante zone o schede restano incomplete. Un passaggio terminato senza errori non si ripete a ogni sync per gli stessi elementi.
+4. Se la partenza fallisce, il registro resta valido. Un sync successivo può riprovare dopo cinque minuti. Per la stessa richiesta sono previsti al massimo due tentativi automatici. Un blocco di 35 minuti protegge da esecuzioni simultanee e scade in caso di arresto improvviso del worker, il cui timeout è di 30 minuti. Il job stesso ha una sola attività e zero retry di Cloud Run.
+
+Per ripetere una ricerca rimasta incompleta controlla prima i log, la disponibilità delle fonti e il budget. Dopo autorizzazione, puoi avviare manualmente il job.
 
 ```sh
 gcloud run jobs execute art-lens-populate --region europe-west1 --project project-mobile-1 --wait
 ```
 
-Segui i log catalog_add e il riepilogo finale. Ogni opera verificata è disponibile dal pull successivo. Il job è avviato manualmente. Ricontrolla immagini, licenze e posizione per le aree della demo. Impostando image vuota nel piano di spegnimento si rimuove anche il job.
+Per ricostruire una prova cerca in Logs Explorer gli eventi `api_request` con `operation=register_node` oppure `operation=sync`, `node_id`, versione, numero di schede, durata in ms e stato HTTP. Confronta `population_requested`, `catalog_add` e `population_finished`. In caso di problemi cerca `population_start_failed`, `population_already_running` e `population_incomplete`. I log applicativi riportano i request ID validati per riconoscimento e cronologia. Evita di condividere URL completi e log di piattaforma contenenti query string. Ricontrolla immagini, licenze e posizione prima della presentazione.
 
 ## 5. Prima inferenza autorizzata e spegnimento
 

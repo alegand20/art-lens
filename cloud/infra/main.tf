@@ -1,7 +1,8 @@
 locals {
-  project        = "project-mobile-1"
-  region         = "europe-west1"
-  gemini_enabled = var.gemini_call_limit > 0
+  project          = "project-mobile-1"
+  region           = "europe-west1"
+  gemini_enabled   = var.gemini_call_limit > 0
+  dispatch_enabled = var.image != "" && var.auto_populate
   services = setunion(
     toset([
       "run.googleapis.com",
@@ -106,7 +107,7 @@ resource "google_storage_bucket_iam_member" "refs" {
 }
 resource "google_cloud_run_v2_service" "api" {
   count               = var.image == "" ? 0 : 1
-  depends_on          = [google_project_iam_member.runtime, google_storage_bucket_iam_member.refs, google_firestore_database.catalog]
+  depends_on          = [google_project_iam_member.runtime, google_storage_bucket_iam_member.refs, google_firestore_database.catalog, google_cloud_run_v2_job_iam_member.start_population]
   name                = "art-lens"
   location            = local.region
   deletion_protection = false
@@ -139,6 +140,14 @@ resource "google_cloud_run_v2_service" "api" {
         value = jsonencode(var.node_hashes)
       }
       env {
+        name  = "MIN_ARTWORKS"
+        value = tostring(var.min_artworks)
+      }
+      env {
+        name  = "POPULATION_JOB"
+        value = local.dispatch_enabled ? google_cloud_run_v2_job.populate[0].id : ""
+      }
+      env {
         name  = "GEMINI_CALL_LIMIT"
         value = tostring(var.gemini_call_limit)
       }
@@ -168,7 +177,21 @@ variable "min_artworks" {
   }
 }
 
-# Explicit execution only. Registration never waits on Wikimedia or starts a thread.
+variable "auto_populate" {
+  description = "Let authenticated node registration and sync trigger the catalog job when needed."
+  type        = bool
+  default     = true
+}
+
+# One separate worker. Only the API runtime can request a run through this binding.
+resource "google_cloud_run_v2_job_iam_member" "start_population" {
+  count    = local.dispatch_enabled ? 1 : 0
+  location = local.region
+  name     = google_cloud_run_v2_job.populate[0].name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.runtime.email}"
+}
+
 resource "google_cloud_run_v2_job" "populate" {
   count               = var.image == "" ? 0 : 1
   depends_on          = [google_project_iam_member.runtime, google_storage_bucket_iam_member.refs, google_firestore_database.catalog]

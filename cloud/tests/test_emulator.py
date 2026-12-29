@@ -2,11 +2,12 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from test_api import GET, POST, RID, H, N, S, U, client, expect, files, fixture
 
+from lens import jobs
 from lens.core import Firestore, Problem, catalog, register, reserve, seed
 from lens.seed import ROME, ROOT
 
@@ -82,3 +83,20 @@ def test_local_documents():
     saved = catalog(db)
     assert len(saved["nodes"]) == 6 and saved["versions"]["rome"] == 2
     assert all(saved["versions"][f"sg-{i}"] == 0 for i in range(4))
+
+    # Separate Firestore clients simulate several service instances sharing the same job.
+    db.put(jobs.STATE, None)
+    with patch("google.cloud.storage.Client"):
+        other_instance = Firestore("demo-art-lens", "fake-bucket")
+    start = Mock()
+    with ThreadPoolExecutor(4) as pool:
+        list(
+            pool.map(
+                lambda client: jobs.schedule(client, saved, 20, start),
+                [db, other_instance] * 2,
+            )
+        )
+    start.assert_called_once_with()
+    jobs.run_job(other_instance, 20, lambda *_: {})
+    jobs.schedule(db, saved, 20, start)
+    start.assert_called_once_with()

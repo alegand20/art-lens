@@ -101,10 +101,10 @@ def precise_location(data):
     return bool(coords and 0 < (coords[0].get("precision") or 0) <= 0.001)
 
 
-def card(data, kind):
+def card(data, kind, *, description=None):
     qid = data["id"]
     name = data["labels"]["it"]["value"]
-    desc = data["descriptions"]["it"]["value"]
+    desc = description or data["descriptions"]["en"]["value"].strip()
     coords = [p for p in values(data, "P625") if p["globe"].endswith("/Q2")]
     if (
         not desc
@@ -200,7 +200,7 @@ def download(url):
 
 
 def references(data, multi=False, names=None):
-    names = names or image_names(data)
+    names = image_names(data) if names is None else names
     if not names:
         return
     pages = query(

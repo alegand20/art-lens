@@ -9,8 +9,8 @@ from pathlib import Path
 
 import requests
 
-from . import sources
-from .core import catalog, covers, duplicate, publish, snapshot, validate
+from . import jobs, sources
+from .core import Problem, catalog, covers, duplicate, publish, snapshot, validate
 
 # Conservative selection for the demo. Avoid populating replicas with cities,
 # transport stops or people returned by the geographic search.
@@ -107,8 +107,8 @@ def ranked(node, known):
 
 def pictures(data):
     names = sources.image_names(data)
-    for lang in ("it", "en", "fr", "de", "es"):
-        if len(names) >= 5:
+    for lang in ("it", "en", "fr", "de", "es", "nl", "pt", "ja", "pl"):
+        if len(names) >= 6:
             break
         title = data["sitelinks"].get(lang + "wiki", {}).get("title")
         if not title:
@@ -133,6 +133,25 @@ def pictures(data):
     return names
 
 
+def extra_views(data, existing, used):
+    """Consider multiple editions of the same Wikidata item. Never reuse the query photo."""
+    originals = {sources.filename(r).casefold() for r in existing}
+    names = [name for name in pictures(data) if name.casefold() not in originals]
+    if not names:
+        return
+    for ref, web, raw in sources.references(data, names=names):
+        original = sources.filename(ref).casefold()
+        if ref["sha256"] in used or original in originals:
+            continue
+        try:
+            validate("CloudReference", ref)
+        except Problem:
+            continue
+        used.add(ref["sha256"])
+        originals.add(original)
+        yield ref, web, raw
+
+
 def make_card(node, qid, kind):
     data = sources.entity(qid)
     if not sources.precise_location(data):
@@ -140,22 +159,14 @@ def make_card(node, qid, kind):
     item = sources.card(data, kind)
     if data["id"] != qid or not covers(node, item["location"]):
         return
-    names = pictures(data)
-    if len(names) < 2:
-        return
     assets = {}
-    seen = set()
-    for ref, web, raw in sources.references(data, names=names):
-        if ref["image_id"] in assets or ref["source_url"] in seen:
-            continue
-        seen.add(ref["source_url"])
+    for ref, web, raw in extra_views(data, [], set()):
         assets[ref["image_id"]] = raw
         item["references"].append(ref)
         item["image"] = item["image"] or web
         if len(assets) == 3:
-            break
-    if len(assets) >= 2:
-        return validate("Artwork", item), assets
+            return validate("Artwork", item), assets
+    # Prefer the next ranked candidate if we cannot document three distinct views.
 
 
 def top_up(store, item, cat):
@@ -164,13 +175,8 @@ def top_up(store, item, cat):
         return False
     used = {r["sha256"] for a in cat["items"].values() for r in a["references"]}
     refs = list(item["references"])
-    originals = {r["source_url"] for r in refs}
-    for ref, _, raw in sources.references(data, names=pictures(data)):
-        if ref["sha256"] in used or ref["source_url"] in originals:
-            continue
+    for ref, _, raw in extra_views(data, refs, used):
         store.upload(ref["image_id"], raw)
-        used.add(ref["sha256"])
-        originals.add(ref["source_url"])
         refs.append(ref)
         if len(refs) >= 3:
             break
@@ -186,6 +192,7 @@ def populate(store, minimum, *, export=None, attempts=40):
         raise ValueError("Invalid minimum")
     report = {}
     checked = set()
+    searched = set()
     for node in catalog(store)["nodes"]:
         if not node["enabled"]:
             continue
@@ -218,9 +225,10 @@ def populate(store, minimum, *, export=None, attempts=40):
             "added": [],
             "enriched": enriched,
         }
-        if initial >= minimum:
-            report[key]["after"] = initial
+        area = (node["center"]["lat"], node["center"]["lon"], node["radius_m"])
+        if initial >= minimum or area in searched:
             continue
+        searched.add(area)
         known = {k[3:] for k in cat["items"] if k.startswith("wd:")}
         try:
             choices = ranked(node, known)
@@ -235,7 +243,7 @@ def populate(store, minimum, *, export=None, attempts=40):
                 continue
             try:
                 result = make_card(node, qid, kind)
-            except sources.ERRORS:
+            except (*sources.ERRORS, Problem):
                 continue
             if not result:
                 continue
@@ -268,7 +276,9 @@ def populate(store, minimum, *, export=None, attempts=40):
                 ),
                 flush=True,
             )
-        report[key]["after"] = len(snapshot(catalog(store), key))
+    for key, row in report.items():
+        row["after"] = len(snapshot(catalog(store), key))
+        row["missing"] = max(0, minimum - row["after"])
     return report
 
 
@@ -289,7 +299,11 @@ def main():
         if not args.local_db.is_file():
             parser.error("Register a local node first")
         store = LocalCatalog(args.local_db)
-    result = populate(store, int(os.getenv("MIN_ARTWORKS", "20")), export=args.export)
+    minimum = int(os.getenv("MIN_ARTWORKS", "20"))
+    if args.cloud:
+        result = jobs.run_job(store, minimum, populate, export=args.export)
+    else:
+        result = populate(store, minimum, export=args.export)
     print(json.dumps(result, indent=2))
     if any("error" in row for row in result.values()):
         raise SystemExit(1)

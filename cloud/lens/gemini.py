@@ -118,6 +118,9 @@ class Gemini:
                         event="gemini_usage",
                         request_id=rid,
                         tokens=usage.get("totalTokenCount"),
+                        input_tokens=usage.get("promptTokenCount"),
+                        output_tokens=usage.get("candidatesTokenCount"),
+                        thinking_tokens=usage.get("thoughtsTokenCount"),
                     )
                 ),
                 flush=True,

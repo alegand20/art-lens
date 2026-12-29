@@ -53,10 +53,12 @@ def prepare(qid, row):
     item = (
         json.loads(path.read_text())
         if path.exists()
-        else card(entity(qid), row["type"])
+        else card(entity(qid), row["type"], description=row["description"])
     )
     if item["artwork_id"] != "wd:" + qid:
         raise ValueError("Unexpected identity")
+    # Update old local catalogs without downloading reviewed images again.
+    item["description"] = row["description"]
     refs = {
         filename(r): r for r in item["references"] if filename(r) in files and cached(r)
     }

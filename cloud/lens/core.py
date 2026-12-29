@@ -360,6 +360,12 @@ def seed(store, root, nodes=None, *, selection=None):
     if selection is not None:
         from .sources import filename
 
+        if any(
+            a["description"]
+            != selection.get(a["artwork_id"][3:], {}).get("description")
+            for a in items
+        ):
+            raise ValueError("Stale seed descriptions. Run python -m lens.seed")
         if {a["artwork_id"]: [filename(r) for r in a["references"]] for a in items} != {
             "wd:" + qid: row["files"] for qid, row in selection.items()
         }:

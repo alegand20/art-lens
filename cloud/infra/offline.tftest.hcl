@@ -14,7 +14,7 @@ run "base_without_vertex" {
       !contains(keys(google_project_iam_member.runtime), "roles/aiplatform.user") &&
       contains(keys(google_project_iam_member.runtime), "roles/datastore.user") &&
       length(google_cloud_run_v2_service.api) == 0 &&
-      length(google_cloud_run_v2_job.populate) == 0
+      length(google_cloud_run_v2_job.populate) == 0 && length(google_cloud_run_v2_job_iam_member.start_population) == 0
     )
     error_message = "The initial plan must keep Firestore access without Vertex AI or Cloud Run workloads."
   }
@@ -71,6 +71,25 @@ run "separate_population_job" {
   }
   assert {
     condition     = var.min_artworks == 20 && google_cloud_run_v2_job.populate[0].template[0].task_count == 1 && google_cloud_run_v2_job.populate[0].template[0].template[0].max_retries == 0
-    error_message = "One explicit task without automatic retries."
+    error_message = "One separate task without automatic Cloud Run retries."
+  }
+
+  assert {
+    condition     = length(google_cloud_run_v2_job_iam_member.start_population) == 1 && google_cloud_run_v2_job_iam_member.start_population[0].role == "roles/run.invoker" && google_cloud_run_v2_job_iam_member.start_population[0].name == "art-lens-populate"
+    error_message = "Grant job invocation only on the population job."
+  }
+}
+
+run "manual_population" {
+  command = plan
+  variables {
+    billing_verified = true
+    image            = "europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    node_hashes      = { demo = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
+    auto_populate    = false
+  }
+  assert {
+    condition     = length(google_cloud_run_v2_job_iam_member.start_population) == 0 && length(google_cloud_run_v2_job.populate) == 1 && [for env in google_cloud_run_v2_service.api[0].template[0].containers[0].env : env.value if env.name == "POPULATION_JOB"] == [""]
+    error_message = "Manual mode must not expose dispatch to the API."
   }
 }
