@@ -101,7 +101,7 @@ class CloudApi(
         /** PROVISIONAL: the cloud may need some seconds to start. */
         val SHORT_TIMEOUT: Duration = Duration.ofSeconds(10)
 
-        /** Longer than the 75 seconds after which Cloud Run closes a request. */
-        val RECOGNIZE_TIMEOUT: Duration = Duration.ofSeconds(80)
+        /** As for the edges. It must stay longer than the time after which Cloud Run closes a request. */
+        val RECOGNIZE_TIMEOUT: Duration = Duration.ofSeconds(150)
     }
 }

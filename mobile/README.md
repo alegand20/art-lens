@@ -211,7 +211,7 @@ never search at the same time: the phone usually needs less than a second, so li
 1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
    position and the other hidden data of a gallery photo are removed.
 2. `POST /v1/recognize` sends it with the position, only for `on_site`, and the 5 best local candidates as a hint.
-3. The app waits up to 80 seconds for each server. "Annulla" stops everything and closes the connection, so the edge can
+3. The app waits up to 150 seconds for each server. "Annulla" stops everything and closes the connection, so the edge can
    avoid calling the cloud.
 4. If the edge gives no outcome, the photo goes to the other edges of the area and then to the cloud. Photo and
    `request_id` are always the same, so the cloud does not pay Gemini twice.
@@ -221,10 +221,10 @@ An outcome is final, also `unknown`: the other edges have the same artworks, and
 | Answer | Next step |
 |---|---|
 | Edge off, busy (429), unavailable (503), error or wrong answer | Next edge of the area, then the cloud |
-| Edge silent for 80 seconds | Cloud: the user has already waited for long |
+| Edge silent for 150 seconds | Cloud: the user has already waited for long |
 | `cloud_unavailable` from the edge | Cloud, once. The other edges would search the same artworks |
 | `cloud_timeout` or `processing` | The cloud has the photo: only `GET /v1/recognitions/{request_id}` |
-| Cloud silent for 80 seconds | As above |
+| Cloud silent for 150 seconds | As above |
 | Cloud busy (429) | Two more attempts, after 3 and 6 seconds |
 | Cloud off or with an error | The search ends, see below |
 | Token refused twice, 400 or 413 | The search stops: it would be the same everywhere |

@@ -36,8 +36,8 @@ class EdgeApi(
     private companion object {
         val CATALOG_TIMEOUT: Duration = Duration.ofSeconds(15)
 
-        /** Longer than the 60 seconds that the edge gives to the cloud. The time to send the photo counts too. */
-        val RECOGNIZE_TIMEOUT: Duration = Duration.ofSeconds(80)
+        /** Longer than the 120 seconds that the edge gives to the cloud in the tests with Gemini. The time to send the photo counts too. */
+        val RECOGNIZE_TIMEOUT: Duration = Duration.ofSeconds(150)
         const val MAX_ARTWORKS = 50
 
         /** Only tools/mock_edge.py sends it, it is not in the contract. */
