@@ -44,6 +44,9 @@ class HistoryRepository(private val dao: HistoryDao, private val cloud: (userId:
     /** The user does not see it any more, the cloud removes it as soon as possible. */
     suspend fun remove(userId: String, requestId: String) = writing.withLock { dao.markToRemove(userId, requestId) }
 
+    /** As [remove], for all the entries of this phone. The contract removes them from the cloud one at a time. */
+    suspend fun removeAll(userId: String) = writing.withLock { dao.markAllToRemove(userId) }
+
     /** Tells the cloud what it does not know yet. @throws ApiException when something is still to be sent. */
     suspend fun send(userId: String) = exchanging.withLock { sendPending(userId, cloud(userId)) }
 

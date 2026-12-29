@@ -92,6 +92,7 @@ class RecognizeTest {
             fixture("recognition_processing", 202) to ApiException.StillSearching::class.java,
             fixture("recognition_processing") to ApiException.StillSearching::class.java,
             MockResponse(code = 500) to ApiException.InvalidAnswer::class.java,
+            MockResponse(code = 502, body = "<html></html>") to ApiException.Unreachable::class.java,
             MockResponse(body = "<html>login</html>") to ApiException.InvalidAnswer::class.java,
         ).forEach { (response, expected) ->
             server.enqueue(response)

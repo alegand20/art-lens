@@ -16,7 +16,7 @@ data class EdgeNode(val nodeId: String, val center: PointDto, val radiusM: Doubl
 /**
  * The edges to try, in this order.
  *
- * @property covering false when no node covers the position: then there is only the closest one.
+ * @property covering false when no node of the cloud covers the position: then there is only the closest one.
  */
 data class NodeChoice(val nodes: List<EdgeNode>, val covering: Boolean)
 
@@ -30,6 +30,10 @@ class NodeDirectory(private val cloud: CloudApi, private val dao: NodeDao, priva
     /** Only in memory: the position of the user is never saved. */
     private var lastUpdate: Update? = null
     private val unreachableSince = mutableMapOf<String, Duration>()
+
+    /** Written by the user: it goes before the ones of the cloud. */
+    @Volatile
+    var manual: EdgeNode? = null
 
     /**
      * Asks the cloud for the list, only if the last one is old, of another area or with a node that did not answer.
@@ -52,16 +56,23 @@ class NodeDirectory(private val cloud: CloudApi, private val dao: NodeDao, priva
     suspend fun around(position: PointDto): NodeChoice {
         val nodes = known()
         val covering = nodes.filter { distanceM(position, it.center) <= it.radiusM }
-        if (covering.isEmpty()) return NodeChoice(listOfNotNull(nodes.minByOrNull { distanceM(position, it.center) }), covering = false)
-        return NodeChoice(covering.sortedBy { isUnreachable(it) }, covering = true)
+        if (covering.isEmpty()) return NodeChoice(inOrder(listOfNotNull(nodes.minByOrNull { distanceM(position, it.center) })), covering = false)
+        return NodeChoice(inOrder(covering), covering = true)
     }
 
-    suspend fun find(nodeId: String): EdgeNode? = known().find { it.nodeId == nodeId }
+    /** Without a position the last edge that gave a catalogue is the most sensible one, then the others of its area. */
+    suspend fun withoutPosition(lastUsed: String?): List<EdgeNode> {
+        val last = known().find { it.nodeId == lastUsed } ?: return inOrder(emptyList())
+        return inOrder(listOf(last) + around(last.center).nodes)
+    }
+
+    private fun inOrder(fromCloud: List<EdgeNode>): List<EdgeNode> =
+        (listOfNotNull(manual) + fromCloud).distinctBy { it.url }.sortedBy { isUnreachable(it) }
 
     fun unreachable(node: EdgeNode) {
         unreachableSince[node.nodeId] = now()
-        // Its address may have changed.
-        lastUpdate = null
+        // Its address may have changed, and the cloud knows the new one.
+        if (node != manual) lastUpdate = null
     }
 
     private fun isUnreachable(node: EdgeNode): Boolean = unreachableSince[node.nodeId]?.let { now() - it < UNREACHABLE_FOR } ?: false

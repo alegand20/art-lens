@@ -78,6 +78,8 @@ The mock cloud keeps the history of each user only in memory: when it stops, the
 Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
 `http` except towards `localhost` in the debug version.
 
+A cloud on `localhost` or on a private Tailscale network (`.ts.net`) is always shown as a mock.
+
 ## Try the app with the real edge
 
 The node runs on this computer with Docker, together with the mock cloud of the edge: no credits are spent. The guide of
@@ -98,9 +100,19 @@ the edge, `edge/README.md`, is on the branch `edge` until it is merged.
 Tried on 28 December 2026 with an Oppo A72 and a Mac: account accepted, drawing recognized by the edge, another photo
 passed on to the mock cloud. The sample catalogue contains only drawings, so this says nothing about real artworks.
 
-The mock cloud of the edge has no history: the entries stay on the phone as "Da inviare al cloud".
+The mock cloud of the edge keeps the history only in memory: when it stops, the history is empty.
 
 An answer of the mock cloud shows "CLOUD FINTO" also when it comes through the edge.
+
+## Write the address of an edge by hand
+
+"Scrivi l'indirizzo dell'edge" is for an edge that the cloud does not know, for example on a private Tailscale network. The
+address stays on the phone until "Togli".
+
+- It must be `https`, because the photo and the token of the user go there. Plain `http` is accepted only for `localhost`,
+  that is a computer reached with `adb reverse`. A path, such as `/v1/health`, is removed.
+- That edge goes before the ones of the cloud, whatever the position, also when the cloud is off or "Dal vivo" is off.
+- If it does not answer, the app goes on as usual: the other edges, then the cloud.
 
 ## How the edge is chosen
 
@@ -117,10 +129,10 @@ The cloud advises, the app contacts the edges directly. The photos never pass th
 | The cloud is off, slow (over 10 seconds) or answers with an error | Uses the last saved list and says it |
 | No list was ever received | The phone still uses its saved catalogue. A photo to send asks for the list again |
 | An edge is off, busy, slow or answers badly to the catalogue request | Asks the next one that covers the area |
-| An edge was not reachable | For one minute it is tried after the others |
+| An edge was not reachable, or a proxy answers 502 for it | For one minute it is tried after the others |
 | No edge covers the position | Uses only the closest one |
 | An edge has a wrong address, or is disabled | It is skipped |
-| "Dal vivo" off or no position | Uses the edge of the saved catalogue |
+| "Dal vivo" off or no position | Uses the edge written by hand, if any, then the one of the saved catalogue, then the others that cover its centre |
 | The edge refuses the token also after a new one | Stops: the other edges would refuse it too |
 
 For the photos see "How a photo is searched".
@@ -256,6 +268,7 @@ while the app is closed.
 | Entry removed without network | It disappears at once, the cloud is told later |
 | Entry changed while it is being sent | The last change wins |
 | The cloud refuses an entry (400) | It stays on this phone and is not sent again |
+| Whole history deleted from the menu | It disappears at once, after a confirmation. The cloud removes the entries one at a time, also later |
 | Entry removed from another phone | It disappears here too, when the history is updated |
 | The history arrives only in part | Nothing changes on the phone |
 | Another user signs in | Everybody sees and sends only their own entries |
@@ -388,6 +401,8 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 |---|---|---|
 | `RecognitionDecisionTest`, `ArtworkRankingTest` | Ranking and acceptance rule | Computer, `./gradlew :app:testDebugUnitTest` |
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
+| `EdgeAddressTest` | Addresses written by hand: accepted, corrected, refused | Computer |
+| `MockCloudTest` | Which addresses can only be a mock cloud | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |

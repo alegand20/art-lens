@@ -39,6 +39,7 @@ import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.R
 import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.history.HistoryScreen
+import it.artlens.mobile.nodes.isMockCloud
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Temporary screen to try the recognition on photos of the camera or of the gallery. It will not be part of the final app. */
@@ -109,6 +110,8 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
                     state,
                     onTestPlace = viewModel::useTestPlace,
                     onPermission = viewModel::startFollowing,
+                    onUseEdge = viewModel::useEdge,
+                    onRemoveEdge = viewModel::removeEdge,
                     onRefresh = viewModel::refreshCatalog,
                     onHistory = { historyOpen = true },
                 )
@@ -134,6 +137,8 @@ private fun Header(
     state: RecognitionTestUiState,
     onTestPlace: (TestPlace?) -> Unit,
     onPermission: () -> Unit,
+    onUseEdge: (String) -> Boolean,
+    onRemoveEdge: () -> Unit,
     onRefresh: () -> Unit,
     onHistory: () -> Unit,
 ) {
@@ -141,6 +146,7 @@ private fun Header(
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
         PositionPanel(state, onTestPlace, onPermission)
         NodeText(state)
+        EdgePanel(state.manualEdge, enabled = !state.busy, onUseEdge, onRemoveEdge)
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
         ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = !state.busy)
@@ -166,17 +172,18 @@ private fun PhotoButtons(enabled: Boolean, onShoot: () -> Unit, onPick: () -> Un
 @Composable
 private fun NodeText(state: RecognitionTestUiState) {
     // Only a cloud on the computer, reached with "adb reverse", has this address.
-    if (BuildConfig.CLOUD_URL.toHttpUrl().host == "localhost") {
+    if (BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud) {
         Text("CLOUD FINTO, solo per le prove", color = MaterialTheme.colorScheme.error)
     }
     val choice = state.nodes ?: return
+    val fromCloud = choice.nodes.filter { it.url != state.manualEdge }
     if (!state.cloudAnswered) {
-        Text("Il cloud non ha dato l'elenco degli edge" + if (choice.nodes.isEmpty()) "." else ": uso l'ultimo salvato.")
+        Text("Il cloud non ha dato l'elenco degli edge" + if (fromCloud.isEmpty()) "." else ": uso l'ultimo salvato.")
     }
-    val names = choice.nodes.joinToString { it.nodeId }
+    val names = fromCloud.joinToString { it.nodeId }
     Text(
         when {
-            choice.nodes.isEmpty() -> "Nessun edge conosciuto"
+            fromCloud.isEmpty() -> "Nessun edge conosciuto dal cloud"
             choice.covering -> "Edge della zona: $names"
             else -> "Nessun edge copre questa zona, uso il più vicino: $names"
         },

@@ -35,6 +35,12 @@ data class NodeDto(
     val enabled: Boolean,
 )
 
+/**
+ * The real cloud is on the Internet. On `localhost`, reached with "adb reverse", or on a private Tailscale network there
+ * can only be a mock.
+ */
+val HttpUrl.isMockCloud: Boolean get() = host == "localhost" || host.endsWith(".ts.net")
+
 /** Client of the cloud. @param token see [ApiClient]. */
 class CloudApi(
     baseUrl: HttpUrl,
@@ -44,8 +50,7 @@ class CloudApi(
 ) {
     private val api = ApiClient(baseUrl, client, token)
 
-    /** The real cloud is on the Internet: on this address there can only be a mock, reached with "adb reverse". */
-    val isMock: Boolean = baseUrl.host == "localhost"
+    val isMock: Boolean = baseUrl.isMockCloud
 
     /** In order of preference for this position. The cloud receives it with an error of about 100 m, enough to choose. */
     suspend fun nodes(position: PointDto): List<NodeDto> {

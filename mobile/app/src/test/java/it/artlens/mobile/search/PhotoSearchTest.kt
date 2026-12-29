@@ -69,12 +69,12 @@ class PhotoSearchTest {
 
     @Test
     fun `a busy or broken edge leaves the turn to the next one`() {
-        listOf(busy, unavailable, MockResponse(code = 500), MockResponse(body = "<html></html>")).forEach {
+        listOf(busy, unavailable, MockResponse(code = 500), MockResponse(code = 502), MockResponse(body = "<html></html>")).forEach {
             first.enqueue(it)
             second.enqueue(recognized)
             assertTrue(search().outcome is SearchAnswer.Recognized)
         }
-        assertCalls(first = 4, second = 4, cloud = 0)
+        assertCalls(first = 5, second = 5, cloud = 0)
     }
 
     @Test

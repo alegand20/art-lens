@@ -78,6 +78,10 @@ interface HistoryDao {
         write(listOf(old.copy(state = HistoryState.TO_REMOVE, change = old.change + 1)))
     }
 
+    /** As [markToRemove], for every entry that the user sees. */
+    @Query("UPDATE history SET state = 'TO_REMOVE', `change` = `change` + 1 WHERE userId = :userId AND state != 'TO_REMOVE'")
+    suspend fun markAllToRemove(userId: String)
+
     /**
      * The cloud wins, except on the entries that it does not know yet.
      *

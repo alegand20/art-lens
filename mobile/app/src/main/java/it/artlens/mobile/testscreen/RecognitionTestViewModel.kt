@@ -32,6 +32,8 @@ import it.artlens.mobile.nodes.CloudApi
 import it.artlens.mobile.nodes.EdgeNode
 import it.artlens.mobile.nodes.NodeChoice
 import it.artlens.mobile.nodes.NodeDirectory
+import it.artlens.mobile.nodes.manualNode
+import it.artlens.mobile.nodes.parseEdgeAddress
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.opencv.android.OpenCVLoader
@@ -166,6 +169,8 @@ data class RecognitionTestUiState(
     val nodes: NodeChoice? = null,
     /** False when [nodes] comes from the saved list, because the cloud did not answer. */
     val cloudAnswered: Boolean = true,
+    /** Address written by the user, null when only the nodes of the cloud are used. */
+    val manualEdge: HttpUrl? = null,
     /** Not null when an invented position replaces the real one. */
     val testPlace: TestPlace? = null,
     val position: PositionStatus = PositionStatus.Searching,
@@ -203,13 +208,14 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     /** Only in memory: the position of the user is never saved. */
     private var downloadedFrom: PointDto? = null
     private var nextAutomaticDownload = Duration.ZERO
-    private val _state = MutableStateFlow(RecognitionTestUiState(testPlace = savedTestPlace()))
+    private val _state = MutableStateFlow(RecognitionTestUiState(testPlace = savedTestPlace(), manualEdge = savedEdge()))
     val state: StateFlow<RecognitionTestUiState> = _state.asStateFlow()
 
     /** Null for a moment while the user is signing out. */
     val user: StateFlow<User?> = accounts.user
 
     init {
+        directory.manual = _state.value.manualEdge?.let(::manualNode)
         viewModelScope.launch {
             // This object outlives the login screen: the next user must not see the photos of the previous one.
             accounts.user.map { it?.id }.distinctUntilChanged().drop(1).collect { forgetPhotos() }
@@ -267,6 +273,28 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         _state.update { it.copy(testPlace = place, error = null) }
         updatePosition()
     }
+
+    /** @return false when the address cannot be used: then nothing changes. */
+    fun useEdge(address: String): Boolean {
+        val url = parseEdgeAddress(address) ?: return false
+        changeEdge(url)
+        return true
+    }
+
+    /** Back to the nodes of the cloud only. */
+    fun removeEdge() = changeEdge(null)
+
+    private fun changeEdge(url: HttpUrl?) {
+        settings.edit().putString(EDGE_KEY, url?.toString()).apply()
+        directory.manual = url?.let(::manualNode)
+        // The catalogue must come from the new edge.
+        downloadedFrom = null
+        nextAutomaticDownload = Duration.ZERO
+        _state.update { it.copy(manualEdge = url, nodes = null, error = null) }
+        updatePosition()
+    }
+
+    private fun savedEdge(): HttpUrl? = settings.getString(EDGE_KEY, null)?.let(::parseEdgeAddress)
 
     private fun savedTestPlace(): TestPlace? =
         settings.getString(TEST_PLACE_KEY, null)?.let { name -> TestPlace.entries.find { it.name == name } }
@@ -500,12 +528,12 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         return SearchState.Answered(answer, time)
     }
 
-    /** Without a position the last edge that gave a catalogue is the most sensible one. Empty when only the cloud is left. */
+    /** Empty when only the cloud is left. */
     private suspend fun nodesFor(request: SearchRequest): List<EdgeNode> =
         if (request.area != null) {
             directory.around(request.area.center).nodes.ifEmpty { findNodes(request.area, force = false) }
         } else {
-            listOfNotNull(_state.value.catalog?.let { directory.find(it.nodeId) })
+            directory.withoutPosition(lastUsed = _state.value.catalog?.nodeId)
         }
 
     private fun now(): Duration = SystemClock.elapsedRealtimeNanos().nanoseconds
@@ -635,6 +663,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         const val THUMBNAIL_PX = 400
 
         const val TEST_PLACE_KEY = "test_place"
+        const val EDGE_KEY = "manual_edge"
 
         /** After a failed automatic download. The button works at any time. */
         val RETRY_AFTER = 60.seconds

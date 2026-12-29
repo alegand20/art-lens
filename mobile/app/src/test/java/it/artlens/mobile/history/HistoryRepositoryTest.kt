@@ -107,6 +107,33 @@ class HistoryRepositoryTest {
     }
 
     @Test
+    fun `the whole history disappears at once and then also from the cloud`() {
+        listOf("a", "b", "c").forEach(::save)
+        cloud.enqueue(MockResponse(code = 204))
+        cloud.enqueue(MockResponse(code = 400))
+        cloud.enqueue(MockResponse(code = 503))
+        assertThrows(ApiException.Unavailable::class.java) { send() }
+        removeAll()
+        assertTrue("sent, refused and still to be sent", visible().isEmpty())
+        cloud.enqueue(MockResponse(code = 204))
+        cloud.enqueue(MockResponse(code = 503))
+        assertThrows(ApiException.Unavailable::class.java) { send() }
+        assertEquals("the others are not lost", 2, dao.rows.value.size)
+        repeat(2) { cloud.enqueue(MockResponse(code = 204)) }
+        send()
+        assertTrue(dao.rows.value.isEmpty())
+        save("d")
+        assertEquals("a new artwork is saved as usual", listOf("d"), visible().map { it.requestId })
+    }
+
+    @Test
+    fun `the history of another user of the phone is not touched`() {
+        save("a")
+        runBlocking { history.removeAll(BOB) }
+        assertEquals(listOf("a" to HistoryState.TO_SEND), states())
+    }
+
+    @Test
     fun `an entry removed while it is being sent is removed from the cloud too`() = runBlocking {
         save("a")
         cloud.enqueue(MockResponse.Builder().code(204).headersDelay(300, TimeUnit.MILLISECONDS).build())
@@ -218,6 +245,8 @@ class HistoryRepositoryTest {
     private fun save(id: String) = runBlocking { history.save(ALICE, note(id)) }
 
     private fun remove(id: String) = runBlocking { history.remove(ALICE, id) }
+
+    private fun removeAll() = runBlocking { history.removeAll(ALICE) }
 
     private fun send() = runBlocking { history.send(ALICE) }
 

@@ -81,6 +81,8 @@ class ApiClient(
         401, 403 -> ApiException.Unauthorized()
         404 -> ApiException.NotFound()
         429 -> ApiException.Unavailable(code)
+        // From a proxy, such as the one of Tailscale, in front of a server that is off.
+        502 -> ApiException.Unreachable(IOException("HTTP $code"))
         503 -> when (errorCode()) {
             "cloud_unavailable" -> ApiException.CloudUnreachable()
             "cloud_timeout" -> ApiException.StillSearching()

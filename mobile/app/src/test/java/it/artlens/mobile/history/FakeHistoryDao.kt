@@ -23,6 +23,9 @@ class FakeHistoryDao : HistoryDao {
         this.rows.value = this.rows.value.filterNot { it.userId == new.userId && it.requestId == new.requestId } + new
     }
 
+    override suspend fun markAllToRemove(userId: String) =
+        write(all(userId).filter { it.state != HistoryState.TO_REMOVE }.map { it.copy(state = HistoryState.TO_REMOVE, change = it.change + 1) })
+
     override suspend fun setState(userId: String, requestId: String, change: Long, state: HistoryState) {
         find(userId, requestId)?.takeIf { it.change == change }?.let { write(listOf(it.copy(state = state))) }
     }

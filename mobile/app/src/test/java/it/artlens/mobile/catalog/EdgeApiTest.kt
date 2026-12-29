@@ -78,6 +78,7 @@ class EdgeApiTest {
             MockResponse(code = 503) to ApiException.Unavailable::class.java,
             MockResponse(code = 404) to ApiException.NotFound::class.java,
             MockResponse(code = 500) to ApiException.InvalidAnswer::class.java,
+            MockResponse(code = 502, body = "<html></html>") to ApiException.Unreachable::class.java,
             MockResponse(body = "<html>login</html>") to ApiException.InvalidAnswer::class.java,
             MockResponse(body = "{\"node_id\":\"rome\"}") to ApiException.InvalidAnswer::class.java,
         ).forEach { (response, expected) ->

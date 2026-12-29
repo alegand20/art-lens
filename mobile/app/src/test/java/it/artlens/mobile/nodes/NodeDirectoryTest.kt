@@ -5,10 +5,10 @@ import it.artlens.mobile.network.ApiException
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -127,11 +127,55 @@ class NodeDirectoryTest {
     }
 
     @Test
-    fun `a node is found by its name`() {
+    fun `without a position the last used node goes before the others of its area`() {
         update()
-        assertEquals("rome-2", runBlocking { directory.find("rome-2") }?.nodeId)
-        assertNull(runBlocking { directory.find("paris") })
+        assertEquals(listOf("rome-2", "rome"), withoutPosition("rome-2"))
+        assertEquals(listOf("new-york"), withoutPosition("new-york"))
+        assertEquals(emptyList<String>(), withoutPosition("paris"))
+        assertEquals(emptyList<String>(), withoutPosition(null))
     }
+
+    @Test
+    fun `without a position a node that is off is tried after the others`() {
+        update()
+        directory.unreachable(around(rome).nodes.first())
+        assertEquals(listOf("rome-2", "rome"), withoutPosition("rome"))
+        time += 61.seconds
+        assertEquals(listOf("rome", "rome-2"), withoutPosition("rome"))
+    }
+
+    @Test
+    fun `an address written by the user goes before the others, also in another area`() {
+        directory.manual = manualNode("https://edge.example.org/".toHttpUrl())
+        assertEquals("no list yet", listOf("edge.example.org"), around(rome).ids)
+        update()
+        assertEquals(listOf("edge.example.org", "rome", "rome-2"), around(rome).ids)
+        assertEquals(listOf("edge.example.org", "rome"), around(milan).ids)
+        assertFalse("the ones of the cloud are far", around(milan).covering)
+        assertEquals(listOf("edge.example.org", "rome-2", "rome"), withoutPosition("rome-2"))
+        directory.manual = null
+        assertEquals(listOf("rome", "rome-2"), around(rome).ids)
+    }
+
+    @Test
+    fun `an address that the cloud has too is tried only once`() {
+        update()
+        directory.manual = manualNode(around(rome).nodes.last().url)
+        assertEquals(listOf("edge-rome-2.example.org", "rome"), around(rome).ids)
+    }
+
+    @Test
+    fun `when the address of the user is off the others go first`() {
+        update()
+        val manual = manualNode("https://edge.example.org/".toHttpUrl())
+        directory.manual = manual
+        directory.unreachable(manual)
+        assertEquals(listOf("rome", "rome-2", "edge.example.org"), around(rome).ids)
+        runBlocking { directory.update(rome) }
+        assertEquals("the cloud does not know it", 1, server.requestCount)
+    }
+
+    private fun withoutPosition(lastUsed: String?) = runBlocking { directory.withoutPosition(lastUsed) }.map { it.nodeId }
 
     private val NodeChoice.ids get() = nodes.map { it.nodeId }
 

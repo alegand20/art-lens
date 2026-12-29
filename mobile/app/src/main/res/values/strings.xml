@@ -27,7 +27,16 @@
     <string name="login_problem_other">Something went wrong. Try again.</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
+    <string name="more_actions">More actions</string>
     <string name="mock_cloud">MOCK CLOUD, only for tests</string>
+    <string name="edge_write">Write the address of the edge</string>
+    <string name="edge_in_use">Edge written by hand: %1$s. It is tried first.</string>
+    <string name="edge_change">Change</string>
+    <string name="edge_remove">Remove</string>
+    <string name="edge_address">Address of the edge</string>
+    <string name="edge_explanation">It must begin with https://</string>
+    <string name="edge_wrong">Address not valid: it must begin with https://</string>
+    <string name="edge_use">Use</string>
     <string name="image_credit">Web image: %1$s, %2$s</string>
     <string name="image_unknown_author">unknown author</string>
     <string name="image_not_available">Image not available</string>
@@ -57,6 +66,10 @@
     <string name="history_remove">Remove</string>
     <string name="history_remove_question">Do you want to remove this entry?</string>
     <string name="history_remove_explanation">%1$s will disappear from the history of your account, on every phone.</string>
+    <string name="history_remove_all">Delete the whole history</string>
+    <string name="history_remove_all_question">Do you want to delete the whole history?</string>
+    <string name="history_remove_all_explanation">Entries to delete: %1$d. They will disappear from your account, on every phone. This cannot be undone.</string>
+    <string name="history_remove_all_confirm">Delete all</string>
     <string name="photo_not_sent">Photo not sent</string>
     <string name="photo_blurred">The photo looks blurred.</string>
     <string name="photo_too_dark">The photo is too dark.</string>

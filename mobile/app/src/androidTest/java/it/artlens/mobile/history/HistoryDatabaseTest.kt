@@ -57,6 +57,19 @@ class HistoryDatabaseTest {
     }
 
     @Test
+    fun removingEverythingHidesOnlyTheEntriesOfTheUser() = runBlocking {
+        listOf("sent", "pending").forEach { dao.save(row(it)) }
+        dao.setState("alice", "sent", change = 1, HistoryState.SENT)
+        dao.save(row("other", user = "bob"))
+        dao.markAllToRemove("alice")
+        assertEquals(emptyList<HistoryRow>(), dao.observe("alice").first())
+        assertEquals(listOf(HistoryState.TO_REMOVE to 2L, HistoryState.TO_REMOVE to 2L), dao.pending("alice").map { it.state to it.change })
+        dao.markAllToRemove("alice")
+        assertEquals("the ones already hidden do not change", listOf(2L, 2L), dao.pending("alice").map { it.change })
+        assertEquals(listOf("other"), dao.observe("bob").first().map { it.requestId })
+    }
+
+    @Test
     fun theCloudWinsExceptOnWhatItDoesNotKnow() = runBlocking {
         listOf("sent", "elsewhere", "pending").forEach { dao.save(row(it)) }
         listOf("sent", "elsewhere").forEach { dao.setState("alice", it, change = 1, HistoryState.SENT) }

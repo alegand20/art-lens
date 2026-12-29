@@ -60,10 +60,15 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** The entry disappears at once. If the cloud does not answer, it is told the next time. */
-    fun remove(requestId: String) {
+    fun remove(requestId: String) = change { userId -> history.remove(userId, requestId) }
+
+    /** As [remove], for the whole list. */
+    fun removeAll() = change { userId -> history.removeAll(userId) }
+
+    private fun change(write: suspend (userId: String) -> Unit) {
         val user = accounts.user.value ?: return
         viewModelScope.launch {
-            history.remove(user.id, requestId)
+            write(user.id)
             try {
                 history.send(user.id)
             } catch (e: ApiException) {
