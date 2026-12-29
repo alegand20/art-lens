@@ -63,19 +63,47 @@ def nearby(location):
         return []
 
 
-def identity(name):
-    if not name or len(name) > 150 or "|" in name:
-        return
-    page = query(
+def _article_ids(titles):
+    pages = query(
         "it.wikipedia",
-        titles=name,
+        titles="|".join(titles),
         redirects=1,
         prop="pageprops",
-        ppprop="wikibase_item",
-    )[0]
-    if page.get("ns") != 0 or page.get("missing"):
-        return
-    return page.get("pageprops", {}).get("wikibase_item")
+        ppprop="wikibase_item|disambiguation",
+    )
+    ids = set()
+    for page in pages:
+        props = page.get("pageprops", {})
+        qid = props.get("wikibase_item", "")
+        if (
+            page.get("ns") == 0
+            and not page.get("missing")
+            and "disambiguation" not in props
+            and re.fullmatch(r"Q[1-9][0-9]{0,15}", qid)
+        ):
+            ids.add(qid)
+    return ids
+
+
+def identity(name):
+    if not name or len(name) > 150 or "|" in name:
+        return None
+    ids = _article_ids([name])
+    return ids.pop() if len(ids) == 1 else None
+
+
+def resolve_artwork(name, author):
+    """Use a creator qualifier only when the proposed title has no unique article."""
+    qid = identity(name)
+    if qid or not author or len(author) > 100 or "|" in author or "|" in name:
+        return qid
+    base = re.sub(r"\s*\([^()]+\)$", "", name).strip()
+    if not base or not author.strip():
+        return None
+    qualifiers = dict.fromkeys((author.strip(), author.split()[-1]))
+    titles = [f"{base} ({part})" for part in qualifiers]
+    ids = _article_ids(titles)
+    return ids.pop() if len(ids) == 1 else None
 
 
 def entity(qid, *, timeout=5):
