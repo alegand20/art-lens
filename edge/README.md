@@ -75,8 +75,8 @@ At start the node tries the graphics card for real: the same image must give the
 not, or if less than `GPU_MIN_FREE_MB` of its memory is free, it uses the processor and writes `gpu_not_used` in the
 logs. If only LightGlue does not work, it uses SIFT and writes `lightglue_not_used`. `DEVICE=cpu` or `DEVICE=gpu`
 forces the choice. MegaLoc gives the same result on both, while LightGlue recognizes some more photos than SIFT. On our
-PC an answer takes about 0.2 seconds with an RTX 4070 SUPER and LightGlue, 0.4 with the processor only and SIFT. So far
-the image has been tried only on that PC, not on a Mac.
+PC an answer takes about 0.2 seconds with an RTX 4070 SUPER and LightGlue, 0.4 with the processor only and SIFT. On a
+Mac with an M4 Pro one photo took 0.7 seconds, and the node used at most 1.9 GB of memory.
 
 ```sh
 curl -H "Authorization: Bearer test-alice" -F "image=@photo.jpg;type=image/jpeg" \
@@ -141,6 +141,35 @@ explains the usual ones; [`config.py`](src/artlens_edge/config.py) has them all.
 
 By default only this computer can reach the node (`EDGE_BIND=127.0.0.1`). The app finds the node at `NODE_BASE_URL`,
 which must be an address that the phone can open: from the Android emulator this computer is `http://10.0.2.2:8000`.
+
+## More nodes
+
+The number of nodes is not written anywhere: each one registers itself in the cloud, and they do not talk to each
+other. Their areas can overlap. Then the cloud gives the same artworks to both, and when one is off or busy the app
+asks the other.
+
+**On another computer:** repeat the steps of [Start](#start), with another `NODE_ID`, its area, its `NODE_BASE_URL` and
+its `NODE_TOKEN`.
+
+**On the same computer**, for example to try two nodes: write only the values that change in a second file, such as
+`.env.rome-2`. All the others come from `.env`.
+
+```sh
+NODE_ID=rome-2
+NODE_BASE_URL=http://localhost:8001
+EDGE_PORT=8001
+# Only for the mock cloud, which runs next to the first node.
+CLOUD_URL=http://host.docker.internal:9000
+```
+
+```sh
+docker compose --profile mock up -d
+docker compose --env-file .env --env-file .env.rome-2 up -d
+```
+
+The second file can change `EDGE_PORT`, `EDGE_BIND`, `CLOUD_URL`, `DEVICE` and the values that begin with `NODE_`; the
+node ignores the others. Each node has its own containers and catalogue, named after its `NODE_ID`: with the same two
+files, `logs`, `stop` or `down --volumes` concern only the second node.
 
 ## Users
 
