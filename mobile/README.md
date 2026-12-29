@@ -137,10 +137,63 @@ For the photos see "How a photo is searched".
 
 Still missing: compass, address of the edge typed by hand.
 
+## How the quality of a photo is checked
+
+OpenCV checks if the photo is blurred or too dark, before it is sent. The check can be wrong, so it only gives advice.
+
+| Case | What the app does |
+|---|---|
+| Good photo | Sent at once, as always |
+| Bad photo, but the phone recognizes the artwork | Shows the artwork, no advice |
+| Bad photo of the camera, and the phone is not sure | Not sent: "La foto sembra mossa" or "troppo buia", with "Rifai" and "Invia lo stesso" |
+| Bad photo of the gallery | Sent, with the advice: it cannot be taken again |
+| The artwork is recognized by edge or cloud | The advice disappears |
+| Photo without edges, like a wall | It is not called blurred |
+| The check fails | The photo is treated as a good one |
+
+- **Sharpness**, from 0 to 1. The photo, reduced to 512 pixels, is blurred again: a sharp one loses many edges, a blurred
+  one very few. It is measured in four directions and the worst counts, because a shaken photo keeps the edges along the
+  movement. Minimum 0.50.
+- **Light**, from 0 to 255: the level reached by the brightest 5% of the photo. The average would refuse the good photos of
+  monuments at night, which have a black sky. Minimum 38.
+
+Both limits are **provisional**. On 29 December 2026 they were compared with 38 photos taken indoors with an Oppo A72:
+
+| Photo | How many | Sharpness | Light | Advice |
+|---|---|---|---|---|
+| Sharp | 7 | 0.553 to 0.676 | 140 to 213 | 0 |
+| Shaken a lot | 7 | 0.338 to 0.423 | 147 to 253 | 7, blurred |
+| Shaken a little | 5 | 0.432 to 0.544 | 185 to 213 | 3, blurred |
+| Dark, but the objects are visible | 6 | 0.655 to 0.755 | 39 to 99 | 0 |
+| Dark, the objects are hardly visible | 3 | 0.719 to 0.785 | 15 to 33 | 3, too dark |
+| Dark or almost black | 8 | 0.673 to 0.930 | 6 to 36 | 8, too dark |
+| Lamp in a dark room | 2 | 0.643 and 0.794 | 65 and 207 | 0 |
+
+The minimum of the sharpness is between the sharp photos and the ones shaken a lot. The minimum of the light was 25
+during the first shots, and three dark photos had no advice. 38 is between the lightest black photo (36) and the darkest one
+with visible objects (39): they are very close, so a photo near the limit can go either way. The column of the advice was
+computed again with the final limits. Few photos, of one phone, also used to
+choose the limits: this is not an independent check. The measure takes about 0.1 seconds on this phone.
+
+The other data are 55 real photos of Rome, which all pass (the lowest have 0.575 and 120), and copies of them blurred by a
+program in five directions, 1920 pixels wide:
+
+| Movement | Copies called blurred |
+|---|---|
+| 19 pixels | 15% |
+| 39 pixels | 92% |
+| 61 pixels | 97% |
+
+Out of focus photos and the effect on the edge were not measured. The usual variance of the Laplacian was discarded: it
+also depends on the contrast, so it confuses soft subjects and shaken photos.
+
+On the phone a light blur does not matter: with 19 pixels the similarity to the good photo stays 0.95 (median of 28
+photos), with 61 it falls to 0.69. This is why only a strong blur is reported.
+
 ## How a photo is searched
 
-The phone tries first. The photo is sent, without asking, only if the phone is not sure, cannot compare or has an
-incomplete list. Phone and edge
+The phone tries first. The photo is sent, without asking unless it is bad, only if the phone is not sure, cannot
+compare or has an incomplete list. Phone and edge
 never search at the same time: the phone usually needs less than a second, so little time would be saved.
 
 1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
@@ -338,6 +391,8 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
+| `PhotoQualityTest` | Blur, darkness, night, low contrast, on synthetic images | Phone or emulator |
+| `QualityProblemTest` | Limits of the quality and when the user is told | Computer |
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue and the list of the edges | Phone or emulator |

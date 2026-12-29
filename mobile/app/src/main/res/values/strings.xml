@@ -57,4 +57,10 @@
     <string name="history_remove">Remove</string>
     <string name="history_remove_question">Do you want to remove this entry?</string>
     <string name="history_remove_explanation">%1$s will disappear from the history of your account, on every phone.</string>
+    <string name="photo_not_sent">Photo not sent</string>
+    <string name="photo_blurred">The photo looks blurred.</string>
+    <string name="photo_too_dark">The photo is too dark.</string>
+    <string name="photo_retake_advice">With a better photo it is easier to find the artwork.</string>
+    <string name="photo_retake">Take it again</string>
+    <string name="photo_send_anyway">Send it anyway</string>
 </resources>

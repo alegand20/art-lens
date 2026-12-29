@@ -40,10 +40,16 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
             }
         }
 
-    /** The whole photo, with EXIF applied, inside a square with a neutral border, then the ImageNet normalization. */
-    fun preprocess(encodedImage: ByteArray): FloatBuffer {
+    fun preprocess(encodedImage: ByteArray): FloatBuffer = preprocess(decodeReduced(encodedImage))
+
+    /**
+     * The whole photo inside a square with a neutral border, then the ImageNet normalization.
+     *
+     * @param photo output of [decodeReduced].
+     */
+    fun preprocess(photo: Bitmap): FloatBuffer {
         val rgba = Mat()
-        Utils.bitmapToMat(decode(encodedImage), rgba)
+        Utils.bitmapToMat(photo, rgba)
         val rgb = Mat()
         Imgproc.cvtColor(rgba, rgb, Imgproc.COLOR_RGBA2RGB)
         val longest = max(rgb.cols(), rgb.rows())
@@ -61,17 +67,6 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
         square.get(0, 0, pixels)
         listOf(rgba, rgb, small, square).forEach { it.release() }
         return normalize(pixels)
-    }
-
-    private fun decode(encodedImage: ByteArray): Bitmap {
-        val source = ImageDecoder.createSource(ByteBuffer.wrap(encodedImage))
-        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            // Decoding a smaller image is much faster and keeps far more detail than the model needs.
-            decoder.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / (SIDE * 4)))
-        }
-        if (bitmap.config == Bitmap.Config.ARGB_8888) return bitmap
-        return bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: throw IOException("Unsupported image format")
     }
 
     /** From interleaved RGB bytes to the three separate channels that the model expects. */
@@ -96,12 +91,26 @@ class ImageEmbedder(model: ByteArray) : AutoCloseable {
         /** `embedding_version` of the API contract: model file and preprocessing of this class. */
         const val VERSION = "dinov2s-224-v1"
         const val MODEL_ASSET = "models/dinov2s_224_int8.onnx"
-        private const val SIDE = 224
         private const val THREADS = 4
         private val NEUTRAL_RGB = Scalar(124.0, 116.0, 104.0)
         private val MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val STD = floatArrayOf(0.229f, 0.224f, 0.225f)
     }
+}
+
+/** Side of the square that the model expects. */
+private const val SIDE = 224
+
+/** The photo with EXIF applied, for the model and for [measureQuality]. */
+fun decodeReduced(encodedImage: ByteArray): Bitmap {
+    val source = ImageDecoder.createSource(ByteBuffer.wrap(encodedImage))
+    val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        // Decoding a smaller image is much faster and keeps far more detail than the model needs.
+        decoder.setTargetSampleSize(max(1, max(info.size.width, info.size.height) / (SIDE * 4)))
+    }
+    if (bitmap.config == Bitmap.Config.ARGB_8888) return bitmap
+    return bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: throw IOException("Unsupported image format")
 }
 
 /**

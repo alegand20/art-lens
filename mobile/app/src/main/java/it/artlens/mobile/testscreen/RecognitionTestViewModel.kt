@@ -35,6 +35,9 @@ import it.artlens.mobile.nodes.NodeDirectory
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.ImageEmbedder
 import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.recognition.PhotoQuality
+import it.artlens.mobile.recognition.decodeReduced
+import it.artlens.mobile.recognition.measureQuality
 import it.artlens.mobile.search.ArtworkName
 import it.artlens.mobile.search.PhotoSearch
 import it.artlens.mobile.search.SearchAnswer
@@ -60,6 +63,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.opencv.android.OpenCVLoader
+import org.opencv.core.CvException
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -70,12 +74,16 @@ import kotlin.math.max
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
 
 /** Why a photo goes to the edge without any comparison on the phone. */
 enum class DirectToEdge { PICTURE, GALLERY, NO_POSITION, NOTHING_NEARBY, OTHER_MODEL }
 
 /** What happens to a photo sent to the edges and to the cloud. */
 sealed interface SearchState {
+    /** The photo is not good and nobody received it: the user decides. */
+    data object Paused : SearchState
+
     data class Running(val step: SearchStep) : SearchState
     data object Cancelled : SearchState
     data class Answered(val answer: SearchAnswer, val time: Duration) : SearchState
@@ -92,6 +100,7 @@ sealed interface SearchState {
  * Exactly one of [report], [direct] and [error] is not null.
  *
  * @property request question for the edges and the cloud, ready also when the phone recognized the photo. Null only after an error.
+ * @property quality null when it could not be measured.
  * @property search null when the phone was enough.
  */
 data class PhotoResult(
@@ -103,7 +112,19 @@ data class PhotoResult(
     val error: String? = null,
     val request: SearchRequest? = null,
     val search: SearchState? = null,
+    val quality: PhotoQuality? = null,
 ) {
+    /** When somebody recognized the artwork, a bad photo does not matter. */
+    val qualityProblem: PhotoQuality.Problem?
+        get() {
+            val recognized = when (search) {
+                null -> report?.recognized != null
+                is SearchState.Answered -> search.answer.outcome is SearchAnswer.Recognized
+                else -> false
+            }
+            return quality?.problem.takeIf { !recognized }
+        }
+
     /**
      * Last resort: neither the edges nor the cloud searched, and the phone has a proposal that it cannot confirm.
      */
@@ -325,14 +346,15 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
      */
     fun analyzeGallery(photos: List<Uri>) {
         val direct = if (_state.value.testPlace != null) null else DirectToEdge.GALLERY
-        analyze(photos.map { uri -> suspend { read(uri) } }, direct)
+        analyze(photos.map { uri -> suspend { read(uri) } }, direct, canRetake = false)
     }
 
     /** The photo is never saved: it stays in memory until the next one, because the user can search again. */
     fun analyzeShot(photo: ByteArray, mode: CaptureMode) =
-        analyze(listOf(suspend { photo }), if (mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null)
+        analyze(listOf(suspend { photo }), if (mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null, canRetake = true)
 
-    private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?) {
+    /** @param canRetake true to ask the user before sending a bad photo. */
+    private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?, canRetake: Boolean) {
         val recognizer = PhotoRecognizer(embedder ?: return)
         if (photos.isEmpty() || _state.value.analyzing) return
         // The answers for the old photos are not needed any more.
@@ -352,18 +374,22 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
             _state.update { it.copy(analyzing = false) }
             // After all the local results, not to slow them down.
             _state.value.results.forEach { result ->
-                if (result.request != null && result.report?.recognized == null) search(result.number, result.request)
+                when {
+                    result.request == null || result.report?.recognized != null -> Unit
+                    canRetake && result.qualityProblem != null -> change(result.number) { it.copy(search = SearchState.Paused) }
+                    else -> search(result.number, result.request)
+                }
             }
         }
     }
 
-    /** Same question and same `request_id`. If the cloud already has the photo, it is only asked for the outcome. */
+    /** Also to send a photo that is not good. Same question and same `request_id`. If the cloud already has the photo, it is only asked for the outcome. */
     fun retry(number: Int) {
         val result = result(number) ?: return
         val request = result.request ?: return
         when (val search = result.search) {
             is SearchState.Failed -> search(number, request, resumed = search.failure?.takeIf { it.cloudHasPhoto })
-            SearchState.Cancelled -> search(number, request)
+            SearchState.Cancelled, SearchState.Paused -> search(number, request)
             else -> Unit
         }
     }
@@ -508,16 +534,33 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
                 else -> null
             }
             val simulated = area?.simulated ?: false
-            val report = if (reason == null) recognizer.recognize(bytes, nearby!!) else null
+            val opened = measureTimedValue { decodeReduced(bytes) }
+            val quality = quality(number, opened.value)
+            val report = if (reason == null) recognizer.recognize(opened.value, opened.duration, nearby!!) else null
             log(number, if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE, simulated, report, reason)
             val request = SearchRequest(capturedAt, area, report?.ranking.orEmpty().map { it.artworkId })
-            PhotoResult(number, thumbnail(bytes), simulated, report, reason, request = request)
+            PhotoResult(number, thumbnail(bytes), simulated, report, reason, request = request, quality = quality)
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.e(TAG, "photo=$number failed", e)
         PhotoResult(number, null, error = e.message ?: "Foto non leggibile")
+    }
+
+    /** Without it the photo is treated as a good one. */
+    private fun quality(number: Int, photo: Bitmap): PhotoQuality? = try {
+        val quality = measureTimedValue { measureQuality(photo) }
+        val (sharpness, light) = quality.value
+        Log.i(
+            TAG,
+            "photo=$number sharpness=${sharpness?.let { "%.3f".format(Locale.ROOT, it) }} light=$light " +
+                "problem=${quality.value.problem?.name?.lowercase()} quality_ms=${quality.duration.inWholeMilliseconds}",
+        )
+        quality.value
+    } catch (e: CvException) {
+        Log.w(TAG, "photo=$number quality not measured", e)
+        null
     }
 
     private fun thumbnail(bytes: ByteArray): Bitmap =

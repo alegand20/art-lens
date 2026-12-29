@@ -79,7 +79,13 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     }
 
     val actions = remember(viewModel) {
-        ResultActions(viewModel::cancelSearch, viewModel::retry, viewModel::refuseArtwork, viewModel::declarePicture)
+        ResultActions(
+            viewModel::cancelSearch,
+            viewModel::retry,
+            viewModel::refuseArtwork,
+            viewModel::declarePicture,
+            onRetake = { cameraOpen = true },
+        )
     }
 
     Scaffold(

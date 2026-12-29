@@ -1,5 +1,6 @@
 package it.artlens.mobile.testscreen
 
+import android.graphics.Bitmap
 import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.recognition.ImageEmbedder
@@ -41,7 +42,8 @@ data class PhotoReport(
 /** Runs the local recognition on one photo and measures every step. */
 class PhotoRecognizer(private val embedder: ImageEmbedder) {
 
-    fun recognize(photo: ByteArray, catalog: LocalCatalog): PhotoReport {
+    /** @param decodeTime how long it took to open the photo. */
+    fun recognize(photo: Bitmap, decodeTime: Duration, catalog: LocalCatalog): PhotoReport {
         val names = catalog.cards.associate { it.artworkId to it.name }
         val input = measureTimedValue { embedder.preprocess(photo) }
         val vector = measureTimedValue { embedder.embed(input.value) }
@@ -49,7 +51,7 @@ class PhotoRecognizer(private val embedder: ImageEmbedder) {
         return PhotoReport(
             ranking = ranking.value.map { RankedArtwork(it.artworkId, names.getValue(it.artworkId), it.similarity) },
             decision = RecognitionDecision().decide(ranking.value, catalog.isComplete),
-            openTime = input.duration,
+            openTime = decodeTime + input.duration,
             embedTime = vector.duration,
             compareTime = ranking.duration,
             bestCard = ranking.value.firstOrNull()?.let { best -> catalog.cards.find { it.artworkId == best.artworkId } }?.toCard(),

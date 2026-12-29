@@ -14,10 +14,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.R
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.LocalDecision
+import it.artlens.mobile.recognition.PhotoQuality
 import it.artlens.mobile.search.SearchAnswer
 import it.artlens.mobile.search.SearchStep
 
@@ -26,6 +29,7 @@ class ResultActions(
     val onRetry: (Int) -> Unit,
     val onRefuse: (Int) -> Unit,
     val onPicture: (Int) -> Unit,
+    val onRetake: () -> Unit,
 )
 
 /** First the answer that counts, then the buttons, last the numbers of the phone. */
@@ -42,6 +46,7 @@ fun ResultCard(result: PhotoResult, actions: ResultActions) {
                     Headline(result)
                 }
             }
+            result.qualityProblem?.let { QualityAdvice(it, result.search) }
             (result.search as? SearchState.Answered)?.let { AnswerDetails(it) }
             result.request?.let { request ->
                 if (request.excluded.isNotEmpty()) Text("Hai escluso: ${request.excluded.joinToString { it.name }}")
@@ -66,6 +71,7 @@ private fun Headline(result: PhotoResult) {
             // Only for a moment, before the photo is sent.
             else -> Text("Il telefono non è sicuro", style = style)
         }
+        SearchState.Paused -> Text(stringResource(R.string.photo_not_sent), style = style)
         is SearchState.Running -> {
             val text = when (search.step) {
                 SearchStep.EDGE -> "Cerco sull'edge…"
@@ -100,6 +106,17 @@ private fun SearchAnswer.Outcome.text(): String = when (this) {
     SearchAnswer.Unknown -> "Opera non trovata"
 }
 
+/** The check can be wrong, so it never forbids to send the photo. */
+@Composable
+private fun QualityAdvice(problem: PhotoQuality.Problem, search: SearchState?) {
+    val text = when (problem) {
+        PhotoQuality.Problem.BLURRED -> R.string.photo_blurred
+        PhotoQuality.Problem.TOO_DARK -> R.string.photo_too_dark
+    }
+    Text(stringResource(text), color = MaterialTheme.colorScheme.error)
+    if (search == SearchState.Paused) Text(stringResource(R.string.photo_retake_advice))
+}
+
 @Composable
 private fun AnswerDetails(search: SearchState.Answered) {
     val artwork = search.answer.outcome.artwork
@@ -121,6 +138,11 @@ private fun Buttons(result: PhotoResult, actions: ResultActions) {
             ActionButton("Annulla", { actions.onCancel(result.number) })
             return@Column
         }
+        if (search == SearchState.Paused) {
+            ActionButton(stringResource(R.string.photo_retake), actions.onRetake, main = true)
+            ActionButton(stringResource(R.string.photo_send_anyway), { actions.onRetry(result.number) })
+            return@Column
+        }
         if (search == SearchState.Cancelled || (search is SearchState.Failed && search.canRetry)) {
             ActionButton("Riprova", { actions.onRetry(result.number) }, main = true)
         }
@@ -137,6 +159,10 @@ private fun Buttons(result: PhotoResult, actions: ResultActions) {
 private fun PhoneDetails(result: PhotoResult) {
     val style = MaterialTheme.typography.bodySmall
     if (result.simulatedPosition) Text("Posizione finta", color = MaterialTheme.colorScheme.error, style = style)
+    result.quality?.let {
+        val sharpness = it.sharpness?.let { value -> "%.2f".format(value) } ?: "non misurabile"
+        Text("Nitidezza: $sharpness (minimo ${"%.2f".format(PhotoQuality.MIN_SHARPNESS)}), luce: ${it.light} (minimo ${PhotoQuality.MIN_LIGHT})", style = style)
+    }
     result.direct?.let { Text("Sul telefono: nessun confronto, ${it.text()}", style = style) }
     result.report?.let { report ->
         Text("Sul telefono: ${report.outcomeText()}", style = style)
