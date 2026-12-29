@@ -40,8 +40,11 @@ services:
       TS_AUTHKEY: ${TS_AUTHKEY:-}
       TS_AUTH_ONCE: "true"
       TS_STATE_DIR: /var/lib/tailscale
-      # HTTPS for the devices of the private network only, never for the whole Internet.
+      # HTTPS for the devices of the private network only, never for the whole Internet. 443 is the node, 8443 the
+      # mock cloud, if it runs here.
       TS_SERVE_CONFIG: /config/serve.json
+      # The way out for a node that uses the mock cloud of another computer, see HTTPS_PROXY in .env.example.
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: ":1055"
     volumes:
       - tailscale:/var/lib/tailscale
       - ./tailscale:/config:ro

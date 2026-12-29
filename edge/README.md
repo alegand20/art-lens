@@ -117,8 +117,8 @@ Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavail
 
 ## Mock cloud
 
-It implements registration, list of the nodes, synchronization, images and recognition as in the contract, and forgets
-everything when it restarts. It accepts any token. It does not look at the photos: it gives all of them the chosen
+It implements registration, list of the nodes, synchronization, images, recognition and history as in the contract, and
+forgets everything when it restarts. It accepts any token. It does not look at the photos: it gives all of them the chosen
 answer, at the beginning `unknown`. Its page <http://localhost:9000/docs> can be used to try these requests:
 
 | Request | Effect |
@@ -206,6 +206,18 @@ docker compose up -d --build
   otherwise the new one is called `artlens-rome-1` and the address changes.
 - `--profile` on the command line replaces `COMPOSE_PROFILES`.
 - If only the node is off, its address answers 502 at once. If the whole computer is off, the connection fails.
+
+**Nodes on different computers with one mock cloud.** The computer with the mock also publishes it, at the address of
+its node with the port 8443: it is the address of the cloud for the app too. On the other computers, in `.env`:
+
+```sh
+NODE_ID=rome-2
+NODE_BASE_URL=https://artlens-rome-2.NAME.ts.net
+COMPOSE_PROFILES=tailscale
+CLOUD_URL=https://artlens-rome.NAME.ts.net:8443
+# The way out of the node to the private network. Not needed with the real cloud, which is on the Internet.
+HTTPS_PROXY=http://tailscale:1055
+```
 
 ## Users
 
