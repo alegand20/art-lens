@@ -19,6 +19,8 @@ services:
       - NODE_TOKEN
       - CLOUD_URL
       - DEVICE
+      # The key of Tailscale is not for the node.
+      - TS_AUTHKEY=
     ports:
       # Only this computer can reach the node, unless EDGE_BIND says otherwise.
       - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8000}:8000"
@@ -26,6 +28,23 @@ services:
       # Local catalogue. It survives restarts; `docker compose down --volumes` deletes it.
       - data:/data
       - ./models:/models:ro
+
+  # The private address of the node, https://artlens-NODE_ID.NAME.ts.net. Off by default, see README.md.
+  # It does not touch the network of the computer or a Tailscale that is already there.
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:v1.104.7
+    environment:
+      TS_HOSTNAME: artlens-${NODE_ID:-edge}
+      # Needed only the first time: then the identity of the node is in the volume.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      # HTTPS for the devices of the private network only, never for the whole Internet.
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
 
   # docker compose run --rm --build get-models
   get-models:
@@ -63,3 +82,4 @@ services:
 
 volumes:
   data:
+  tailscale:

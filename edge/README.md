@@ -167,9 +167,43 @@ docker compose --profile mock up -d
 docker compose --env-file .env --env-file .env.rome-2 up -d
 ```
 
+With [Tailscale](#tailscale) the second file also needs `COMPOSE_PROFILES=tailscale`: only the first node starts the
+mock cloud.
+
 The second file can change `EDGE_PORT`, `EDGE_BIND`, `CLOUD_URL`, `DEVICE` and the values that begin with `NODE_`; the
 node ignores the others. Each node has its own containers and catalogue, named after its `NODE_ID`: with the same two
 files, `logs`, `stop` or `down --volumes` concern only the second node.
+
+## Tailscale
+
+Phones reach the node through [Tailscale](https://tailscale.com), a private network, without opening ports of the
+router. A container next to the node joins the network and gives it a fixed HTTPS address. Nothing is installed on the
+computer, and a Tailscale that is already there is not touched. It is off by default.
+
+Once for the whole network, in its admin console: switch on MagicDNS and the HTTPS certificates (page DNS), and create
+a key (Settings, Keys). Then in the `.env` of every node:
+
+```sh
+# With the mock cloud: tailscale,mock
+COMPOSE_PROFILES=tailscale
+TS_AUTHKEY=tskey-auth-...
+# artlens-NODE_ID, then the name of the network
+NODE_BASE_URL=https://artlens-rome.NAME.ts.net
+```
+
+```sh
+docker compose up -d --build
+```
+
+- The phone needs the Tailscale app, connected to the same network. Nobody else can open the address, but the names of
+  the nodes are public, because every HTTPS certificate is in a public list.
+- The first request after joining the network can take half a minute, while the certificate is created. Open
+  `https://artlens-rome.NAME.ts.net/v1/health` once before using the app.
+- The key is needed only the first time: then the identity of the node is in the volume `tailscale`.
+- `down --volumes` deletes that identity too. Before joining again, remove the old device from the page Machines:
+  otherwise the new one is called `artlens-rome-1` and the address changes.
+- `--profile` on the command line replaces `COMPOSE_PROFILES`.
+- If only the node is off, its address answers 502 at once. If the whole computer is off, the connection fails.
 
 ## Users
 
