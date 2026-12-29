@@ -133,7 +133,8 @@ def test_the_log_shows_how_the_score_was_made(look_like, agree, post, capsys):  
     post()
     line = next(json.loads(line) for line in capsys.readouterr().out.splitlines() if '"recognition"' in line)
     assert line["details"] == "fake-details" and line["details_ms"] >= 0
-    assert line["best"][0] == {"artwork_id": ARENA, "similarity": 0.3, "points": 63, "score": 11.97}
+    best = {"artwork_id": ARENA, "name": "Sample arena (Rome)", "similarity": 0.3, "points": 63, "score": 11.97}
+    assert line["best"][0] == best
 
 
 # --- The points saved with the catalogue

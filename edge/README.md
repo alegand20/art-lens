@@ -132,7 +132,9 @@ answer, at the beginning `unknown`. Its page <http://localhost:9000/docs> can be
 A recognized artwork enters the catalogue: after the next synchronization the edge recognizes it alone.
 
 The artworks come from [`mock_cloud/sample`](mock_cloud/sample): drawings made for the tests, not real works.
-To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images.
+To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images. The mock numbers its
+versions from 1 at every start, so give the node an empty catalogue too: `docker compose rm -sf edge`, then
+`docker volume rm artlens-rome_data` with the `NODE_ID` of the node.
 
 ## Configuration
 
@@ -240,6 +242,14 @@ positions are never logged. For every photo, `recognition` has the two best artw
 candidates, the points that agree, the time in the queue (`wait_ms`), of the model (`model_ms`) and of the second look
 (`details_ms`).
 
+To follow the calls while they arrive, in a readable form, with the outcome of every photo:
+
+```sh
+python watch.py
+```
+
+It shows together all the nodes of this computer, and needs only Python 3.11 or later.
+
 ## Code
 
 | Path | Content |
@@ -252,6 +262,7 @@ candidates, the points that agree, the time in the queue (`wait_ms`), of the mod
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
 | `src/artlens_edge/vision/` | Images and embeddings |
+| `watch.py` | Live view of the calls, for people |
 | `models/` | Model files |
 | `mock_cloud/` | Mock of the cloud, only for development |
 | `tests/` | Automatic tests |

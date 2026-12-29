@@ -63,6 +63,7 @@ class Recognizer:
         log(
             "recognition",
             recognized=recognized,
+            min_score=self._min_score(),
             model=self._model.version,
             details=self._details.version if self._details else None,
             mode=metadata.mode,
@@ -70,6 +71,7 @@ class Recognizer:
             best=[
                 {
                     "artwork_id": match.artwork.artwork_id,
+                    "name": match.artwork.name,
                     "similarity": round(match.similarity, 3),
                     "points": match.points,
                     "score": round(match.score, 2),
