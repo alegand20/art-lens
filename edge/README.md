@@ -110,7 +110,7 @@ If the phone has closed the connection in the meantime, nothing is sent. Without
 | Code | When |
 |---|---|
 | `cloud_unavailable` | The cloud cannot be reached, or it answers with an error |
-| `cloud_timeout` | The cloud has the photo, but does not answer within `CLOUD_TIMEOUT_S` (40 seconds) |
+| `cloud_timeout` | The cloud has the photo, but does not answer within `CLOUD_TIMEOUT_S` (60 seconds) |
 
 Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavailable`, `cloud_timeout`,
 `client_disconnected`.

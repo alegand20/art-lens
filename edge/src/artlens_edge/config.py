@@ -64,8 +64,8 @@ class Settings(BaseModel):
     )
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(alias="LOG_LEVEL", default="INFO")
     sync_interval_s: float = Field(alias="SYNC_INTERVAL_S", default=30, gt=0, allow_inf_nan=False)
-    # Longest wait for the cloud to recognize a photo. The app waits 50 s for the edge.
-    cloud_timeout_s: float = Field(alias="CLOUD_TIMEOUT_S", default=40, gt=0, allow_inf_nan=False)
+    # Longest wait for the cloud to recognize a photo, enough to start it too. The app waits longer for the edge.
+    cloud_timeout_s: float = Field(alias="CLOUD_TIMEOUT_S", default=60, gt=0, allow_inf_nan=False)
     # Recognition on the edge. The values are explained in README.md.
     edge_model: Literal["megaloc-322"] = Field(alias="EDGE_MODEL", default="megaloc-322")
     device: Literal["auto", "gpu", "cpu"] = Field(alias="DEVICE", default="auto")
