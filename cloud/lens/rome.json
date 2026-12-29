@@ -70,7 +70,7 @@
     ]
   },
   "Q655470": {
-    "name": "fontana dei Quattro Fiumi",
+    "name": "Fontana dei Quattro Fiumi",
     "description": "A fountain in Rome dedicated to four rivers.",
     "type": "fountain",
     "files": [
@@ -80,7 +80,7 @@
     ]
   },
   "Q725404": {
-    "name": "piramide Cestia",
+    "name": "Piramide Cestia",
     "description": "A pyramid built as a tomb in ancient Rome.",
     "type": "monument",
     "files": [
@@ -100,7 +100,7 @@
     ]
   },
   "Q186282": {
-    "name": "basilica di Santa Maria Maggiore",
+    "name": "Basilica di Santa Maria Maggiore",
     "description": "A papal basilica in Rome.",
     "type": "building",
     "files": [
@@ -110,7 +110,7 @@
     ]
   },
   "Q542070": {
-    "name": "basilica di San Pietro in Vincoli",
+    "name": "Basilica di San Pietro in Vincoli",
     "description": "A basilica in Rome, also known as Saint Peter in Chains.",
     "type": "building",
     "files": [
@@ -150,7 +150,7 @@
     ]
   },
   "Q569253": {
-    "name": "basilica di Santa Maria degli Angeli e dei Martiri",
+    "name": "Basilica di Santa Maria degli Angeli e dei Martiri",
     "description": "A Catholic basilica in Rome dedicated to Saint Mary of the Angels and the Martyrs.",
     "type": "building",
     "files": [
@@ -170,7 +170,7 @@
     ]
   },
   "Q733890": {
-    "name": "basilica di Santa Prassede",
+    "name": "Basilica di Santa Prassede",
     "description": "A Catholic church in Rome dedicated to Saint Praxedes.",
     "type": "building",
     "files": [
@@ -180,7 +180,7 @@
     ]
   },
   "Q1568136": {
-    "name": "chiesa di San Bernardo alle Terme",
+    "name": "Chiesa di San Bernardo alle Terme",
     "description": "A church in Rome dedicated to Saint Bernard.",
     "type": "building",
     "files": [
@@ -190,7 +190,7 @@
     ]
   },
   "Q1785642": {
-    "name": "chiesa di Sant'Eusebio",
+    "name": "Chiesa di Sant'Eusebio",
     "description": "A church in Rome dedicated to Saint Eusebius.",
     "type": "building",
     "files": [

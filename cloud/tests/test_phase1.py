@@ -44,7 +44,10 @@ def test_english_seed_and_complete_zones_do_not_start_jobs():
     cat = seed(store, ROOT, selection=ROME)
     assert len(cat["items"]) == 20 and len(store.assets) == 60
     assert all(
-        a["description"] == ROME[k[3:]]["description"] and len(a["references"]) == 3
+        a["name"] == ROME[k[3:]]["name"]
+        and a["name"][0].isupper()
+        and a["description"] == ROME[k[3:]]["description"]
+        and len(a["references"]) == 3
         for k, a in cat["items"].items()
     )
     assert "amphitheatre" in cat["items"]["wd:Q10285"]["description"]
@@ -273,6 +276,30 @@ def test_two_views_not_enough_for_bulk_publication(monkeypatch):
     monkeypatch.setattr(populate, "pictures", lambda data: ["a", "b"])
     monkeypatch.setattr(sources, "references", lambda *a, **kw: views(2))
     assert populate.make_card(ROMA, "Q10285", "monument") is None
+
+
+def test_cached_name_is_updated_without_downloading_photos(tmp_path, monkeypatch):
+    from lens import seed as seed_module
+
+    qid = "Q725404"
+    row = ROME[qid]
+    item = json.loads((ROOT / f"{qid}.json").read_text())
+    item["name"] = "piramide Cestia"
+    for source in item["sources"]:
+        source["title"] = source["title"].replace("Piramide Cestia", item["name"])
+    (tmp_path / f"{qid}.json").write_text(json.dumps(item))
+    with pytest.raises(ValueError, match="Stale seed names"):
+        seed(Memory(), tmp_path, selection={qid: row})
+    for ref in item["references"]:
+        path = ROOT / (ref["image_id"] + ".jpg")
+        (tmp_path / path.name).write_bytes(path.read_bytes())
+    monkeypatch.setattr(seed_module, "ROOT", tmp_path)
+    monkeypatch.setattr(seed_module, "references", Mock(side_effect=AssertionError))
+    updated = seed_module.prepare(qid, row)
+    assert updated["name"] == "Piramide Cestia"
+    assert all(s["title"].endswith(updated["name"]) for s in updated["sources"])
+    assert updated["references"] == item["references"]
+    assert seed_module.prepare(qid, row) == updated
 
 
 def test_stale_catalog_requires_local_regeneration(tmp_path):

@@ -11,12 +11,12 @@ La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il proce
 
 | Per fare cosa | Dove andare |
 |---|---|
-| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.3.0](../contracts/openapi.yaml) |
+| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.3.1](../contracts/openapi.yaml) |
 | Ripetere i test e presentare i risultati | [Prova d’esame e checklist](ESAME.md) |
 | Configurare il progetto in futuro | [Guida Google Cloud](GOOGLE_CLOUD.md) |
 | Verificare le immagini | [Selezione dei 60 file](lens/rome.json) e, dopo aver eseguito `python -m lens.seed`, [attribuzioni](local/roma/ATTRIBUZIONI.md) |
 
-## Verifiche locali della versione 1.3
+## Verifiche locali della versione 1.3.1
 
 - `./verifica-emulatore.sh` esegue i test con Firestore sul Mac. Per gli altri ambienti vedi [i prerequisiti](ESAME.md).
 - `./prova.sh --benchmark` avvia una demo separata, misura le richieste su localhost con 1, 4 e 8 client e termina il server. [Metodo e risultati](ESAME.md#benchmark-http-locale).
@@ -26,9 +26,9 @@ La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il proce
 
 ### Aggiornamento per la fase di integrazione
 
-Se hai già una copia delle foto, esegui `.venv/bin/python -m lens.seed` prima di riavviare la demo. Aggiorna le descrizioni delle 20 opere nella cartella locale e riutilizza le immagini integre. Un vecchio catalogo SQLite di prova conserva i dati già importati. Per ripartire con le schede aggiornate usa un nuovo percorso `DEMO_DB`.
+Se hai già una copia delle foto, esegui `.venv/bin/python -m lens.seed` prima di riavviare la demo. Aggiorna i nomi e le descrizioni delle 20 opere nella cartella locale e riutilizza le immagini integre. Un vecchio catalogo SQLite di prova conserva i dati già importati. Per ripartire con le schede aggiornate usa un nuovo percorso `DEMO_DB`.
 
-Le descrizioni del catalogo sono in inglese. I nomi locali, gli identificativi e i titoli usati per cercare le opere in italiano rimangono invariati. Il campo facoltativo `language` del contratto 1.3.0 conserva il valore predefinito `it`. Il catalogo è condiviso fra i nodi e non viene tradotto per singola richiesta.
+Le descrizioni del catalogo sono in inglese. Le schede di Roma usano i nomi italiani del catalogo con iniziale maiuscola. Identificativi e URL delle fonti restano invariati. Il campo facoltativo `language` del contratto 1.3.1 conserva il valore predefinito `it`. Il catalogo è condiviso fra i nodi e non viene tradotto per singola richiesta.
 
 In produzione la registrazione e la sincronizzazione dei nodi abilitano il [popolamento su richiesta](GOOGLE_CLOUD.md#registrazione-e-popolamento) se configurato. La demo locale e i test non avviano job Google. I [test di integrazione del backend](tests/test_phase1.py) simulano l’invio al job, la ricerca e la replica, inclusi errori di avvio e richieste concorrenti.
 
@@ -84,9 +84,9 @@ curl -sS -H 'Authorization: Bearer demo-node' -H 'Content-Type: application/json
 .venv/bin/python -m json.tool local/snapshot.json | head -40
 ```
 
-**Mobile.** L’ordine atteso è `rome-2`, `rome`, `singapore`. Con entrambe le coordinate il cloud esclude i nodi disabilitati. Tra quelli che coprono il punto ordina per potenza decrescente, poi per distanza dal centro. Per gli altri usa la distanza. Il client può arrotondare a tre decimali. L’applicazione server non persiste la posizione di discovery. Prima del deploy verificare le policy di logging degli URL del servizio gestito. Senza coordinate si ottiene il registro completo, senza preferenza. Una coordinata sola produce 400. Fuori copertura la v1.3 prevede di provare il primo nodo, cioè il più vicino. Questo dettaglio va ancora allineato nella descrizione condivisa di listNodes. Il campo compute_level appartiene alla registrazione. Il contratto pubblico Node restituisce l’ordine senza esporre il livello.
+**Mobile.** L’ordine atteso è `rome-2`, `rome`, `singapore`. Con entrambe le coordinate il cloud esclude i nodi disabilitati. Tra quelli che coprono il punto ordina per potenza decrescente, poi per distanza dal centro. Per gli altri usa la distanza. Il client può arrotondare a tre decimali. L’applicazione server non persiste la posizione di discovery. Prima del deploy verificare le policy di logging degli URL del servizio gestito. Senza coordinate si ottiene il registro completo, senza preferenza. Una coordinata sola produce 400. Fuori copertura il client prova solo il nodo più vicino e poi il cloud. Con un elenco vuoto chiama direttamente il cloud. Il campo compute_level appartiene alla registrazione. Il contratto pubblico Node restituisce l’ordine senza esporre il livello.
 
-Il mobile contatta direttamente gli edge in copertura. Dopo 2 s senza connessione, 429 busy o 503 unavailable di un nodo prova il successivo con lo stesso UUID e la stessa foto. Esauriti gli edge chiama il cloud. Per cloud_timeout usa il polling, per cloud_unavailable prova direttamente il cloud una sola volta. Per l’utente di prova usa `demo-user`, per il secondo utente `demo-other`. Concordare rete e HTTPS con i colleghi. Non esporre credenziali demo su Internet.
+Il mobile contatta direttamente gli edge in copertura. Dopo 2 s senza connessione, 429 busy, 502 o 503 unavailable di un nodo prova il successivo con lo stesso UUID e la stessa foto. Esauriti gli edge chiama il cloud. Per cloud_timeout usa il polling, per cloud_unavailable prova direttamente il cloud una sola volta. Per l’utente di prova usa `demo-user`, per il secondo utente `demo-other`. Concordare rete e HTTPS con i colleghi. Non esporre credenziali demo su Internet.
 
 **Edge.** Usa il token di nodo per PUT, sync e asset. Inoltra il token dell’utente per il riconoscimento. Ogni 30 s circa invia la versione effettivamente applicata. Quando unchanged è vero conserva la replica. Altrimenti prepara e sostituisci tutto lo snapshot, rimuovendo opere assenti. Se il nuovo snapshot è vuoto e unchanged è falso, la replica diventa vuota. Con applied_version nullo ricevi sempre lo snapshot, anche a versione 0. Le versioni si confrontano solo per lo stesso nodo.
 

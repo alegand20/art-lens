@@ -20,6 +20,10 @@ from lens.gemini import Gemini, candidates
 from lens.metrics import summarize
 
 
+def test_supported_contract():
+    assert SPEC["info"]["version"] == "1.3.1"
+
+
 @pytest.mark.parametrize(
     "size,orientation,expected",
     [
@@ -29,7 +33,6 @@ from lens.metrics import summarize
     ],
 )
 def test_jpeg_for_recognition(size, orientation, expected):
-    assert SPEC["info"]["version"] == "1.3.0"
     output = BytesIO()
     exif = Image.Exif()
     exif[274] = orientation
@@ -229,6 +232,8 @@ def test_same_samples_for_three_configurations():
     [
         ("offline", "rome"),
         ("busy", "rome"),
+        ("bad_gateway", "rome"),
+        ("outside_bad_gateway", "direct"),
         ("unavailable", "rome"),
         ("all_down", "direct"),
         ("cloud_unavailable", "direct"),
@@ -244,7 +249,15 @@ def test_simulated_edge_failover(failure, fallback):
     db = Memory()
     for key, area in [
         ("rome", ROMA),
-        ("gpu", dict(ROMA, compute_level=2, base_url="https://gpu.example.org")),
+        (
+            "gpu",
+            dict(
+                ROMA,
+                center={"lat": 41.91, "lon": 12.5},
+                compute_level=2,
+                base_url="https://gpu.example.org",
+            ),
+        ),
         ("singapore", fixture("node_registration")),
     ]:
         register(db, key, area)
@@ -255,12 +268,18 @@ def test_simulated_edge_failover(failure, fallback):
         return "unknown", None, "simulated"
 
     api = client(db, engine)
-    point = ROMA["center"]
+    outside = failure == "outside_bad_gateway"
+    point = {"lat": 41.467, "lon": 12.904} if outside else ROMA["center"]
     nodes = expect(api.get("/v1/nodes", params=point, headers=U), 200, "NodeList")[
         "nodes"
     ]
     route = [n for n in nodes if covers(n, point)]
-    assert [n["node_id"] for n in route] == ["gpu", "rome"]
+    if outside:
+        assert not route
+        route = nodes[:1]
+        assert [n["node_id"] for n in route] == ["rome"]
+    else:
+        assert [n["node_id"] for n in route] == ["gpu", "rome"]
     path = []
 
     def forward(request):
@@ -269,6 +288,8 @@ def test_simulated_edge_failover(failure, fallback):
         if failure == "all_down" or (len(path) == 1 and failure == "offline"):
             raise httpx.ConnectError("offline")
         if len(path) == 1:
+            if failure in ("bad_gateway", "outside_bad_gateway"):
+                return httpx.Response(502, text="Bad Gateway")
             if failure == "busy":
                 return httpx.Response(429, json={"error": {"code": "busy"}})
             if failure == "unavailable":
@@ -290,6 +311,8 @@ def test_simulated_edge_failover(failure, fallback):
             if reply.status_code == 200:
                 result = reply.json()
                 break
+            if reply.status_code == 502:
+                continue
             code = reply.json()["error"]["code"]
             if code == "cloud_timeout":
                 path.append("poll")
@@ -303,7 +326,7 @@ def test_simulated_edge_failover(failure, fallback):
             result = expect(
                 api.post(POST, headers=U, files=files()), 200, "RecognitionResult"
             )
-    expected = ["gpu.example.org"]
+    expected = ["rome.example.org" if outside else "gpu.example.org"]
     if fallback == "rome" or failure == "all_down":
         expected.append("rome.example.org")
     if fallback != "rome":

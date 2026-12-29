@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Art Lens · Cloud 1.3.0 · localhost",
+    "name": "Art Lens · Cloud 1.3.1 · localhost",
     "description": "Avvia una nuova istanza MOCK_RESULT=discovery e imposta cloud come directory di lavoro. Esegui in ordine con local/postman.jpg generato da python -m lens.seed.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

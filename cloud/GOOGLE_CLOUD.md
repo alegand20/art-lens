@@ -1,6 +1,8 @@
 # Google Cloud · guida per il primo deploy
 
-**Stato attuale · solo locale.** Non eseguire le operazioni di pubblicazione finché il gruppo non autorizza una prova reale e la copertura non è confermata di nuovo. Oggi non è necessario installare Docker o Google Cloud CLI per provare le API.
+**Backend 1.3.1 pronto in locale.** Non eseguire le operazioni di pubblicazione finché il gruppo non autorizza una prova reale e la copertura non è confermata di nuovo. Oggi non è necessario installare Docker o Google Cloud CLI per provare le API.
+
+Per le prove con i nodi di Roma segui la [sequenza di integrazione e pausa](#6-prova-con-i-due-nodi-di-roma).
 
 ## 1. Controllare i crediti
 
@@ -37,7 +39,7 @@ terraform -chdir=infra test
 
 Con `gemini_call_limit = 0` il piano iniziale esclude l’API Vertex AI e il ruolo `roles/aiplatform.user`, anche se pubblichi il backend. Un limite positivo include entrambi nel piano. Se in seguito riporti il limite a zero e applichi il piano, il backend blocca le chiamate e Terraform revoca il ruolo che aveva assegnato. L’API già abilitata resta disponibile per il progetto condiviso perché `disable_on_destroy = false`.
 
-Gli ultimi test usano un provider simulato. Copia `infra/terraform.tfvars.example` in `infra/terraform.tfvars`. Solo a controlli completati cambia `billing_verified` in true. Lascia immagine vuota e limite a zero. Il primo piano prepara API, repository, bucket, Firestore, service account e IAM. Serve accesso adeguato al progetto. Il file di stato locale va protetto e mantenuto da un unico responsabile. Se il database già esiste, dopo aver adattato la regione esegui l’import una sola volta.
+Gli ultimi test usano un provider simulato. Se manca `infra/terraform.tfvars`, crealo da `infra/terraform.tfvars.example`. Conserva gli hash già configurati. Solo a controlli completati cambia `billing_verified` in true. Lascia immagine vuota e limite a zero. Il primo piano prepara API, repository, bucket, Firestore, service account e IAM. Serve accesso adeguato al progetto. Il file di stato locale va protetto e mantenuto da un unico responsabile. Se il database già esiste, dopo aver adattato la regione esegui l’import una sola volta.
 
 ```sh
 # Solo per database già esistente
@@ -54,7 +56,42 @@ terraform -chdir=infra apply base.tfplan
 
 ## 4. Caricare il catalogo e pubblicare il backend
 
-1. Ripeti la generazione del segreto per ciascun nodo con un nome file diverso. Il file locale è escluso da Git. Conserva il segreto in modo sicuro e trasferiscilo al collega edge tramite un canale privato. In Terraform inserisci solo il digest stampato come `node_hashes = { rome = "..." }`. Il token in chiaro è quello senza fine riga.
+### Prima pubblicazione della 1.3.1 dal Mac
+
+Con i prerequisiti completati, usa i comandi seguenti dalla cartella `cloud`. La prima verifica legge lo stato locale e interroga Google senza applicare modifiche. I comandi di caricamento e pubblicazione possono consumare credito. Verifica prima di procedere che lo stato appartenga a `project-mobile-1` e che la configurazione conservi entrambi gli hash.
+
+```sh
+cd ~/Desktop/art-lens/cloud
+source .venv/bin/activate
+export PATH="$PWD/local:$PATH"
+gcloud config get-value project
+terraform -chdir=infra state list
+terraform -chdir=infra output -raw bucket
+docker image inspect art-lens-local:1.3.1 --format '{{.Os}}/{{.Architecture}}'
+```
+
+Controlla il progetto `project-mobile-1`, il bucket `project-mobile-1-art-lens-refs` e la piattaforma `linux/amd64`. In `infra/terraform.tfvars` imposta `billing_verified = true` solo dopo il controllo dei crediti. Imposta `auto_populate = false`, `gemini_call_limit = 0` e lascia `image = ""` per il primo controllo.
+
+```sh
+terraform -chdir=infra plan
+```
+
+Per l’infrastruttura già presente ci si aspetta un piano senza modifiche. Se compaiono variazioni, esaminale prima di proseguire. Con il catalogo 1.3.1 già rigenerato e l’immagine Docker locale verificata, esegui ogni passaggio solo dopo il successo del precedente.
+
+```sh
+export ASSET_BUCKET="$(terraform -chdir=infra output -raw bucket)"
+python -m lens.bootstrap --publish-reviewed-catalog
+gcloud auth configure-docker europe-west1-docker.pkg.dev
+IMG=europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend
+docker tag art-lens-local:1.3.1 "$IMG:v1.3.1"
+docker push "$IMG:v1.3.1"
+```
+
+Dall’ultima riga del push prendi il digest completo `sha256:…`. Nel file `infra/terraform.tfvars` imposta `image` sul percorso `europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend@sha256:…` sostituendo i puntini con le 64 cifre esadecimali. Prosegui direttamente con il **piano di pubblicazione** più sotto. I nodi che hanno importato lo ZIP di prova devono richiedere un primo sync con `applied_version: null`, perché il numero della versione locale può coincidere con quello del servizio.
+
+### Preparazione da zero su un altro computer
+
+1. Genera un segreto solo per un nodo nuovo. Per `rome` e `rome-mac` i file sono già pronti sul Mac. Salta i primi due comandi del blocco se li hai già. Il file locale è escluso da Git. Conserva il segreto in modo sicuro e trasferiscilo al collega edge tramite un canale privato. In Terraform inserisci solo il digest stampato come `node_hashes = { rome = "..." }`. Il token in chiaro è quello senza fine riga.
 2. Prepara una voce distinta per ciascun ID nella mappa node_hashes. Aggiungere digest richiede un aggiornamento della configurazione Cloud Run tramite Terraform. La base URL, la posizione, il raggio e compute_level arrivano dal PUT effettuato da ciascun nodo all’avvio. Controlla le 20 schede di Roma e le attribuzioni. Il bootstrap carica il catalogo iniziale conservando il registro.
 
 ```sh
@@ -70,15 +107,17 @@ python -m lens.bootstrap --publish-reviewed-catalog
 ```sh
 gcloud auth configure-docker europe-west1-docker.pkg.dev
 IMG=europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend
-docker buildx build --platform linux/amd64 -f Dockerfile -t "$IMG:v1" --load ..
-docker push "$IMG:v1"
-docker inspect --format='{{index .RepoDigests 0}}' "$IMG:v1"
+docker buildx build --platform linux/amd64 -f Dockerfile -t "$IMG:v1.3.1" --load ..
+docker push "$IMG:v1.3.1"
+docker inspect --format='{{index .RepoDigests 0}}' "$IMG:v1.3.1"
 ```
 
-4. Copia il valore completo con `@sha256:` nella variabile `image`. Cloud Run consente invocazione pubblica a livello HTTP per accettare token Firebase o del nodo. Solo health è anonimo nell’app. Le richieste non valide possono comunque consumare risorse. Verifica con l’università le [policy di accesso](https://docs.cloud.google.com/run/docs/authenticating/public) prima di applicare. Se l’organizzazione blocca allUsers, interrompi la pubblicazione e concorda il percorso con l’amministratore.
+### Piano di pubblicazione
+
+Copia il valore completo con `@sha256:` nella variabile `image`. Cloud Run consente invocazione pubblica a livello HTTP per accettare token Firebase o del nodo. Solo health è anonimo nell’app. Le richieste non valide possono comunque consumare risorse. Verifica con l’università le [policy di accesso](https://docs.cloud.google.com/run/docs/authenticating/public) prima di applicare. Se l’organizzazione blocca allUsers, interrompi la pubblicazione e concorda il percorso con l’amministratore.
 
 ```sh
-terraform -chdir=infra plan -out=run.tfplan
+terraform -chdir=infra plan -var=auto_populate=false -var=gemini_call_limit=0 -out=run.tfplan
 # Solo dopo la verifica manuale
 terraform -chdir=infra apply run.tfplan
 BASE=$(terraform -chdir=infra output -raw base_url)
@@ -114,3 +153,31 @@ Verifica nel progetto la disponibilità e la tariffa di [Gemini 3.8 Flash](https
 Con autorizzazione esplicita e saldo verificato imposta il limite cumulativo al valore già usato più due. Ripeti piano, revisione e applicazione. Prova una foto autorizzata distinta dalle viste del seed. In Logs Explorer filtra `resource.type="cloud_run_revision" AND jsonPayload.request_id="UUID"`. Controlla gemini_attempt, gemini_usage e recognition. Confronta con Billing per SKU e consumo credito una volta aggiornati i dati. Una prenotazione fallita non dimostra consumo fatturato.
 
 Dopo il test riporta il limite a zero. Dopo la demo arresta i pull dell’edge, svuota `image` e riesamina il piano per eliminare il servizio e la relativa autorizzazione pubblica. Il bucket, le immagini del registro, i dati Firestore e i log possono continuare a occupare spazio. Concorda con il gruppo backup e rimozione mirata, incluse eventuali copie conservate. Firestore ha protezione contro la cancellazione. Non lanciare una distruzione indiscriminata del progetto condiviso.
+
+## 6. Prova con i due nodi di Roma
+
+1. **Prima di pubblicare.** Conferma con l’edge che lo ZIP sia stato accettato, che il timeout verso il cloud sia 60 s e che il mobile possa recuperare l’esito tramite ID. Controlla credito e progetto come al punto 1. Dalla cartella `cloud/` usa gli strumenti del punto 3. Verifica lo stato con `terraform -chdir=infra state list` ed evita di importare di nuovo le risorse già gestite.
+2. **Prima sessione.** In `infra/terraform.tfvars` imposta `auto_populate = false` e `gemini_call_limit = 0` per tutta la prova iniziale. Il piano del punto 4 ripete esplicitamente questi limiti. Conserva i due hash. Usa il catalogo approvato e pubblicalo prima di avviare i nodi. Controlla nel piano il digest del backend, timeout 75 s, minimo 0 e massimo 2 istanze. Il job è definito ma il backend non può avviarlo. I comandi di pubblicazione e le successive richieste possono consumare credito.
+3. **Controlli.** Dopo i test 200 e 401 del punto 4, comunica l’URL ai colleghi e consegna privatamente il rispettivo token. Verifica i due PUT con esito 204, sync con versione nulla, 20 opere e 60 JPEG per nodo. Con la versione corrente attendi `unchanged=true`. Prova discovery al centro della zona, cronologia e isolamento fra utenti. Rimanda le foto reali alla prova autorizzata del punto 5. Con il limite a zero il riconoscimento restituisce 503.
+4. **Raccolta dati.** Per le prove autorizzate usa la [scheda esperimenti](ESAME.md#esperimenti-ripetibili). Misura dal client anche l’attesa precedente all’arrivo nel backend. Dopo `cloud_timeout` verifica il recupero sul GET con lo stesso ID. Annota separatamente i casi in cui manca l’esito finale.
+
+### Pausa tra le sessioni
+
+Ferma i client, attendi il completamento delle richieste e verifica che non ci siano esecuzioni del job in corso. Conserva il digest dell’immagine e lo stato Terraform in privato. Per rimuovere temporaneamente il servizio e la definizione del job imposta in `infra/terraform.tfvars` i valori seguenti, lasciando intatti gli hash e le altre variabili.
+
+```hcl
+image             = ""
+auto_populate     = false
+gemini_call_limit = 0
+```
+
+Con la fatturazione verificata, genera e ispeziona il piano di pausa.
+
+```sh
+terraform -chdir=infra plan -out=pausa.tfplan
+terraform -chdir=infra show pausa.tfplan
+```
+
+Verifica la rimozione del servizio, del job e dei relativi accessi, compreso il ruolo Vertex AI se attivo. Fermati se compaiono cancellazioni del database, del bucket, del repository o altre modifiche inattese. Solo dopo la revisione applica con `terraform -chdir=infra apply pausa.tfplan`. Verifica in console l’assenza di `art-lens` e `art-lens-populate`, quindi riporta `billing_verified` a `false` nel file locale. Lo spazio occupato dai dati conservati può ancora generare costi.
+
+**Ripresa.** Ricontrolla crediti e autorizzazioni, ripristina il digest e ripeti piano e controlli del servizio. Verifica l’URL restituito prima di riavviare i client. Conserva il catalogo già presente e i token. Evita un nuovo caricamento del catalogo se contiene opere aggiunte durante le prove.

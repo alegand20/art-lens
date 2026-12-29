@@ -1,35 +1,44 @@
 # Cosa mostrare all’esame
 
-## Risultati locali della versione 1.3.0
+## Risultati locali della versione 1.3.1
 
 | Prova | Risultato osservato | Interpretazione |
 |---|---|---|
-| `./verifica-emulatore.sh` | 78 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
+| `./verifica-emulatore.sh` | 82 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
 | `./prova.sh` | 19 → 20 schede per entrambi i nodi romani, versione 1 → 2, 60 checksum corretti, 21.902.112 byte di JPEG | HTTP su loopback, nessun telefono o modello. Il download misura il contenuto dell’intero catalogo |
 | Emulator Firestore | Su 4 tentativi concorrenti, 2 prenotazioni e 2 rifiuti con limite 2 | Controllo transazionale del contatore, nessuna inferenza |
 | `local/terraform -chdir=infra validate` e `local/terraform -chdir=infra test` | Configurazione valida e 6 test passati con provider simulato | Blocco iniziale, bucket privato, limite Gemini a zero, autoscaling e job con avvio automatico o manuale |
 | Popolamento in memoria con fonti Wikimedia | Due nodi di Roma vuoti, obiettivo di una sola opera, stessa scheda di Santa Maria Maggiore e tre immagini | Prova di recupero reale delle fonti. Invocazione Cloud Run simulata nei test separati |
 | Risorse a pagamento | 0 chiamate Gemini e nessun deploy | Nessuna stima sperimentale di costo o accuratezza di Gemini |
 
-Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 77 prove e salta quella dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
+Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 81 prove e salta quella dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
+
+## Collaudo pre-deploy del commit `db6f044`
+
+- **Docker.** Build locale `linux/amd64`, utente 65532, rete esterna disattivata e credenziali simulate. Il backend di produzione ha restituito 200 su `GET /v1/health` e 401 su `GET /v1/nodes` senza token.
+- **Due client HTTP simultanei.** `rome` e `rome-mac` simulati, centro (41.8902, 12.4922), raggio 10 km e livelli 2 e 1. Entrambi hanno ricevuto le stesse 20 opere, poi 10 sincronizzazioni invariate ciascuno. Con i token scambiati entrambi hanno ricevuto 403. Con la posizione al centro, il nodo di livello 2 era il primo.
+- **Doppio invio.** Due POST simultanei dello stesso utente con la stessa foto e lo stesso ID hanno prodotto una sola elaborazione simulata. Una risposta 202 durante il lavoro, una 200 al termine, stesso esito sul GET.
+- **Attesa di 60 secondi.** Un client ha interrotto l’attesa a 60,00 s. Il GET ha restituito `processing` a 60,01 s. Il riconoscitore fittizio ha terminato a 63,01 s e il GET a 64,02 s ha restituito l’esito simulato `unknown`. Un solo invio e una sola elaborazione. Un utente diverso ha ricevuto 404. Rimane da verificare la disconnessione su Cloud Run e con i dispositivi reali.
 
 ## Benchmark HTTP locale
+
+La tabella riporta la sessione precedente sul commit `db6f044`, prima della correzione dei nomi.
 
 Esegui `./prova.sh --benchmark` dalla cartella cloud. Il test usa FastAPI su localhost, catalogo in memoria e credenziali demo. Ogni cella indica **media / p95 in millisecondi** di 40 richieste dopo un riscaldamento escluso. I byte sono la somma dei corpi di richiesta e risposta per 40 operazioni, uguale per ciascun livello di concorrenza. Intestazioni, query string e traffico di trasporto sono esclusi.
 
 | Operazione | 1 client | 4 client | 8 client | Byte per serie |
 |---|---:|---:|---:|---:|
-| Elenco nodi con posizione | 0,79 / 0,88 | 2,19 / 3,03 | 4,07 / 5,37 | 7.000 |
-| Sync invariato | 1,08 / 1,16 | 2,62 / 2,92 | 4,87 / 5,73 | 3.600 |
-| POST con risposta simulata | 6,64 / 6,90 | 14,15 / 16,29 | 26,71 / 31,45 | 17.331.920 |
+| Elenco nodi con posizione | 0,78 / 0,83 | 2,14 / 3,20 | 4,00 / 5,44 | 7.000 |
+| Sync invariato | 1,43 / 3,48 | 2,64 / 2,98 | 4,98 / 6,12 | 3.600 |
+| POST con risposta simulata | 6,48 / 6,65 | 15,99 / 19,90 | 27,18 / 31,57 | 17.331.920 |
 
 Tutte le 360 richieste misurate sono riuscite. Il JPEG di prova pesa 432.582 byte. La risposta di sincronizzazione completa pesa 46.634 byte prima di scaricare le immagini. Il cronometro parte a corpo HTTP preparato e si ferma dopo la ricezione della risposta. I risultati riguardano il Mac di sviluppo, escludono inferenza, rete fra dispositivi e servizi Google. La prova non misura autoscaling o accuratezza.
 
-La [raccolta Postman](ArtLens.local.postman_collection.json) copre tutte le dieci operazioni cloud in 18 richieste verificate con Newman. I [test di guasto](tests/test_v13.py) usano nodi simulati per disconnessione, 429, 503, esaurimento degli edge, cloud indisponibile e timeout dopo l’invio. Controllano il riuso dell’ID e il numero di invocazioni del motore fittizio.
+La [raccolta Postman](ArtLens.local.postman_collection.json) copre tutte le dieci operazioni cloud in 18 richieste verificate con Newman. I [test di guasto](tests/test_v13.py) usano nodi simulati per disconnessione, 429, 502, 503, tentativo sul solo nodo più vicino fuori copertura, esaurimento degli edge, cloud indisponibile e timeout dopo l’invio. Controllano il riuso dell’ID e il numero di invocazioni del motore fittizio.
 
 ## Dimostrazione in tre minuti
 
-1. Mostra il contratto 1.3.0. Avvia la [demo locale](README.md#integrazione-locale). Prima del PUT il sync dà 404. Registra due nodi sovrapposti a Roma e uno a Singapore. Con il GPS di Roma la discovery mette prima il livello 2, poi il livello 1 e infine Singapore. I due nodi romani partono con 19 opere. Singapore parte a versione 0 e con catalogo vuoto.
+1. Mostra il contratto 1.3.1. Avvia la [demo locale](README.md#integrazione-locale). Prima del PUT il sync dà 404. Registra due nodi sovrapposti a Roma e uno a Singapore. Con il GPS di Roma la discovery mette prima il livello 2, poi il livello 1 e infine Singapore. I due nodi romani partono con 19 opere. Singapore parte a versione 0 e con catalogo vuoto.
 2. Invia la foto e osserva lo stesso request_id nel log e nella risposta. Ripeti il POST. Mostra che riusi l’esito. In locale la scoperta di Trevi è programmata. Per la demo finale ripeti con Gemini, una vera opera fuori catalogo e una foto distinta.
 3. Esegui il pull di entrambi gli edge romani, ciascuno con la propria versione precedente. Verifica che abbiano 20 opere e che Singapore non riceva Trevi. Controlla immagine, licenza e digest. L’edge dovrà preparare le impronte DINOv2 small e l’indice MegaLoc prima di rendere visibile la nuova versione. Prova un altro scatto senza chiamare di nuovo il cloud.
 4. Scrivi la cronologia dal client, mostra l’isolamento tra utenti, elimina la voce. Riprova con UUID nuovo ed excluded_ids. La scheda rimane nel catalogo.
@@ -74,7 +83,7 @@ Per i cinque campi Other si possono scegliere offloading gerarchico, deep learni
 
 ## Esperimenti ripetibili
 
-Copia `measurements.csv` in `local/risultati.csv`. Per ogni configurazione usa gli stessi identificativi sample e le stesse etichette truth. Usa i nomi `cloud-only` per il solo cloud, `gps-compass-sift-cloud` per GPS e bussola con SIFT sull’edge e ripiego sul cloud, `dinov2-megaloc-cloud` per DINOv2 small sul telefono, MegaLoc sull’edge e ripiego sul cloud. I test sintetici verificano il calcolo delle metriche. Le misure dei tre sistemi richiedono i client e il modello reali. Tieni separati test e taratura, immagini di riferimento e scatti di valutazione. Obiettivo del gruppo, se il credito lo permette, 50 scatti di opere e 20 negativi. Non scambiare foto fuori dal catalogo locale ma identificabili nel cloud per veri negativi.
+Usa `local/risultati.csv` per gli esiti e `local/tempi-cloud.csv` per le singole richieste. Se mancano, copia i modelli `measurements.csv` e `cloud-timings.csv` senza sovrascrivere dati. Collega i due file con `configuration` e `sample`. Indica l’avvio a freddo solo se confermato dai log. Lascia vuoti i dati non disponibili e registra gli eventuali costi aggregati per sessione a parte. Per ogni configurazione usa gli stessi identificativi sample e le stesse etichette truth. Usa i nomi `cloud-only` per il solo cloud, `gps-compass-sift-cloud` per GPS e bussola con SIFT sull’edge e ripiego sul cloud, `dinov2-megaloc-cloud` per DINOv2 small sul telefono, MegaLoc sull’edge e ripiego sul cloud. I test sintetici verificano il calcolo delle metriche. Le misure dei tre sistemi richiedono i client e il modello reali. Tieni separati test e taratura, immagini di riferimento e scatti di valutazione. Obiettivo del gruppo, se il credito lo permette, 50 scatti di opere e 20 negativi. Non scambiare foto fuori dal catalogo locale ma identificabili nel cloud per veri negativi.
 
 Ogni riga rappresenta un esito finale. Usa ID opera in truth e prediction, campo vuoto per assenza di opera, tier finale, total_ms end-to-end, byte per singola tratta e chiamate effettive. Conteggia sync_bytes una sola volta per trasferimento. Per ogni prova conserva a parte i tempi dei singoli livelli, eventuali cold start, request_id e costi di fatturazione, senza foto o credenziali. Separare esiti HTTP di errore e processing dai risultati finali.
 

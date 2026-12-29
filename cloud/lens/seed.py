@@ -58,6 +58,12 @@ def prepare(qid, row):
     if item["artwork_id"] != "wd:" + qid:
         raise ValueError("Unexpected identity")
     # Update old local catalogs without downloading reviewed images again.
+    previous_name = item["name"]
+    item["name"] = row["name"]
+    for source in item["sources"]:
+        prefix, separator, label = source["title"].partition(" · ")
+        if separator and label == previous_name and prefix in {"Wikidata", "Wikipedia"}:
+            source["title"] = prefix + separator + item["name"]
     item["description"] = row["description"]
     refs = {
         filename(r): r for r in item["references"] if filename(r) in files and cached(r)
