@@ -4,14 +4,18 @@
 
 | Prova | Risultato osservato | Interpretazione |
 |---|---|---|
-| `./verifica-emulatore.sh` | 82 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
+| `./verifica-emulatore.sh` | 102 test superati | API, errori, autenticazione simulata, cronologia, isolamento, retry, discovery simulata, quote, trasporto Gemini simulato e Firestore locale |
 | `./prova.sh` | 19 → 20 schede per entrambi i nodi romani, versione 1 → 2, 60 checksum corretti, 21.902.112 byte di JPEG | HTTP su loopback, nessun telefono o modello. Il download misura il contenuto dell’intero catalogo |
 | Emulator Firestore | Su 4 tentativi concorrenti, 2 prenotazioni e 2 rifiuti con limite 2 | Controllo transazionale del contatore, nessuna inferenza |
-| `local/terraform -chdir=infra validate` e `local/terraform -chdir=infra test` | Configurazione valida e 6 test passati con provider simulato | Blocco iniziale, bucket privato, limite Gemini a zero, autoscaling e job con avvio automatico o manuale |
+| `local/terraform -chdir=infra validate` e `local/terraform -chdir=infra test -var-file=terraform.tfvars.example` | Configurazione valida e 6 test passati con provider simulato | Blocco iniziale, bucket privato, limite Gemini a zero, autoscaling e job con avvio automatico o manuale |
 | Popolamento in memoria con fonti Wikimedia | Due nodi di Roma vuoti, obiettivo di una sola opera, stessa scheda di Santa Maria Maggiore e tre immagini | Prova di recupero reale delle fonti. Invocazione Cloud Run simulata nei test separati |
 | Risorse a pagamento | 0 chiamate Gemini e nessun deploy | Nessuna stima sperimentale di costo o accuratezza di Gemini |
 
-Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 81 prove e salta quella dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
+Per ripetere sul Mac usa la cartella cloud. Lo script dell’emulatore usa la copia locale di Java 25 e Firestore Emulator 1.23.0, disponibili solo sulla macchina di sviluppo. Altrove imposta JAVA_BIN e FIRESTORE_JAR con i percorsi dei binari ufficiali. Il progetto fittizio è demo-art-lens sulla porta 18373. Lo script avvia e spegne il processo. La suite base `.venv/bin/python -m pytest -q` esegue 100 prove e salta le due dell’emulatore. Gli script usano le porte locali 8137 e 18373, che devono essere libere.
+
+### Riconoscimento senza coordinate
+
+La suite `tests/test_location.py` simula anche San Giovanni in Laterano e la Vocazione di san Matteo. Verifica una posizione approssimativa per la basilica, la sede della Cappella Contarelli per il dipinto e un esito valido con posizione nulla se la sede manca. Il test di Firestore locale verifica che una nuova posizione aggiorni le repliche una sola volta. Le foto degli utenti e il modello reale non partecipano a queste prove.
 
 ## Collaudo pre-deploy del commit `db6f044`
 

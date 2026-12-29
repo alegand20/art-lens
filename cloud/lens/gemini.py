@@ -39,8 +39,13 @@ def candidates(meta, cat):
 
     def rank(x):
         point = x["location"]
-        d = distance(where, point) if where and point else 0
-        if d and heading is not None and (meta.get("heading_accuracy_deg") or 0) <= 45:
+        d = distance(where, point) if where and point else (math.inf if where else 0)
+        if (
+            point
+            and d
+            and heading is not None
+            and (meta.get("heading_accuracy_deg") or 0) <= 45
+        ):
             bearing = math.degrees(
                 math.atan2(
                     (point["lon"] - where["lon"])
@@ -103,7 +108,7 @@ class Gemini:
             )
             try:
                 response = session.post(
-                    url, json=payload, timeout=(3, 14), allow_redirects=False
+                    url, json=payload, timeout=(3, 40), allow_redirects=False
                 )
             except (Timeout, ConnectionError) as error:
                 raise InferenceTimeout from error
@@ -172,6 +177,7 @@ class Gemini:
             None,
         )
         key = None
+        data = None
         try:
             qid = (
                 known["artwork_id"][3:]
@@ -198,12 +204,8 @@ class Gemini:
                 raw = store.download(ref["image_id"])
             else:
                 data = sources.entity(qid)
-                if not sources.precise_location(data):
-                    return (
-                        "uncertain",
-                        dict(proposal, artwork_id=key),
-                        "imprecise_location",
-                    )
+                if data["id"] != qid:
+                    raise ValueError("Unexpected Wikidata identity")
                 item = sources.card(data, kind)
                 views = sources.references(data)
                 view = next(views, None)
@@ -229,15 +231,12 @@ class Gemini:
         )
         if check["same"] is not True or not check["distinctive_features"].strip():
             return "uncertain", brief, "visual_mismatch"
-        if (
-            not existing
-            or not existing["references"]
-            or existing["verification_status"] != "verified"
-        ):
+        item = sources.locate_verified(item, data)
+        if data is not None:
             try:
                 store.upload(ref["image_id"], raw)
             except Exception:
-                return "recognized", brief, "asset_unavailable"
+                return "recognized", dict(item, references=[]), "asset_unavailable"
             # Leave slower enrichment to the population job.
             while len(item["references"]) < 3 and time.monotonic() - started < 25:
                 try:
@@ -259,7 +258,9 @@ class Gemini:
                         flush=True,
                     )
                     break
-            item = publish(store, [item])["items"].get(key)
+        # Only fill a previously unknown position. Never overwrite another revision.
+        if data is not None or item["location"] != existing["location"]:
+            item = publish(store, [item], locate=data is None)["items"].get(key)
             if item is None:
                 return "uncertain", dict(proposal, artwork_id=key), "catalog_conflict"
             if item["verification_status"] != "verified":

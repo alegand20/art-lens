@@ -32,8 +32,8 @@ run "demo_configuration" {
     error_message = "Check autoscaling limits."
   }
   assert {
-    condition     = google_cloud_run_v2_service.api[0].template[0].timeout == "75s"
-    error_message = "The Cloud Run API request timeout must be 75 seconds."
+    condition     = google_cloud_run_v2_service.api[0].template[0].timeout == "135s"
+    error_message = "The Cloud Run API request timeout must be 135 seconds."
   }
   assert {
     condition = (

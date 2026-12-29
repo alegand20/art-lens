@@ -10,6 +10,8 @@ from uuid import NAMESPACE_URL, uuid5
 import requests
 from PIL import Image, ImageOps
 
+from . import location
+
 HEADERS = {"User-Agent": "ArtLensSapienza/1.0 (https://github.com/alegand20/art-lens)"}
 ERRORS = (
     requests.RequestException,
@@ -76,13 +78,13 @@ def identity(name):
     return page.get("pageprops", {}).get("wikibase_item")
 
 
-def entity(qid):
+def entity(qid, *, timeout=5):
     if not re.fullmatch("Q[1-9][0-9]{0,15}", qid):
         raise ValueError("Invalid id")
     r = requests.get(
         f"https://www.wikidata.org/wiki/Special:EntityData/{qid}.json",
         headers=HEADERS,
-        timeout=5,
+        timeout=timeout,
     )
     r.raise_for_status()
     return r.json()["entities"][qid]
@@ -96,29 +98,60 @@ def values(data, prop):
     ]
 
 
+def _direct_location(data):
+    try:
+        return location.direct(data)
+    except (*ERRORS, AttributeError, OverflowError):
+        return None, False
+
+
 def precise_location(data):
-    coords = [p for p in values(data, "P625") if p["globe"].endswith("/Q2")]
-    return bool(coords and 0 < (coords[0].get("precision") or 0) <= 0.001)
+    # Automatic population keeps its stricter requirement of stated precision.
+    point, estimated = _direct_location(data)
+    return point is not None and not estimated
+
+
+def locate_verified(item, data=None):
+    """Optional enrichment only after visual confirmation. Never send GPS or images."""
+    if item["location"] is not None or not item["artwork_id"].startswith("wd:"):
+        return item
+    try:
+        qid = item["artwork_id"][3:]
+        if data is None:
+            data = entity(qid, timeout=3)
+        if data["id"] != qid:
+            return item
+        point, estimated = location.direct(data)
+        if point:
+            if not estimated:
+                return dict(item, location=point)
+            source = dict(
+                url=f"https://www.wikidata.org/wiki/{qid}#P625",
+                title="Approximate coordinates · Wikidata",
+            )
+        else:
+            result = location.venue(data, lambda key: entity(key, timeout=3))
+            if not result:
+                return item
+            point, source = result
+        return dict(item, location=point, sources=[*item["sources"], source])
+    except (*ERRORS, AttributeError, OverflowError):
+        return item
 
 
 def card(data, kind, *, description=None):
     qid = data["id"]
     name = data["labels"]["it"]["value"]
     desc = description or data["descriptions"]["en"]["value"].strip()
-    coords = [p for p in values(data, "P625") if p["globe"].endswith("/Q2")]
-    if (
-        not desc
-        or not coords
-        or not values(data, "P31")
-        or not data["sitelinks"].get("itwiki")
-    ):
+    point, estimated = _direct_location(data)
+    if not desc or not values(data, "P31") or not data["sitelinks"].get("itwiki"):
         raise ValueError("Insufficient evidence")
     return dict(
         artwork_id="wd:" + qid,
         name=name,
         description=desc,
         type=kind,
-        location=dict(lat=coords[0]["latitude"], lon=coords[0]["longitude"]),
+        location=None if estimated else point,
         verification_status="verified",
         sources=[
             dict(

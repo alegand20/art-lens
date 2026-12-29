@@ -100,3 +100,26 @@ def test_local_documents():
     jobs.run_job(other_instance, 20, lambda *_: {})
     jobs.schedule(db, saved, 20, start)
     start.assert_called_once_with()
+
+
+def test_emulated_geolocation_update():
+    if os.getenv("FIRESTORE_EMULATOR_HOST") != "127.0.0.1:18373":
+        pytest.skip("local emulator not requested")
+    from lens.core import publish, sync_response
+
+    with patch("google.cloud.storage.Client"):
+        db = Firestore("demo-art-lens-geo", "fake-bucket")
+    db.put("system/catalog", None)
+    art = fixture("sync_changed")["artworks"][0]
+    row = fixture("nodes")["nodes"][0]
+    register(db, "rome", dict(row, compute_level=1))
+    publish(db, [dict(art, location=None, node_id=None)])
+    saved = catalog(db)
+    assert saved["items"][art["artwork_id"]]["location"] is None
+    assert sync_response(saved, "rome", 0)["unchanged"]
+    publish(db, [art], locate=True)
+    updated = catalog(db)
+    sync = sync_response(updated, "rome", 0)
+    assert sync["catalog_version"] == 1 and sync["artworks"][0]["revision"] == 2
+    publish(db, [dict(art, location={"lat": 1, "lon": 1})], locate=True)
+    assert catalog(db) == updated

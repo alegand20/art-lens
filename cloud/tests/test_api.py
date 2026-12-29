@@ -275,7 +275,6 @@ def test_discovery(db, monkeypatch, scenario, expected):
         references=[],
         sources=[{"url": "https://www.wikidata.org/wiki/Q4567", "title": "Test"}],
     )
-    monkeypatch.setattr(sources, "precise_location", lambda data: True)
     other_photo = PHOTO + b"second"
     ref = fixture("sync_changed")["artworks"][0]["references"][0]
     ref.update(
@@ -286,7 +285,7 @@ def test_discovery(db, monkeypatch, scenario, expected):
     monkeypatch.setattr(
         sources, "identity", lambda name: None if scenario == "no_source" else "Q4567"
     )
-    monkeypatch.setattr(sources, "entity", lambda qid: {})
+    monkeypatch.setattr(sources, "entity", lambda qid: {"id": qid})
     monkeypatch.setattr(sources, "card", lambda *a: new)
     views = [] if scenario == "no_ref" else [(ref, new["image"], other_photo)]
     if scenario == "three_views":
@@ -349,6 +348,7 @@ def test_real_transport_without_network(monkeypatch, db):
     )
 
     def fake(session, url, **kw):
+        assert kw["timeout"] == (3, 40)
         assert url.startswith(
             "https://aiplatform.googleapis.com/v1/projects/demo/locations/global/"
         )

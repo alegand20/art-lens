@@ -272,7 +272,12 @@ def test_no_shared_image_under_a_second_identity():
 
 def test_location_precision():
     def entity(precision):
-        value = {"globe": "http://www.wikidata.org/entity/Q2", "precision": precision}
+        value = {
+            "globe": "http://www.wikidata.org/entity/Q2",
+            "precision": precision,
+            "latitude": 41.9,
+            "longitude": 12.5,
+        }
         return {
             "claims": {
                 "P625": [

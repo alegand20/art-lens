@@ -214,6 +214,18 @@ def catalog(store):
     return store.get(CATALOG) or {"items": {}, "nodes": [], "versions": {}}
 
 
+def _identity_sources(item):
+    # Different works in one building can cite the same venue coordinates.
+    return {
+        s["url"]
+        for s in item["sources"]
+        if not (
+            s["url"].startswith("https://www.wikidata.org/wiki/Q")
+            and s["url"].endswith("#P625")
+        )
+    }
+
+
 def duplicate(item, existing):
     for old in existing:
         if old["artwork_id"] == item["artwork_id"]:
@@ -222,7 +234,7 @@ def duplicate(item, existing):
             r["sha256"] for r in item["references"]
         }:
             return True
-        if {s["url"] for s in old["sources"]} & {s["url"] for s in item["sources"]}:
+        if _identity_sources(old) & _identity_sources(item):
             return True
         if (
             old["name"].casefold() == item["name"].casefold()
@@ -279,7 +291,14 @@ def sync_response(cat, key, applied):
 
 
 def publish(
-    store, items=(), nodes=None, *, admin=False, registration=None, enrich=False
+    store,
+    items=(),
+    nodes=None,
+    *,
+    admin=False,
+    registration=None,
+    enrich=False,
+    locate=False,
 ):
     """Single small, consistent manifest for the exam. Keep assets in a separate bucket."""
 
@@ -304,7 +323,7 @@ def publish(
         for a in items:
             key = a["artwork_id"]
             prev = cat["items"].get(key)
-            if enrich:
+            if locate or enrich:
                 # A concurrent change or moderation wins. Retry on the next job.
                 if (
                     not prev
@@ -312,13 +331,19 @@ def publish(
                     or prev["verification_status"] != "verified"
                 ):
                     continue
-                a = dict(prev, references=a["references"])
+                if locate:
+                    if prev["location"] is not None or a["location"] is None:
+                        continue
+                    a = dict(prev, location=a["location"], sources=a["sources"])
+                else:
+                    a = dict(prev, references=a["references"])
             if not prev and not admin and duplicate(a, cat["items"].values()):
                 continue
             if (
                 prev
                 and not admin
                 and not enrich
+                and not locate
                 and (prev["verification_status"] == "hidden" or prev["references"])
             ):
                 continue
