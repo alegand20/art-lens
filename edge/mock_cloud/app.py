@@ -1,9 +1,12 @@
 """HTTP interface: the part of the contract used with the edge, plus `/mock/...` to control the mock."""
 
 import asyncio
+import base64
+import json
 import time
 from hashlib import sha256
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -13,11 +16,24 @@ from pydantic import BaseModel, Field
 from artlens_edge.api.errors import add_error_handlers
 from artlens_edge.api.upload import read_recognition_request
 
-from .state import Faults, MockCloud, Outcome, Point, ReceivedPhoto, Registration
+from .state import Faults, HistoryEntry, MockCloud, Outcome, Point, ReceivedPhoto, Registration
 
 # Any token is fine, but there must be one.
 _any_token = Depends(HTTPBearer())
 UserToken = Annotated[HTTPAuthorizationCredentials, _any_token]
+
+
+def _user(credentials: UserToken) -> str:
+    """The user written in a Firebase token, which changes every hour. Nothing is verified: this is a mock."""
+    token = credentials.credentials
+    try:
+        body = token.split(".")[1]
+        return str(json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))["sub"])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return token
+
+
+User = Annotated[str, Depends(_user)]
 
 
 class SyncRequest(BaseModel):
@@ -103,6 +119,22 @@ def create_app(cloud: MockCloud) -> FastAPI:
             raise HTTPException(404, "Unknown request")
         return cloud.recognitions[user.credentials, request_id]
 
+    @app.get("/v1/history")
+    async def list_history(
+        user: User,
+        limit: Annotated[int, Query(ge=1)] = 50,
+        cursor: Annotated[str, Query(pattern=r"^[0-9]{1,9}\z")] = "0",
+    ) -> dict[str, Any]:
+        return cloud.list_history(user, int(cursor), limit)
+
+    @app.put("/v1/history/{request_id}", status_code=204)
+    async def put_history_entry(request_id: UUID, body: HistoryEntry, user: User) -> None:
+        cloud.history.setdefault(user, {})[str(request_id)] = body
+
+    @app.delete("/v1/history/{request_id}", status_code=204)
+    async def delete_history_entry(request_id: UUID, user: User) -> None:
+        cloud.history.get(user, {}).pop(str(request_id), None)
+
     @app.get("/mock/state")
     async def get_state() -> dict[str, Any]:
         return {
@@ -122,6 +154,7 @@ def create_app(cloud: MockCloud) -> FastAPI:
             },
             "faults": cloud.faults.model_dump(),
             "recognition": cloud.outcome.model_dump() | {"photos_received": len(cloud.received)},
+            "history_entries": sum(len(entries) for entries in cloud.history.values()),
         }
 
     def known(artwork_id: str) -> str:

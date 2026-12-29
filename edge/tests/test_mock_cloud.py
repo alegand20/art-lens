@@ -1,10 +1,11 @@
 """The mock must follow the contract, otherwise the tests of the synchronization prove nothing."""
 
+import base64
 import json
 from hashlib import sha256
 
 import pytest
-from contract import check_error, check_response
+from contract import CONTRACTS, check_error, check_response
 from fastapi.testclient import TestClient
 from mock_server import SAMPLE
 
@@ -13,6 +14,7 @@ from mock_cloud.state import MockCloud, Point, distance_m
 
 ARENA = "art:11111111-1111-4111-8111-111111111111"
 ROME = {"center": {"lat": 41.8902, "lon": 12.4922}, "radius_m": 10000, "base_url": "https://a.example.org", "compute_level": 1}
+ENTRY = json.loads((CONTRACTS / "fixtures/history_entry.json").read_text(encoding="utf-8"))
 NODES, NODE, SYNC, ASSET = "/v1/nodes", "/v1/nodes/{node_id}", "/v1/nodes/{node_id}/sync", "/v1/assets/{image_id}"
 
 
@@ -159,6 +161,56 @@ def test_recognition(cloud):
     assert send(request_id="550e8400-e29b-41d4-a716-446655440002", excluded_ids=[ARENA])["status"] == "unknown"
     # Another user does not see it.
     assert cloud.get(path, headers={"Authorization": "Bearer test-bob"}).status_code == 404
+
+
+def test_history(cloud):
+    pages, entries = "/v1/history", "/v1/history/{request_id}"
+    names = [f"550e8400-e29b-41d4-a716-44665544000{number}" for number in range(3)]
+
+    def page(client=cloud, **options) -> dict:
+        response = client.get(pages, params=options)
+        check_response("get", pages, response)
+        return response.json()
+
+    assert page() == {"items": [], "next_cursor": None}
+    # The most recent first, whatever the order of arrival. Repeating a call does not create duplicates.
+    for number in (1, 2, 0, 1):
+        body = ENTRY | {"recognized_at": f"2026-12-27T10:00:0{number}Z"}
+        response = cloud.put(f"{pages}/{names[number]}", json=body)
+        check_response("put", entries, response)
+        assert response.status_code == 204
+    assert [item["request_id"] for item in page()["items"]] == names[::-1]
+    assert page()["items"][2] == ENTRY | {"request_id": names[0], "recognized_at": "2026-12-27T10:00:00Z"}
+    first = page(limit=2)
+    second = page(limit=2, cursor=first["next_cursor"])
+    assert [item["request_id"] for item in first["items"] + second["items"]] == names[::-1]
+    assert second["next_cursor"] is None
+
+    # An answer that arrives later replaces the proposal.
+    cloud.put(f"{pages}/{names[2]}", json=ENTRY | {"status": "uncertain"})
+    assert [item["status"] for item in page()["items"]].count("uncertain") == 1
+    for _ in range(2):
+        response = cloud.delete(f"{pages}/{names[2]}")
+        check_response("delete", entries, response)
+        assert response.status_code == 204
+    assert len(page()["items"]) == 2
+
+    for wrong in ({"status": "unknown"}, {"artwork": None}, {"mode": "photo"}, {"photo": "..."}):
+        check_error(cloud.put(f"{pages}/{names[0]}", json=ENTRY | wrong), 400, "invalid_request")
+    check_error(cloud.put(f"{pages}/not-a-uuid", json=ENTRY), 400, "invalid_request")
+    check_error(cloud.get(pages, params={"cursor": "abc"}), 400, "invalid_request")
+    check_error(TestClient(cloud.app).get(pages), 401, "unauthorized")
+
+
+def test_the_history_belongs_to_the_user_and_not_to_the_token(cloud):
+    def client(user: str, hour: int) -> TestClient:
+        body = base64.urlsafe_b64encode(json.dumps({"sub": user, "iat": hour}).encode()).decode().rstrip("=")
+        return TestClient(cloud.app, headers={"Authorization": f"Bearer e30.{body}.c2lnbmF0dXJl"})
+
+    path = "/v1/history/550e8400-e29b-41d4-a716-446655440000"
+    client("alice", 1).put(path, json=ENTRY)
+    assert len(client("alice", 2).get("/v1/history").json()["items"]) == 1
+    assert client("bob", 1).get("/v1/history").json()["items"] == []
 
 
 def test_a_recognized_artwork_enters_the_catalogue(cloud):

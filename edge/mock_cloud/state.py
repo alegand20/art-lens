@@ -1,4 +1,4 @@
-"""What the mock cloud knows: artworks, images, nodes and simulated faults."""
+"""What the mock cloud knows: artworks, images, nodes, history of the users and simulated faults."""
 
 import json
 import math
@@ -9,7 +9,9 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
+
+from artlens_edge.catalog.models import Artwork, Reference
 
 Status = Annotated[int, Field(ge=400, le=599)]
 
@@ -44,6 +46,19 @@ class Outcome(BaseModel, extra="forbid"):
 
     status: Literal["recognized", "uncertain", "unknown"] = "unknown"
     artwork_id: str | None = None
+
+
+class HistoryArtwork(Artwork):
+    node_id: str | None
+    references: list[Reference] = Field(max_length=0)
+
+
+class HistoryEntry(BaseModel, extra="forbid"):
+    recognized_at: AwareDatetime
+    mode: Literal["on_site", "image_only"]
+    status: Literal["recognized", "uncertain"]
+    resolved_by: Literal["mobile", "edge", "cloud"]
+    artwork: HistoryArtwork
 
 
 @dataclass(frozen=True)
@@ -87,6 +102,8 @@ class MockCloud:
         self.received: list[ReceivedPhoto] = []
         # Results by token and request: the same request is never searched twice.
         self.recognitions: dict[tuple[str, str], dict[str, Any]] = {}
+        # Entries by user and request.
+        self.history: dict[str, dict[str, HistoryEntry]] = {}
 
         for card in json.loads((folder / "artworks.json").read_text(encoding="utf-8")):
             self.artworks[card["artwork_id"]] = card
@@ -171,6 +188,15 @@ class MockCloud:
             "artwork": artwork,
             "reason": "mock",
             "metrics": {"edge_ms": None, "cloud_ms": cloud_ms},
+        }
+
+    def list_history(self, user: str, start: int, limit: int) -> dict[str, Any]:
+        """One page, most recent first. The cursor is the number of entries already sent."""
+        entries = sorted(self.history.get(user, {}).items(), key=lambda item: item[1].recognized_at, reverse=True)
+        end = start + limit
+        return {
+            "items": [{"request_id": name} | entry.model_dump(mode="json") for name, entry in entries[start:end]],
+            "next_cursor": str(end) if end < len(entries) else None,
         }
 
     def _covers(self, node: Node, card: dict[str, Any]) -> bool:
