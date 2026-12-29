@@ -119,7 +119,7 @@ resource "google_cloud_run_v2_service" "api" {
   }
   template {
     service_account                  = google_service_account.runtime.email
-    timeout                          = "60s"
+    timeout                          = "75s"
     max_instance_request_concurrency = 4
     scaling {
       min_instance_count = 0

@@ -32,6 +32,10 @@ run "demo_configuration" {
     error_message = "Check autoscaling limits."
   }
   assert {
+    condition     = google_cloud_run_v2_service.api[0].template[0].timeout == "75s"
+    error_message = "The Cloud Run API request timeout must be 75 seconds."
+  }
+  assert {
     condition = (
       !contains(keys(google_project_service.api), "aiplatform.googleapis.com") &&
       !contains(keys(google_project_iam_member.runtime), "roles/aiplatform.user")
