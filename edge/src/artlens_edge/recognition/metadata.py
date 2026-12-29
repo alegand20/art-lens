@@ -4,13 +4,11 @@ Unknown fields are kept: a newer app and a newer cloud may understand them.
 """
 
 from collections.abc import Iterable
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# `\z` and not `$`, which would accept a final newline.
-_HEX = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-ArtworkId = Annotated[str, Field(pattern=rf"^(wd:Q[1-9][0-9]*|art:{_HEX})\z")]
+from ..catalog.models import HEX, ArtworkId
 
 
 class _Received(BaseModel):
@@ -24,7 +22,7 @@ class PhotoPosition(_Received):
 
 
 class RecognitionMetadata(_Received):
-    request_id: str = Field(pattern=rf"^(?i:{_HEX})\z")
+    request_id: str = Field(pattern=rf"^(?i:{HEX})\z")
     captured_at: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z\z")
     mode: Literal["on_site", "image_only"]
     location: PhotoPosition | None = None

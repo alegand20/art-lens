@@ -389,6 +389,7 @@ def bad_card(change):
         (bad_card(lambda card: card.update(verification_status="hidden")), "verification_status"),
         (bad_card(lambda card: card.update(location=None)), "location"),
         (bad_card(lambda card: card.update(references=[])), "references"),
+        (bad_card(lambda card: card.update(artwork_id="wd:Q-arena")), "artwork_id"),
         (bad_card(lambda card: card["references"][0].update(sha256="../" * 21 + "a")), "sha256"),
         (bad_card(lambda card: card["references"][0].update(asset_path="https://evil.example.org/a")), "asset_path"),
     ],

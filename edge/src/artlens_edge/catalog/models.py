@@ -6,6 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CatalogVersion = Annotated[int, Field(ge=0)]
 
+# `\z` and not `$`, which would accept a final newline.
+HEX = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# With another identifier the cloud would refuse the photos for which the edge suggests this artwork.
+ArtworkId = Annotated[str, Field(pattern=rf"^(wd:Q[1-9][0-9]*|art:{HEX})\z")]
+
 
 class _Received(BaseModel):
     model_config = ConfigDict(extra="allow", frozen=True)
@@ -17,7 +22,6 @@ class Point(_Received):
 
 
 class Reference(_Received):
-    # `\z` and not `$`, which would accept a final newline.
     image_id: str = Field(pattern=r"^[A-Za-z0-9_-]+\z")
     revision: int = Field(ge=1)
     # Also the name of the file on disk, so the pattern matters.
@@ -31,7 +35,7 @@ class Reference(_Received):
 class Artwork(_Received):
     """Only verified artworks with a position and at least one image can reach a node."""
 
-    artwork_id: str = Field(min_length=1)
+    artwork_id: ArtworkId
     name: str = Field(min_length=1)
     description: str
     type: str
