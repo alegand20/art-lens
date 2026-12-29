@@ -54,14 +54,18 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.location.CameraDirection
 import it.artlens.mobile.openAppSettings
 import it.artlens.mobile.recognition.CaptureMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+/** @property direction where the camera pointed when the user pressed the button, null when it is not known. */
+class Shot(val photo: ByteArray, val mode: CaptureMode, val direction: CameraDirection?)
+
 /** Asks for the permission, then shows the camera. The gallery stays available without permission. */
 @Composable
-fun CameraScreen(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: () -> Unit) {
+fun CameraScreen(direction: () -> CameraDirection?, onPhoto: (Shot) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(context.hasCameraPermission()) }
     var denied by remember { mutableStateOf(false) }
@@ -78,14 +82,14 @@ fun CameraScreen(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: () -> Unit)
     BackHandler(onBack = onClose)
 
     if (granted) {
-        CameraContent(onPhoto, onClose)
+        CameraContent(direction, onPhoto, onClose)
     } else if (denied) {
         PermissionDenied(onClose)
     }
 }
 
 @Composable
-private fun CameraContent(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: () -> Unit) {
+private fun CameraContent(direction: () -> CameraDirection?, onPhoto: (Shot) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val camera = remember { PhotoCapture(context.applicationContext) }
@@ -110,9 +114,11 @@ private fun CameraContent(onPhoto: (ByteArray, CaptureMode) -> Unit, onClose: ()
     val shoot: () -> Unit = {
         taking = true
         error = null
+        // Before the photo is ready the user has already lowered the phone.
+        val pointed = direction()
         scope.launch {
             try {
-                onPhoto(camera.takePhoto(), if (live) CaptureMode.ON_SITE else CaptureMode.IMAGE_ONLY)
+                onPhoto(Shot(camera.takePhoto(), if (live) CaptureMode.ON_SITE else CaptureMode.IMAGE_ONLY, pointed))
             } catch (e: ImageCaptureException) {
                 Log.e(TAG, "Photo failed", e)
                 error = "scatto non riuscito, riprova"

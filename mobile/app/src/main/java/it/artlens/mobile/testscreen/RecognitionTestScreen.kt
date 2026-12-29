@@ -58,9 +58,10 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
 
     if (cameraOpen) {
         CameraScreen(
-            onPhoto = { photo, mode ->
+            direction = viewModel::cameraDirection,
+            onPhoto = { shot ->
                 cameraOpen = false
-                viewModel.analyzeShot(photo, mode)
+                viewModel.analyzeShot(shot)
             },
             onClose = { cameraOpen = false },
         )
@@ -92,7 +93,7 @@ fun RecognitionTestScreen(viewModel: RecognitionTestViewModel = viewModel()) {
     Scaffold(
         bottomBar = {
             PhotoButtons(
-                enabled = !state.busy,
+                enabled = state.canTakePhotos,
                 onShoot = { cameraOpen = true },
                 onPick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
             )
@@ -146,10 +147,10 @@ private fun Header(
         Text("Prova del riconoscimento", style = MaterialTheme.typography.headlineSmall)
         PositionPanel(state, onTestPlace, onPermission)
         NodeText(state)
-        EdgePanel(state.manualEdge, enabled = !state.busy, onUseEdge, onRemoveEdge)
+        EdgePanel(state.manualEdge, enabled = state.canChangeCatalog, onUseEdge, onRemoveEdge)
         CatalogText(state)
         state.error?.let { Text("Errore: $it", color = MaterialTheme.colorScheme.error) }
-        ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = !state.busy)
+        ActionButton(if (state.downloading) "Scarico…" else "Aggiorna catalogo", onRefresh, enabled = state.canChangeCatalog)
         ActionButton(stringResource(R.string.history_title), onHistory)
         if (state.analyzing) Text("Analisi in corso…")
     }

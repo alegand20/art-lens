@@ -14,6 +14,7 @@ import androidx.room.Room
 import it.artlens.mobile.BuildConfig
 import it.artlens.mobile.auth.User
 import it.artlens.mobile.auth.accounts
+import it.artlens.mobile.camera.Shot
 import it.artlens.mobile.catalog.CatalogDatabase
 import it.artlens.mobile.catalog.CatalogRepository
 import it.artlens.mobile.catalog.EdgeApi
@@ -21,11 +22,18 @@ import it.artlens.mobile.catalog.LocalCatalog
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.history.HistoryNote
 import it.artlens.mobile.history.appHistory
+import it.artlens.mobile.location.AndroidCompassSource
+import it.artlens.mobile.location.CameraDirection
+import it.artlens.mobile.location.CompassStatus
+import it.artlens.mobile.location.CompassTracker
 import it.artlens.mobile.location.GoogleLocationSource
+import it.artlens.mobile.location.Heading
 import it.artlens.mobile.location.PositionStatus
 import it.artlens.mobile.location.PositionTracker
 import it.artlens.mobile.location.SearchArea
+import it.artlens.mobile.location.magneticDeclinationDeg
 import it.artlens.mobile.location.needsNewCatalog
+import it.artlens.mobile.location.towards
 import it.artlens.mobile.location.within
 import it.artlens.mobile.network.ApiException
 import it.artlens.mobile.nodes.CloudApi
@@ -74,6 +82,7 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
@@ -174,12 +183,19 @@ data class RecognitionTestUiState(
     /** Not null when an invented position replaces the real one. */
     val testPlace: TestPlace? = null,
     val position: PositionStatus = PositionStatus.Searching,
-    /** Names of the saved artworks around the current position, null when the position is not usable. */
+    val compass: CompassStatus = CompassStatus.Waiting,
+    /** The direction that would be sent with a photo, null without a position. */
+    val heading: Heading? = null,
+    /** Names, directions and distances of the saved artworks around the current position, the ones in front of the camera first, null when the position is not usable. */
     val nearby: List<String>? = null,
     val results: List<PhotoResult> = emptyList(),
     val error: String? = null,
 ) {
-    val busy: Boolean get() = !ready || downloading || analyzing
+    /** False while the catalogue is downloading: only one download at a time, and always from the chosen edge. */
+    val canChangeCatalog: Boolean get() = ready && !downloading && !analyzing
+
+    /** Also while the catalogue is downloading: with the edges off the app tries again every minute. The photo uses the saved one. */
+    val canTakePhotos: Boolean get() = ready && !analyzing
 }
 
 class RecognitionTestViewModel(application: Application) : AndroidViewModel(application) {
@@ -197,6 +213,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
     private var embedder: ImageEmbedder? = null
     private val source = GoogleLocationSource(application)
     private val tracker = PositionTracker(source, now = ::now)
+    private val compass = CompassTracker(AndroidCompassSource(application), ::now)
     private val settings = application.getSharedPreferences("test_screen", Context.MODE_PRIVATE)
     private var following: Job? = null
 
@@ -254,6 +271,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         following?.cancel()
         following = viewModelScope.launch {
             launch { tracker.run() }
+            launch { compass.run() }
             while (isActive) {
                 updatePosition()
                 delay(1.seconds)
@@ -301,12 +319,26 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
 
     /** The catalogue follows the user, or the chosen test place. */
     private fun updatePosition() {
-        _state.update { it.copy(position = tracker.status()) }
+        val compassStatus = compass.status()
+        _state.update { it.copy(position = tracker.status(), compass = compassStatus) }
         val area = currentArea()
-        _state.update { it.copy(nearby = area?.let { a -> it.catalog?.within(a)?.cards?.map { card -> card.name } }) }
+        val heading = headingIn(area, (compassStatus as? CompassStatus.Ready)?.direction)
+        _state.update {
+            it.copy(
+                heading = heading,
+                nearby = area?.let { a -> it.catalog?.within(a)?.cards?.towards(a.center, heading)?.map { card -> card.nearbyLabel(a.center) } },
+            )
+        }
         if (area == null || !needsNewCatalog(downloadedFrom, area.center)) return
         if (now() >= nextAutomaticDownload) download(area)
     }
+
+    /** The direction is real also with an invented position, so that the compass can be tried and shown indoors. */
+    private fun headingIn(area: SearchArea?, direction: CameraDirection?): Heading? =
+        if (area == null) null else direction?.toHeading(magneticDeclinationDeg(area.center, Instant.now()))
+
+    /** To be read when the user takes the photo. */
+    fun cameraDirection(): CameraDirection? = compass.direction()
 
     private fun currentArea(): SearchArea? =
         _state.value.testPlace?.area ?: (tracker.status() as? PositionStatus.Ready)?.area
@@ -374,15 +406,20 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
      */
     fun analyzeGallery(photos: List<Uri>) {
         val direct = if (_state.value.testPlace != null) null else DirectToEdge.GALLERY
-        analyze(photos.map { uri -> suspend { read(uri) } }, direct, canRetake = false)
+        analyze(photos.map { uri -> suspend { read(uri) } }, direct, pointed = null, canRetake = false)
     }
 
     /** The photo is never saved: it stays in memory until the next one, because the user can search again. */
-    fun analyzeShot(photo: ByteArray, mode: CaptureMode) =
-        analyze(listOf(suspend { photo }), if (mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null, canRetake = true)
+    fun analyzeShot(shot: Shot) {
+        val direct = if (shot.mode == CaptureMode.IMAGE_ONLY) DirectToEdge.PICTURE else null
+        analyze(listOf(suspend { shot.photo }), direct, shot.direction, canRetake = true)
+    }
 
-    /** @param canRetake true to ask the user before sending a bad photo. */
-    private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?, canRetake: Boolean) {
+    /**
+     * @param pointed direction of the camera at the shot, null for the gallery.
+     * @param canRetake true to ask the user before sending a bad photo.
+     */
+    private fun analyze(photos: List<suspend () -> ByteArray>, direct: DirectToEdge?, pointed: CameraDirection?, canRetake: Boolean) {
         val recognizer = PhotoRecognizer(embedder ?: return)
         if (photos.isEmpty() || _state.value.analyzing) return
         // The answers for the old photos are not needed any more.
@@ -393,9 +430,10 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         analysis = viewModelScope.launch {
             val capturedAt = Instant.now()
             val area = if (direct != null) null else _state.value.testPlace?.area ?: tracker.areaForShot()
+            val heading = headingIn(area, pointed)
             // One at a time, so that the measured times are not affected by the other photos.
             photos.forEachIndexed { index, photo ->
-                val result = analyzeOne(index + 1, photo, recognizer, area, direct, capturedAt)
+                val result = analyzeOne(index + 1, photo, recognizer, area, heading, direct, capturedAt)
                 _state.update { it.copy(results = it.results + result) }
                 if (result.shownArtwork != null) updateHistory(result.number)
             }
@@ -548,6 +586,7 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         photo: suspend () -> ByteArray,
         recognizer: PhotoRecognizer,
         area: SearchArea?,
+        heading: Heading?,
         direct: DirectToEdge?,
         capturedAt: Instant,
     ): PhotoResult = try {
@@ -565,8 +604,11 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
             val opened = measureTimedValue { decodeReduced(bytes) }
             val quality = quality(number, opened.value)
             val report = if (reason == null) recognizer.recognize(opened.value, opened.duration, nearby!!) else null
-            log(number, if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE, simulated, report, reason)
-            val request = SearchRequest(capturedAt, area, report?.ranking.orEmpty().map { it.artworkId })
+            log(number, if (area == null) CaptureMode.IMAGE_ONLY else CaptureMode.ON_SITE, simulated, heading, report, reason)
+            // The most similar ones first, then the ones that the phone could not compare.
+            val ordered = if (area == null) emptyList() else nearby?.cards.orEmpty().towards(area.center, heading)
+            val candidates = report?.ranking.orEmpty().map { it.artworkId } + ordered.map { it.artworkId }
+            val request = SearchRequest(capturedAt, area, candidates.distinct(), heading = heading)
             PhotoResult(number, thumbnail(bytes), simulated, report, reason, request = request, quality = quality)
         }
     } catch (e: CancellationException) {
@@ -599,8 +641,9 @@ class RecognitionTestViewModel(application: Application) : AndroidViewModel(appl
         }
 
     /** Results only: never the photo or its location. */
-    private fun log(number: Int, mode: CaptureMode, simulated: Boolean, report: PhotoReport?, direct: DirectToEdge?) {
-        val start = "photo=$number mode=${mode.contractName} simulated_position=$simulated"
+    private fun log(number: Int, mode: CaptureMode, simulated: Boolean, heading: Heading?, report: PhotoReport?, direct: DirectToEdge?) {
+        val start = "photo=$number mode=${mode.contractName} simulated_position=$simulated " +
+            "heading=${heading?.degrees} heading_error=${heading?.accuracyDeg?.roundToInt()}"
         if (report == null) {
             Log.i(TAG, "$start outcome=[direct_to_edge ${direct?.name?.lowercase()}]")
             return

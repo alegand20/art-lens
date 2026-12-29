@@ -147,8 +147,6 @@ For the photos see "How a photo is searched".
 - The edge sends at most the 50 closest artworks, but it also says how many there are (`total_in_radius`). When there are
   more, the list is incomplete: see "How the recognition works".
 
-Still missing: compass, address of the edge typed by hand.
-
 ## How the quality of a photo is checked
 
 OpenCV checks if the photo is blurred or too dark, before it is sent. The check can be wrong, so it only gives advice.
@@ -348,13 +346,44 @@ The position only selects the artworks to compare. It never proves which artwork
 | No permission, position off, only approximate, error over 100 m | As `image_only`, and it says why |
 | Position still being searched | Waits up to 3 seconds after the shot |
 | Old position | The error grows by 1.5 m every second, a provisional value |
-| Moved by more than 100 m, or app just opened | Downloads the catalogue again. After an error it waits 60 seconds |
+| Moved by more than 100 m, or app just opened | Downloads the catalogue again. After an error it waits 60 seconds. Meanwhile photos can be taken, with the saved artworks |
 | No artwork nearby, or without network far from the saved area | The photo goes to the edge |
 
 The app cannot detect a photo of a photo: the user declares it with the switch, which is on every time the camera opens.
 
 The position comes from the Google location services, only while the app is open. It is kept in memory, never saved
 nor logged. The edge receives it to find the nearby artworks, the cloud only rounded to about 100 m to choose the edge.
+
+### Compass
+
+The app reads the direction of the **back camera** when the user presses the button. It is a hint: it orders the artworks,
+it never confirms nor excludes one, and the thresholds do not change.
+
+| Step | What the app does |
+|---|---|
+| Sensor | Rotation vector of Android: magnetometer, accelerometer and gyroscope together. No permission |
+| Direction | The one of the camera, not of the top side of the phone: portrait and landscape give the same value |
+| North | From magnetic to geographic with the model inside Android, a few degrees in Rome |
+| On the phone | Orders the nearby artworks: one behind the user counts up to 1.5 times its distance, as in the cloud |
+| Sent | `heading_deg` and `heading_accuracy_deg`, only with a position and "Dal vivo" on. Otherwise `null` |
+
+It is `null` also when the phone has no sensors, asks for a calibration, estimates an error over 45 degrees, or points
+more than about 70 degrees up or down (provisional). Many phones do not estimate the error: then it is `null` too.
+
+The recognition on the phone compares all the nearby artworks, so the direction does not change its result. The edge
+passes it to the cloud, which uses it to choose the names suggested to Gemini.
+
+To try it on the emulator, with the phone upright and the camera towards the magnetic east (wait about 10 seconds):
+
+```bash
+adb emu sensor set acceleration 0:9.81:0
+adb emu sensor set magnetic-field -24:-40:0
+```
+
+With "Posizione finta" the position is invented but the direction is the real one of the phone, so the compass can be tried
+and shown indoors. The screen and the log declare the invented position. Choose "Tra Colosseo e Arco" and place the picture
+of each artwork in its direction, away from metal: Colosseo at 24 degrees, Arco di Costantino at 298 degrees. The list on
+the screen shows direction and distance, both from the geographic north, and the artwork in front of the camera comes first.
 
 "Posizione finta" is **only for tests**. Screen and log declare it, and the gallery photos are compared as if they were
 taken there. The radius is the real one, 300 m, plus an invented error of 10 m:
@@ -363,6 +392,7 @@ taken there. The radius is the real one, 300 m, plus an invented error of 10 m:
 |---|---|
 | Pantheon | 1, so there is no second artwork to compare |
 | Colosseo | 2 |
+| Tra Colosseo e Arco | 2 in different directions, for the compass |
 | San Pietro in Vincoli | 2 in the same place |
 | Santa Maria degli Angeli | 4 |
 | Tutta Roma | 20, radius 10 km |
@@ -411,6 +441,7 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue and the list of the edges | Phone or emulator |
+| `CompassTest` | Direction of the camera in every position, order of the artworks, unreliable sensors | Computer |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |

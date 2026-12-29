@@ -148,6 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             print(
                 f"MOCK EDGE photo of {len(form['image']) // 1000} kB, {metadata['mode']}, "
                 f"{len(metadata['candidate_ids'])} candidates, {len(metadata['excluded_ids'])} excluded, "
+                f"heading {metadata['heading_deg']}, first candidate {next(iter(metadata['candidate_ids']), None)}, "
                 f"request {metadata['request_id']}",
                 flush=True,
             )

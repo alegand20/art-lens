@@ -1,6 +1,7 @@
 package it.artlens.mobile.search
 
 import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.location.Heading
 import it.artlens.mobile.location.SearchArea
 import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.recognition.CaptureMode
@@ -33,6 +34,17 @@ class SearchRequestTest {
         val sent = contractJson.parseToJsonElement(contractJson.encodeToString(request.copy(area = null).toMetadata())).jsonObject
         assertEquals("\"image_only\"", sent["mode"].toString())
         assertEquals(JsonNull, sent["location"])
+    }
+
+    @Test
+    fun `the direction is sent with the position and never for a picture`() {
+        val pointed = request.copy(heading = Heading(120.0, 15.5))
+        assertEquals(120.0, pointed.toMetadata().headingDeg)
+        assertEquals(15.5, pointed.toMetadata().headingAccuracyDeg)
+        assertEquals(120.0, pointed.without(colosseum).toMetadata().headingDeg)
+        assertEquals(null, pointed.asPicture().toMetadata().headingDeg)
+        assertEquals(null, pointed.asPicture().toMetadata().headingAccuracyDeg)
+        assertEquals(null, request.toMetadata().headingDeg)
     }
 
     @Test

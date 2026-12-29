@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.location.CompassStatus
+import it.artlens.mobile.location.Heading
 import it.artlens.mobile.location.PositionStatus
 import it.artlens.mobile.location.askToTurnLocationOn
 import it.artlens.mobile.openAppSettings
@@ -62,7 +64,24 @@ fun PositionPanel(state: RecognitionTestUiState, onTestPlace: (TestPlace?) -> Un
         } else {
             RealPosition(state.position, onPermission)
         }
+        CompassText(state.compass, state.heading)
     }
+}
+
+/** The number changes once a second. With a position it is from the geographic north, as the one sent with the photo. */
+@Composable
+private fun CompassText(status: CompassStatus, heading: Heading?) {
+    val text = when (status) {
+        CompassStatus.Missing -> "Questo telefono non ha la bussola."
+        CompassStatus.Waiting -> "Cerco la direzione…"
+        CompassStatus.Unreliable -> "Bussola poco affidabile: muovi il telefono disegnando un 8."
+        CompassStatus.NotHorizontal -> "Direzione: alza il telefono come per scattare."
+        is CompassStatus.Ready -> {
+            val error = status.direction.accuracyDeg?.let { ", errore stimato ${it.roundToInt()}°" }.orEmpty()
+            "Direzione della fotocamera: ${(heading?.degrees ?: status.direction.magneticDeg).roundToInt() % 360}°$error."
+        }
+    }
+    Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
