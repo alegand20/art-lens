@@ -24,7 +24,8 @@ class SearchRequestTest {
         ).jsonObject
         val sent = contractJson.parseToJsonElement(contractJson.encodeToString(request.toMetadata())).jsonObject
         assertEquals(example.keys, sent.keys)
-        listOf("captured_at", "mode", "location", "ocr_text", "language").forEach { assertEquals(it, example[it], sent[it]) }
+        listOf("captured_at", "mode", "location", "ocr_text").forEach { assertEquals(it, example[it], sent[it]) }
+        assertEquals("\"en\"", sent["language"].toString())
     }
 
     @Test

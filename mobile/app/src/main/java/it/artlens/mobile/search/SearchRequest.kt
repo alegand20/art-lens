@@ -45,7 +45,8 @@ data class SearchRequest(
         candidateIds = candidateIds.take(MAX_CANDIDATES),
         excludedIds = excluded.map { it.artworkId },
         ocrText = null,
-        language = "it",
+        // The descriptions are in English, whatever the language of the app.
+        language = "en",
     )
 
     private companion object {
