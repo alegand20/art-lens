@@ -21,7 +21,7 @@ from lens.metrics import summarize
 
 
 def test_supported_contract():
-    assert SPEC["info"]["version"] == "1.3.1"
+    assert SPEC["info"]["version"] == "1.4.0"
 
 
 @pytest.mark.parametrize(

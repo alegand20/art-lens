@@ -13,6 +13,8 @@ CONFIGURATIONS = {"cloud-only", "gps-compass-sift-cloud", "dinov2-megaloc-cloud"
 def summarize(rows, *, compare=False):
     groups = defaultdict(list)
     for row in rows:
+        if row.get("origin") == "itinerary":
+            continue
         if row["status"] not in {"recognized", "unknown", "uncertain"}:
             raise ValueError("Only completed recognition results are comparable")
         groups[row["configuration"]].append(row)

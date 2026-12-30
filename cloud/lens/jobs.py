@@ -5,7 +5,8 @@ import json
 import time
 from uuid import uuid4
 
-from .core import catalog, snapshot
+from . import itineraries
+from .core import catalog, covers, snapshot
 
 STATE = "system/population"
 # Bound retries, including a lost response from jobs.run or a crashed worker.
@@ -14,7 +15,20 @@ WORKER_WINDOW = 2100  # longer than the 1800 s Cloud Run task timeout
 MAX_ATTEMPTS = 2
 
 
-def work(cat, minimum):
+def candidates(cat, node, ids):
+    """Include reviewed stops that cannot enter a recognition snapshot yet."""
+    for key, card in sorted(cat["items"].items()):
+        if (
+            key.startswith("wd:")
+            and card["verification_status"] == "verified"
+            and len(card["references"]) < 3
+            and (card["references"] or key in ids)
+            and covers(node, card["location"])
+        ):
+            yield card
+
+
+def work(cat, minimum, ids=()):
     """Stable units, independent of expiring URLs, heartbeat and compute level."""
     units = set()
     for node in cat["nodes"]:
@@ -30,11 +44,7 @@ def work(cat, minimum):
                 minimum,
             ]
             units.add(hashlib.sha256(json.dumps(area).encode()).hexdigest())
-        units.update(
-            a["artwork_id"]
-            for a in cards
-            if a["artwork_id"].startswith("wd:") and len(a["references"]) < 3
-        )
+        units.update(a["artwork_id"] for a in candidates(cat, node, ids))
     return sorted(units)
 
 
@@ -61,7 +71,14 @@ def launch(job):
 
 def schedule(store, cat, minimum, start):
     """Reserve in a transaction. The external side effect must stay outside the callback."""
-    units = work(cat, minimum)
+    # Avoid an extra document read at each heartbeat once the catalogue is full.
+    empty = any(
+        a["verification_status"] == "verified"
+        and not a["references"]
+        and a["location"] is not None
+        for a in cat["items"].values()
+    )
+    units = work(cat, minimum, itineraries.installed(store) if empty else ())
     if not units:
         return
 
@@ -104,10 +121,10 @@ def run_job(store, minimum, populate, **kwargs):
     success = False
     units = []
     try:
-        units = work(catalog(store), minimum)
+        units = work(catalog(store), minimum, itineraries.installed(store))
         report = populate(store, minimum, **kwargs)
         success = not any("error" in row for row in report.values())
-        remaining = work(catalog(store), minimum)
+        remaining = work(catalog(store), minimum, itineraries.installed(store))
         # Work added while the job was running must not be marked as handled.
         units = sorted(set(units).intersection(remaining))
         if remaining:

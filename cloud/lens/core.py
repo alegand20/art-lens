@@ -24,6 +24,7 @@ VALIDATORS = {
     for k in SCHEMAS
 }
 CATALOG = "system/catalog"
+ITINERARIES = "system/itineraries"
 
 
 class InferenceTimeout(Exception):
@@ -70,9 +71,10 @@ class Memory:
             else:
                 self.data[key] = copy.deepcopy(value)
 
-    def atomic(self, key, fn):
+    def atomic(self, key, fn, *, read_catalog=False):
         with self.lock:
-            value, result = fn(self.get(key))
+            old = self.get(key)
+            value, result = fn(old, catalog(self)) if read_catalog else fn(old)
             if value is not None:
                 self.put(key, value)
             return result
@@ -100,9 +102,11 @@ class Firestore:
     def __init__(self, project, bucket):
         from google.cloud import firestore, storage
 
-        # Queue local writers of the two shared documents. Firestore transactions
+        # Queue local writers of shared documents. Firestore transactions
         # still coordinate independent instances, including the population job.
-        self._locks = {key: threading.Lock() for key in (CATALOG, "system/gemini")}
+        self._locks = {
+            key: threading.Lock() for key in (CATALOG, ITINERARIES, "system/gemini")
+        }
         self.db = firestore.Client(project=project)
         self.bucket = storage.Client(project=project).bucket(bucket)
 
@@ -116,14 +120,19 @@ class Firestore:
         else:
             doc.set(value, timeout=5)
 
-    def atomic(self, key, fn):
+    def atomic(self, key, fn, *, read_catalog=False):
         from google.cloud import firestore
 
         doc = self.db.document(key)
 
         @firestore.transactional
         def apply(tx):
-            value, result = fn(doc.get(transaction=tx, timeout=5).to_dict())
+            old = doc.get(transaction=tx, timeout=5).to_dict()
+            if read_catalog:
+                cat = self.db.document(CATALOG).get(transaction=tx, timeout=5).to_dict()
+                value, result = fn(old, cat or empty_catalog())
+            else:
+                value, result = fn(old)
             if value is not None:
                 tx.set(doc, value)
             return result
@@ -210,8 +219,12 @@ def snapshot(cat, node):
     ]
 
 
+def empty_catalog():
+    return {"items": {}, "nodes": [], "versions": {}}
+
+
 def catalog(store):
-    return store.get(CATALOG) or {"items": {}, "nodes": [], "versions": {}}
+    return store.get(CATALOG) or empty_catalog()
 
 
 def _identity_sources(item):
@@ -299,6 +312,7 @@ def publish(
     registration=None,
     enrich=False,
     locate=False,
+    insert_only=False,
 ):
     """Single small, consistent manifest for the exam. Keep assets in a separate bucket."""
 
@@ -307,7 +321,7 @@ def publish(
         raise Problem(400)
 
     def update(old):
-        cat = copy.deepcopy(old or {"items": {}, "nodes": [], "versions": {}})
+        cat = copy.deepcopy(old or empty_catalog())
         if nodes is not None:
             cat["nodes"] = [validate("Node", n) for n in nodes]
         if registration is not None:
@@ -323,6 +337,8 @@ def publish(
         for a in items:
             key = a["artwork_id"]
             prev = cat["items"].get(key)
+            if insert_only and prev:
+                continue
             if locate or enrich:
                 # A concurrent change or moderation wins. Retry on the next job.
                 if (
@@ -336,7 +352,11 @@ def publish(
                         continue
                     a = dict(prev, location=a["location"], sources=a["sources"])
                 else:
-                    a = dict(prev, references=a["references"])
+                    a = dict(
+                        prev,
+                        references=a["references"],
+                        image=prev["image"] or a["image"],
+                    )
             if not prev and not admin and duplicate(a, cat["items"].values()):
                 continue
             if (

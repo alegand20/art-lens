@@ -15,6 +15,7 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException
 from starlette.formparsers import MultiPartException, MultiPartParser
 
+from . import itineraries
 from .core import (
     SCHEMAS,
     Problem,
@@ -65,6 +66,10 @@ def entry(body):
     validate("HistoryEntry", body)
     e = clean("HistoryEntry", body)
     a = e["artwork"] = clean("Artwork", body["artwork"])
+    if e.get("origin") == "itinerary":
+        validate("ItineraryArtwork", a)
+    elif e.get("itinerary_id") is not None:
+        raise Problem(400)
     if a["verification_status"] == "hidden" or (
         e["status"] == "recognized" and a["verification_status"] != "verified"
     ):
@@ -256,6 +261,29 @@ def create(store, verify, node_hashes, engine, *, schedule=None):
         )
         request_population(cat)
         return response
+
+    @app.get("/v1/itineraries")
+    def list_itineraries(
+        lat: float | None = Query(None, ge=-90, le=90),
+        lon: float | None = Query(None, ge=-180, le=180),
+        uid=Depends(user),
+    ):
+        if (lat is None) != (lon is None):
+            raise Problem(400)
+        point = None if lat is None else {"lat": lat, "lon": lon}
+        return itineraries.listing(store, point)
+
+    @app.get("/v1/itineraries/{itinerary_id}")
+    def get_itinerary(itinerary_id: str, uid=Depends(user)):
+        validate("ItineraryId", itinerary_id)
+        return itineraries.detail(store, itinerary_id.lower())
+
+    @app.post("/v1/nodes/{node_id}/itineraries/sync")
+    def sync_itineraries(node_id: str, body: dict, key=Depends(node)):
+        if key != node_id:
+            raise Problem(403)
+        validate("ItinerarySyncRequest", body)
+        return itineraries.sync(store, key, body["applied_version"])
 
     @app.get("/v1/assets/{image_id}")
     def asset(image_id: str, key=Depends(node)):

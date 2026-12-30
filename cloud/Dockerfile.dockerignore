@@ -5,6 +5,8 @@
 !cloud/requirements.txt
 !cloud/lens/
 !cloud/lens/*.py
+!cloud/lens/itineraries.json
+cloud/lens/itinerary_seed.py
 cloud/lens/demo.py
 cloud/lens/seed.py
 cloud/lens/bootstrap.py

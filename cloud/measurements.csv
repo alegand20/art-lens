@@ -1,1 +1,1 @@
-configuration,sample,truth,prediction,status,tier,total_ms,mobile_edge_bytes,edge_cloud_bytes,direct_cloud_bytes,sync_bytes,gemini_calls
+configuration,sample,truth,prediction,status,tier,total_ms,mobile_edge_bytes,edge_cloud_bytes,direct_cloud_bytes,sync_bytes,gemini_calls,origin,catalog_version

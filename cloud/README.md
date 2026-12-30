@@ -11,12 +11,40 @@ La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il proce
 
 | Per fare cosa | Dove andare |
 |---|---|
-| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.3.1](../contracts/openapi.yaml) |
+| Collegare i client e capire gli errori | [Esempi di integrazione](#integrazione-locale) e [contratto v1.4.0](../contracts/openapi.yaml) |
 | Ripetere i test e presentare i risultati | [Prova d’esame e checklist](ESAME.md) |
 | Configurare il progetto in futuro | [Guida Google Cloud](GOOGLE_CLOUD.md) |
 | Verificare le immagini | [Selezione dei 60 file](lens/rome.json) e, dopo aver eseguito `python -m lens.seed`, [attribuzioni](local/roma/ATTRIBUZIONI.md) |
 
-## Verifiche locali della versione 1.3.1
+## Itinerari su localhost
+
+Il file [itineraries.json](lens/itineraries.json) contiene tre percorsi di Roma. Chiese romaniche ha tre tappe, I luoghi di Caravaggio ha quattro dipinti in tre sedi e Roma antica riutilizza cinque opere del catalogo iniziale. Le schede hanno fonti Wikidata e Wikipedia italiana. Per le sedi vedi anche [Turismo Roma](https://www.turismoroma.it/it/itinerari/caravaggio).
+
+Dalla cartella `cloud`, con il catalogo iniziale pronto in `local/roma`, usa un database SQLite dedicato. Il primo comando funziona offline. Il secondo scarica da Wikimedia Commons solo i riferimenti mancanti. Puoi ripeterlo in caso di interruzione. I JPEG rimangono nel database locale con autore, licenza e fonte. I file della demo iniziale restano invariati.
+
+```sh
+.venv/bin/python -m lens.itinerary_seed --local-db local/itineraries.db
+.venv/bin/python -m lens.itinerary_seed --local-db local/itineraries.db --photos
+DEMO_NODES='{"rome":"demo-node","rome-mac":"demo-mac"}' DEMO_DB=local/itineraries.db .venv/bin/python -m uvicorn lens.demo:demo --factory --host 127.0.0.1 --port 8137 --no-access-log
+```
+
+Da un secondo terminale puoi vedere i tre percorsi e copiare un identificativo per il dettaglio. Le credenziali di esempio funzionano solo con la demo.
+
+```sh
+base=http://127.0.0.1:8137/v1
+curl -fsS -H 'Authorization: Bearer demo-user' "$base/itineraries"
+curl -fsS -H 'Authorization: Bearer demo-user' "$base/itineraries/a75826d3-83d7-4aa2-b473-a9b4f2396023"
+curl -fsS -X PUT -H 'Authorization: Bearer demo-node' -H 'Content-Type: application/json' -d '{"center":{"lat":41.8902,"lon":12.4922},"radius_m":10000,"base_url":"https://rome.example.org","compute_level":2}' "$base/nodes/rome"
+curl -fsS -H 'Authorization: Bearer demo-node' -H 'Content-Type: application/json' -d '{"applied_version":null}' "$base/nodes/rome/itineraries/sync"
+```
+
+- L’elenco accetta `lat` e `lon` insieme. L’applicazione li usa solo per ordinare i risultati. Prima di aprire il servizio online verifica anche la gestione delle query nei log HTTP della piattaforma.
+- Ogni nodo riceve solo i percorsi interamente coperti. La versione degli itinerari è indipendente dal catalogo. Con replica vuota il contratto indica versione zero. Il contatore interno conserva il massimo per evitare di riutilizzare versioni positive. Con `unchanged: true` il nodo conserva la replica.
+- Una scheda senza foto è già consultabile. Dopo il caricamento completo il catalogo di prova comprende 27 opere e 81 JPEG. Le immagini di riferimento si scaricano tramite la sincronizzazione del catalogo. Le schede degli itinerari contengono sempre `references: []`.
+- Durante le misure mantieni fermo il catalogo iniziale. Registra `catalog_version` e `origin` nel CSV. Le righe con `origin=itinerary` sono visite manuali e vengono escluse da `lens.metrics`. Le vecchie righe senza origine restano valide.
+- L’avvio del backend non installa i percorsi. L’importazione online richiederà un’operazione esplicita dopo la chiusura delle misure della 1.0.
+
+## Verifiche locali della versione 1.4.0
 
 - `./verifica-emulatore.sh` esegue i test con Firestore sul Mac. Per gli altri ambienti vedi [i prerequisiti](ESAME.md).
 - `./prova.sh --benchmark` avvia una demo separata, misura le richieste su localhost con 1, 4 e 8 client e termina il server. [Metodo e risultati](ESAME.md#benchmark-http-locale).
@@ -28,7 +56,7 @@ La prova avvia FastAPI su 127.0.0.1:8137, usa solo dati locali e chiude il proce
 
 Se hai già una copia delle foto, esegui `.venv/bin/python -m lens.seed` prima di riavviare la demo. Aggiorna i nomi e le descrizioni delle 20 opere nella cartella locale e riutilizza le immagini integre. Un vecchio catalogo SQLite di prova conserva i dati già importati. Per ripartire con le schede aggiornate usa un nuovo percorso `DEMO_DB`.
 
-Le descrizioni del catalogo sono in inglese. Le schede di Roma usano i nomi italiani del catalogo con iniziale maiuscola. Identificativi e URL delle fonti restano invariati. Il campo facoltativo `language` del contratto 1.3.1 conserva il valore predefinito `it`. Il catalogo è condiviso fra i nodi e non viene tradotto per singola richiesta.
+Le descrizioni del catalogo sono in inglese. Le schede di Roma usano i nomi italiani del catalogo con iniziale maiuscola. Identificativi e URL delle fonti restano invariati. Il campo facoltativo `language` del contratto 1.4.0 conserva il valore predefinito `it`. Il catalogo è condiviso fra i nodi e non viene tradotto per singola richiesta.
 
 In produzione la registrazione e la sincronizzazione dei nodi abilitano il [popolamento su richiesta](GOOGLE_CLOUD.md#registrazione-e-popolamento) se configurato. La demo locale e i test non avviano job Google. I [test di integrazione del backend](tests/test_phase1.py) simulano l’invio al job, la ricerca e la replica, inclusi errori di avvio e richieste concorrenti.
 
