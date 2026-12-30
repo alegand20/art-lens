@@ -192,6 +192,18 @@ The mock cloud keeps the history of each user only in memory: when it stops, the
 Another cloud is chosen when the app is built: `./gradlew :app:installDebug -PcloudUrl=https://...`. Android blocks plain
 `http` except towards `localhost` in the debug version.
 
+Both mocks also give three **invented** itineraries, from `tools/mock_itineraries.py`: the example of the contract, one with
+five monuments and one with ten stops, the most that the contract allows. The cards are the ones of the mock catalogue.
+`--itineraries CASE` changes the answer of the edge or of the cloud:
+
+| Case | Answer |
+|---|---|
+| `all` (default) | The three itineraries |
+| `none` | An empty list |
+| `old` | 404, as a server of version 1.3.1. The cloud also forgets who marked an artwork by hand, as the real one did |
+| `list-only` | The list, but 404 to every detail |
+| `unavailable` | 503 |
+
 A cloud on `localhost` or on a private Tailscale network (`.ts.net`) is always shown as a mock.
 
 ## Try the app with the real edge
@@ -384,6 +396,7 @@ while the app is closed.
 | Entry removed from another phone | It disappears here too, when the history is updated |
 | The history arrives only in part | Nothing changes on the phone |
 | Another user signs in | Everybody sees and sends only their own entries |
+| Artwork marked by hand in an itinerary | "Vista" instead of who found it. The details say that it was marked by hand, and if the user was far or without a position |
 | Answer or catalogue of a mock | "Dati finti". It is never sent to a real cloud |
 
 The database is `history.db`, separate from the one of the catalogue: that one is deleted and downloaded again when its
@@ -416,6 +429,27 @@ not be read.
 OkHttp (403), so the app introduces itself as `ArtLens`. The version is 3.6.3 because 3.7.0 needs a newer Android SDK.
 
 Tried on the emulator with the mock cloud and with the code of the real cloud running on the computer, not on Cloud Run.
+
+## How the itineraries work
+
+**In development**, on the branch `feature/itinerary`: the app can already read them, but no screen shows them yet. An
+itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is in `itinerary`.
+
+1. The app asks the edges for the list, in the same order used for the photos. The first list that is not empty is used.
+2. If no edge has itineraries, the app asks the cloud.
+3. The whole itinerary comes from who gave the list. If that edge does not give it, the app asks the cloud.
+
+| Case | What the app does |
+|---|---|
+| 404, the edge has version 1.3.1 and does not know the itineraries | Asks the next edge, then the cloud. The edge is still used first for the photos |
+| Edge busy, off, slow or with a wrong answer | The same |
+| Empty list, or 404, also from the cloud | There are no itineraries: it is not an error |
+| No edge has itineraries and the cloud does not answer | It is an error, because there may be some |
+| Token refused | Stops: the other servers would refuse it too |
+| Another itinerary, more than 10 stops, the same stop or artwork twice | Refuses the answer as wrong |
+
+The position is sent rounded to about 100 m, only to sort the list. An artwork that the user marks by hand will be in the
+history as "Vista", with `origin: itinerary`: nobody recognized it, so it must be left out of the measures.
 
 ## Sources and licences
 
@@ -580,6 +614,7 @@ never logged.
 | `CatalogRowsTest`, `EmbeddingCodecTest`, `EdgeApiTest` | Example of the API contract, wrong data, network errors | Computer |
 | `EdgeAddressTest` | Addresses written by hand: accepted, corrected, refused | Computer |
 | `MockCloudTest` | Which addresses can only be a mock cloud | Computer |
+| `ItineraryFinderTest` | Who is asked for the itineraries, old servers, wrong answers, invented data | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
@@ -606,7 +641,7 @@ never logged.
 | `ResultCaseTest` | Buttons of every result, what is shown while waiting | Computer |
 | `HistoryRepositoryTest`, `HistoryNoteTest` | What is saved, sending, removing, pages, errors, two users | Computer |
 | `HistoryListTest` | Filters and days of the history | Computer |
-| `HistoryLabelsTest` | Names of the types, only web pages can be opened | Computer |
+| `HistoryLabelsTest` | Names of the types, who found an artwork or marked it by hand, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
@@ -658,6 +693,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
+| `app/src/main/.../itinerary` | Itineraries from edges and cloud. In development |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone, compass and distances. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
@@ -668,4 +704,4 @@ Times measured on the emulator are not results.
 | `app/src/main/.../testtools` | Fake position and technical data, for tests, measures and demo. It stays in the final app |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |
-| `tools` | Mock cloud, mock edge and its catalogue, download of the references, export of the model |
+| `tools` | Mock cloud, mock edge, their catalogue and itineraries, download of the references, export of the model |

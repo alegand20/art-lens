@@ -35,6 +35,13 @@ class MapArtworkTest {
     }
 
     @Test
+    fun `an artwork marked by hand counts only when the user was there`() {
+        val marked = contractJson.decodeFromString<HistoryEntryDto>(File("../../contracts/fixtures/history_entry_itinerary.json").readText())
+        assertEquals(listOf("a"), found(item("a", marked)))
+        assertEquals(emptyList<String>(), found(item("a", marked.copy(mode = "image_only"))))
+    }
+
+    @Test
     fun `an invented entry counts only among invented data`() {
         val invented = item("a", mock = true)
         assertEquals(emptyList<String>(), found(invented))

@@ -55,6 +55,7 @@
     <string name="history_found_by_phone">Found by the phone</string>
     <string name="history_found_by_edge">Found by the edge</string>
     <string name="history_found_by_cloud">Found by the cloud</string>
+    <string name="history_seen">Seen</string>
     <string name="history_to_send">To be sent to the cloud</string>
     <string name="history_refused">Only on this phone: the cloud did not accept it</string>
     <string name="history_details">Details</string>
@@ -67,6 +68,8 @@
     <string name="history_today">Today</string>
     <string name="history_yesterday">Yesterday</string>
     <string name="history_not_live">Not seen live</string>
+    <string name="history_marked">Marked by hand in an itinerary</string>
+    <string name="history_marked_away">Marked by hand in an itinerary, far from the artwork or without a position</string>
     <string name="history_remove">Remove</string>
     <string name="history_remove_question">Do you want to remove this entry?</string>
     <string name="history_remove_explanation">%1$s will disappear from the history of your account, on every phone.</string>

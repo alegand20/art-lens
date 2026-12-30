@@ -5,6 +5,7 @@ It answers as in the API contract. It only logs whether a token is there: it nev
 The app finds it through the mock cloud, tools/mock_cloud.py.
 
 - `GET /v1/artworks`: the catalogue of tools/mock_catalog.json.
+- `GET /v1/itineraries` and `GET /v1/itineraries/{itinerary_id}`: the invented itineraries of tools/mock_itineraries.py.
 - `POST /v1/recognize`: it checks the request but never looks at the photo. The artworks in the answer are INVENTED.
   Every answer has the header `X-Mock-Edge`, so the app can say it.
 
@@ -14,6 +15,7 @@ The app finds it through the mock cloud, tools/mock_cloud.py.
     python3 tools/mock_edge.py --max-artworks 1           it sends fewer artworks than the ones nearby, as in a museum
     python3 tools/mock_edge.py --status 503               always an error, also 401 and 429
     python3 tools/mock_edge.py --embedding-version other  catalogue made with another model
+    python3 tools/mock_edge.py --itineraries old          it does not know the itineraries, also none, list-only...
     python3 tools/mock_edge.py --node mock-rome-2 --port 8001   a second node, see NODES of the mock cloud
 
 Then, with the phone connected: adb reverse tcp:8000 tcp:8000
@@ -21,16 +23,16 @@ Then, with the phone connected: adb reverse tcp:8000 tcp:8000
 
 import argparse
 import json
-import math
 import select
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from mock_itineraries import CASES, answer_itineraries, distance_m
+
 CATALOG = json.loads((Path(__file__).resolve().parent / "mock_catalog.json").read_text("utf-8"))
 ERRORS = {400: "invalid_request", 401: "unauthorized", 404: "not_found", 429: "busy", 503: "unavailable"}
-EARTH_RADIUS_M = 6_371_000
 MAX_PHOTO_BYTES = 5_000_000
 
 # Answers to the photos that are errors: status and code of the API contract.
@@ -86,12 +88,6 @@ def check_photo_request(form: dict[str, bytes]) -> dict:
     return metadata
 
 
-def distance_m(lat: float, lon: float, point: dict) -> float:
-    a, b = math.radians(lat), math.radians(point["lat"])
-    half = math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b) * math.sin(math.radians(point["lon"] - lon) / 2) ** 2
-    return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(half))
-
-
 def nearby(query: dict[str, list[str]], node_id: str, embedding_version: str, max_artworks: int) -> dict:
     """Raises KeyError or ValueError when a parameter is missing or wrong."""
     lat, lon = float(query["lat"][0]), float(query["lon"][0])
@@ -116,6 +112,7 @@ class Handler(BaseHTTPRequestHandler):
     max_artworks = 50
     photo_case = "recognized"
     photo_delay = 0.0
+    itineraries = "all"
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
@@ -128,6 +125,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.answer(200, nearby(parse_qs(url.query), self.node_id, self.embedding_version, self.max_artworks))
             except (KeyError, ValueError):
                 self.fail(400)
+        elif url.path.startswith("/v1/itineraries"):
+            # The itineraries are all in Rome: a node has only the ones of its area.
+            case = "none" if self.node_id == "mock-new-york" and self.itineraries == "all" else self.itineraries
+            body = answer_itineraries(url.path, parse_qs(url.query), case)
+            self.fail(body) if isinstance(body, int) else self.answer(200, body)
         else:
             self.fail(404)
 
@@ -216,10 +218,12 @@ def main() -> None:
     parser.add_argument("--photo-delay", type=float, default=0, metavar="SECONDS", help="wait before that answer")
     parser.add_argument("--embedding-version", default=CATALOG["embedding_version"])
     parser.add_argument("--max-artworks", type=int, default=50, metavar="N", help="artworks sent at most")
+    parser.add_argument("--itineraries", choices=CASES, default="all", help="; ".join(f"{k}: {v}" for k, v in CASES.items()))
     args = parser.parse_args()
     Handler.status, Handler.node_id = args.status or 200, args.node
     Handler.embedding_version, Handler.max_artworks = args.embedding_version, args.max_artworks
     Handler.photo_case, Handler.photo_delay = args.photo, args.photo_delay
+    Handler.itineraries = args.itineraries
     print(f"MOCK EDGE {args.node} on http://localhost:{args.port}, {len(CATALOG['artworks'])} artworks. Ctrl+C to stop.", flush=True)
     print(f"MOCK EDGE answers to the photos: {args.photo}, invented, after {args.photo_delay:g} s", flush=True)
     try:

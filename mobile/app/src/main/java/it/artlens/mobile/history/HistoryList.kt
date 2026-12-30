@@ -29,6 +29,9 @@ val HistoryEntryDto.seenLive: Boolean get() = mode == CaptureMode.ON_SITE.contra
 /** A status that this version does not know is not a confirmation. */
 val HistoryEntryDto.confirmed: Boolean get() = status == "recognized"
 
+/** By the user, in an itinerary. */
+val HistoryEntryDto.markedByHand: Boolean get() = origin == FROM_ITINERARY
+
 /** The entries of each day of the user. Days and entries keep the order of the list, from the most recent. */
 fun List<HistoryItem>.byDay(zone: ZoneId): Map<LocalDate, List<HistoryItem>> =
     groupBy { it.recognizedAt.atZone(zone).toLocalDate() }

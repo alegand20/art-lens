@@ -9,7 +9,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 
-/** Body of `PUT /v1/history/{request_id}`. It never contains the photo or the position of the user. */
+/**
+ * Body of `PUT /v1/history/{request_id}`. It never contains the photo or the position of the user.
+ *
+ * @property origin `photo`, or `itinerary` for an artwork that the user marked by hand: nobody recognized it. For a photo it
+ * is not sent, so also a cloud of version 1.3 accepts the entry.
+ * @property itineraryId only for an artwork marked by hand.
+ */
 @Serializable
 data class HistoryEntryDto(
     @SerialName("recognized_at") val recognizedAt: String,
@@ -17,7 +23,12 @@ data class HistoryEntryDto(
     val status: String,
     @SerialName("resolved_by") val resolvedBy: String,
     val artwork: ArtworkCardDto,
+    val origin: String = FROM_PHOTO,
+    @SerialName("itinerary_id") val itineraryId: String? = null,
 )
+
+const val FROM_PHOTO = "photo"
+const val FROM_ITINERARY = "itinerary"
 
 /** Answer of `GET /v1/history`, from the most recent entry. */
 @Serializable
@@ -31,8 +42,10 @@ data class HistoryItemDto(
     val status: String,
     @SerialName("resolved_by") val resolvedBy: String,
     val artwork: ArtworkCardDto,
+    val origin: String = FROM_PHOTO,
+    @SerialName("itinerary_id") val itineraryId: String? = null,
 ) {
-    fun toEntry() = HistoryEntryDto(recognizedAt, mode, status, resolvedBy, artwork)
+    fun toEntry() = HistoryEntryDto(recognizedAt, mode, status, resolvedBy, artwork, origin, itineraryId)
 }
 
 /** The contract wants `references` in every card, always empty in the history. */

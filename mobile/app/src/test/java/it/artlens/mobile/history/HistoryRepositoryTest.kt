@@ -59,6 +59,23 @@ class HistoryRepositoryTest {
     }
 
     @Test
+    fun `an artwork marked by hand is sent as in the example of the contract, a photo as before`() {
+        val example = File("../../contracts/fixtures/history_entry_itinerary.json").readText()
+        val marked = contractJson.decodeFromString<HistoryEntryDto>(example)
+        assertEquals(Json.parseToJsonElement(example), Json.parseToJsonElement(marked.toRequestJson()))
+        assertTrue("a cloud of version 1.3 accepts it", "origin" !in entry.toRequestJson() && "itinerary_id" !in entry.toRequestJson())
+    }
+
+    @Test
+    fun `after an update an artwork marked by hand is still marked by hand`() {
+        cloud.enqueue(MockResponse(body = File("../../contracts/fixtures/history_page_itinerary.json").readText()))
+        runBlocking { history.refresh(ALICE) }
+        val (marked, photos) = visible().map { it.entry }.partition { it.markedByHand }
+        assertEquals("6f1c2a9e-3b7d-4c58-9e21-7d4e5f6a8b90", marked.single().itineraryId)
+        assertEquals(listOf<String?>(null), photos.map { it.itineraryId })
+    }
+
+    @Test
     fun `it is a visit only in front of the artwork`() {
         assertEquals("on_site", mode(here))
         assertEquals("picture", "image_only", mode(null))

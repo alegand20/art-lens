@@ -54,6 +54,7 @@
     <string name="history_found_by_phone">Trovata dal telefono</string>
     <string name="history_found_by_edge">Trovata dall\'edge</string>
     <string name="history_found_by_cloud">Trovata dal cloud</string>
+    <string name="history_seen">Vista</string>
     <string name="history_to_send">Da inviare al cloud</string>
     <string name="history_refused">Solo su questo telefono: il cloud non l\'ha accettata</string>
     <string name="history_details">Dettagli</string>
@@ -66,6 +67,8 @@
     <string name="history_today">Oggi</string>
     <string name="history_yesterday">Ieri</string>
     <string name="history_not_live">Non vista dal vivo</string>
+    <string name="history_marked">Segnata a mano in un itinerario</string>
+    <string name="history_marked_away">Segnata a mano in un itinerario, lontano dall\'opera o senza posizione</string>
     <string name="history_remove">Togli</string>
     <string name="history_remove_question">Vuoi togliere questa voce?</string>
     <string name="history_remove_explanation">%1$s sparirà dalla cronologia del tuo account, su tutti i telefoni.</string>

@@ -83,7 +83,7 @@ private fun Summary(item: HistoryItem) = Column {
     Text(if (entry.confirmed) name else stringResource(R.string.result_maybe, name), style = MaterialTheme.typography.titleMedium)
     Text("${stringResource(typeLabel(entry.artwork.type))}, ${localTime(item.recognizedAt)}", color = grey, style = small)
     Text(
-        stringResource(if (entry.confirmed) foundByLabel(entry.resolvedBy) else R.string.result_not_confirmed),
+        stringResource(foundLabel(entry)),
         color = grey,
         style = small,
     )
@@ -104,7 +104,7 @@ private fun Details(item: HistoryItem, refreshes: Int, onShowOnMap: () -> Unit, 
     entry.artwork.image?.let { ArtworkImage(it, refreshes, Modifier.widthIn(max = 400.dp)) }
     ArtworkText(entry.artwork)
     if (!entry.confirmed) Text(stringResource(answeredByLabel(entry.resolvedBy)))
-    if (!entry.seenLive) Text(stringResource(R.string.history_not_live))
+    whereLabel(entry)?.let { Text(stringResource(it)) }
     // As in the result: a "Forse è…" is not shown as a place where the user has been.
     if (entry.confirmed && entry.artwork.location != null) ActionButton(stringResource(R.string.show_on_map), onShowOnMap)
     ActionButton(stringResource(R.string.history_remove), onRemove)
@@ -128,11 +128,22 @@ internal fun typeLabel(type: String): Int = when (type) {
     else -> R.string.type_other
 }
 
+/** How the artwork was found. */
 @StringRes
-internal fun foundByLabel(resolvedBy: String): Int = when (resolvedBy) {
-    "mobile" -> R.string.history_found_by_phone
-    "edge" -> R.string.history_found_by_edge
+internal fun foundLabel(entry: HistoryEntryDto): Int = when {
+    !entry.confirmed -> R.string.result_not_confirmed
+    entry.markedByHand -> R.string.history_seen
+    entry.resolvedBy == "mobile" -> R.string.history_found_by_phone
+    entry.resolvedBy == "edge" -> R.string.history_found_by_edge
     else -> R.string.history_found_by_cloud
+}
+
+/** What must be known about the place, null when there is nothing to say. */
+@StringRes
+internal fun whereLabel(entry: HistoryEntryDto): Int? = when {
+    entry.markedByHand -> if (entry.seenLive) R.string.history_marked else R.string.history_marked_away
+    entry.seenLive -> null
+    else -> R.string.history_not_live
 }
 
 /** For the artworks that nobody confirmed: they were not "found". */

@@ -4,7 +4,13 @@ import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.history.HistoryEntryDto
 import it.artlens.mobile.history.HistoryPageDto
 import it.artlens.mobile.history.toRequestJson
+import it.artlens.mobile.itinerary.ItineraryDto
+import it.artlens.mobile.itinerary.ItinerarySummaryDto
+import it.artlens.mobile.itinerary.Received
+import it.artlens.mobile.itinerary.itineraries
+import it.artlens.mobile.itinerary.itinerary
 import it.artlens.mobile.network.ApiClient
+import it.artlens.mobile.network.addRoundedPosition
 import it.artlens.mobile.network.decode
 import it.artlens.mobile.search.RecognitionResultDto
 import it.artlens.mobile.search.SearchAnswer
@@ -18,8 +24,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.Duration
 
 /** Answer of `GET /v1/nodes`. Only the fields that the app uses. */
@@ -52,12 +56,9 @@ class CloudApi(
 
     val isMock: Boolean = baseUrl.isMockCloud
 
-    /** In order of preference for this position. The cloud receives it with an error of about 100 m, enough to choose. */
+    /** In order of preference for this position. */
     suspend fun nodes(position: PointDto): List<NodeDto> {
-        val url = api.url("v1/nodes")
-            .addQueryParameter("lat", position.lat.rounded())
-            .addQueryParameter("lon", position.lon.rounded())
-            .build()
+        val url = api.url("v1/nodes").addRoundedPosition(position).build()
         return api.execute(Request.Builder().url(url), SHORT_TIMEOUT) { it.decode<NodeListDto>() }.nodes
     }
 
@@ -77,6 +78,11 @@ class CloudApi(
         }
     }
 
+    /** Used when no edge has itineraries. */
+    suspend fun itineraries(position: PointDto?): Received<List<ItinerarySummaryDto>> = api.itineraries(position, isMock = { isMock })
+
+    suspend fun itinerary(id: String): Received<ItineraryDto> = api.itinerary(id, isMock = { isMock })
+
     /** Repeating it replaces the entry. */
     suspend fun saveHistoryEntry(requestId: String, entry: HistoryEntryDto) {
         val body = entry.toRequestJson().toRequestBody("application/json".toMediaType())
@@ -94,8 +100,6 @@ class CloudApi(
     }
 
     private fun historyUrl(requestId: String) = api.url("v1/history").addPathSegment(requestId).build()
-
-    private fun Double.rounded(): String = BigDecimal(this).setScale(3, RoundingMode.HALF_UP).toPlainString()
 
     private companion object {
         /** PROVISIONAL: the cloud may need some seconds to start. */
