@@ -26,16 +26,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import it.artlens.mobile.ArtworkImage
+import it.artlens.mobile.ArtworkText
 import it.artlens.mobile.BadgeColors
+import it.artlens.mobile.IMAGE_SHAPE
+import it.artlens.mobile.InventedNote
 import it.artlens.mobile.R
-import it.artlens.mobile.WebLink
-import it.artlens.mobile.imageRatio
-import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.typeLabel
+import it.artlens.mobile.imageRatio
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.PhotoQuality
-
-private val IMAGE_SHAPE = RoundedCornerShape(12.dp)
 
 /** The outcome of a photo, whatever it is. */
 @Composable
@@ -46,7 +45,7 @@ fun Found(result: PhotoResult) = PictureAndText({ Picture(result) }) { Answer(re
 private fun Picture(result: PhotoResult) {
     val image = result.card?.image
     if (image != null) {
-        ArtworkImage(image, refreshes = 0, shape = IMAGE_SHAPE, creditPadding = 0.dp, fallback = { PhotoBox(result) })
+        ArtworkImage(image, refreshes = 0, fallback = { PhotoBox(result) })
     } else {
         PhotoBox(result)
     }
@@ -55,7 +54,7 @@ private fun Picture(result: PhotoResult) {
 @Composable
 private fun Answer(result: PhotoResult) {
     val card = result.card
-    InventedNote(result)
+    InventedNote(result.mock, result.simulatedPosition)
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Also the proposal of the phone, when nobody else searched.
         val proposal = result.shownArtwork?.takeIf { result.case != ResultCase.RECOGNIZED }
@@ -66,7 +65,7 @@ private fun Answer(result: PhotoResult) {
     }
     WhoAnswered(result)
     Advice(result)
-    if (card != null) Details(card)
+    if (card != null) ArtworkText(card)
     result.request?.let { request ->
         if (request.excluded.isNotEmpty()) Text(stringResource(R.string.result_excluded, request.excluded.joinToString { it.name }))
         if (result.search != null && result.direct == null && request.mode == CaptureMode.IMAGE_ONLY) {
@@ -83,17 +82,6 @@ fun PhotoBox(result: PhotoResult?) = Box(
     result?.thumbnail?.let {
         Image(it.asImageBitmap(), stringResource(R.string.result_your_photo), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
-}
-
-/** It says when this photo was taken with an invented position, or received an invented answer. */
-@Composable
-fun InventedNote(result: PhotoResult?) {
-    val notes = listOfNotNull(
-        R.string.history_mock.takeIf { result?.mock == true },
-        R.string.history_simulated_position.takeIf { result?.simulatedPosition == true },
-    )
-    if (notes.isEmpty()) return
-    Text(notes.map { stringResource(it) }.joinToString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -150,14 +138,6 @@ private fun Advice(result: PhotoResult) {
 private fun PhotoQuality.Problem.label(): Int = when (this) {
     PhotoQuality.Problem.BLURRED -> R.string.photo_blurred
     PhotoQuality.Problem.TOO_DARK -> R.string.photo_too_dark
-}
-
-@Composable
-private fun Details(card: ArtworkCardDto) = Column {
-    card.description?.let { Text(it) }
-    card.sources.forEach {
-        WebLink(stringResource(R.string.result_source, it.title), it.url, MaterialTheme.typography.bodyLarge)
-    }
 }
 
 @Composable

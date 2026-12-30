@@ -16,8 +16,10 @@ class HistoryLabelsTest {
     }
 
     @Test
-    fun `who found the artwork`() =
-        assertEquals(3, listOf("mobile", "edge", "cloud").map(::foundByLabel).toSet().size)
+    fun `who found the artwork, or only answered`() {
+        val labels = listOf("mobile", "edge", "cloud").flatMap { listOf(foundByLabel(it), answeredByLabel(it)) }
+        assertEquals(6, labels.toSet().size)
+    }
 
     @Test
     fun `only web pages can be opened`() {

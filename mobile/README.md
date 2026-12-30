@@ -33,7 +33,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 |---|---|
 | Near you | Known artworks around the user, with distance and direction. The map will be here |
 | Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
-| History | Artworks found by the user |
+| History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account and test tools |
 | Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, more photos of the gallery, numbers of the last photo |
 
@@ -288,7 +288,7 @@ while the app is closed.
 | Not found, or uncertain without a card | Saves nothing |
 | "Riprova" gives the real answer | Replaces the proposal, same `request_id`. Without an artwork the proposal is removed |
 | "Non è quest'opera", "Era la foto di un'immagine" | Removes the entry. The new search may save another one |
-| Fake position, photo of a picture, or artwork farther than 5 km (provisional) | Saves it as `image_only`: not a visit |
+| Fake position, photo of a picture, or artwork farther than 5 km (provisional) | Saves it as `image_only`: "Non vista dal vivo" |
 | Entry removed without network | It disappears at once, the cloud is told later |
 | Entry changed while it is being sent | The last change wins |
 | The cloud refuses an entry (400) | It stays on this phone and is not sent again |
@@ -301,13 +301,23 @@ while the app is closed.
 The database is `history.db`, separate from the one of the catalogue: that one is deleted and downloaded again when its
 tables change, the history cannot be. Its tables are described in `app/schemas`; a change needs a Room migration.
 
-The screen shows image, type, date, who found the artwork and, with "Dettagli", description and sources:
+The entries are grouped by day, from the most recent, in the time zone of the phone. The filters are in
+`history/HistoryList.kt`:
+
+| Filter | Entries |
+|---|---|
+| "Tutte" | All |
+| "Viste dal vivo" | `on_site`, also the ones not confirmed, which say so |
+| "In forse" | Not `recognized`: "Forse è…" and "Non confermata" |
+
+Each entry shows a small image, type, time and who found the artwork. A touch shows the large image, the description,
+the sources and "Togli". Author and license are under the large image: in the small one they could not be read.
 
 | Case | What the app does |
 |---|---|
 | Image of the artwork | Downloaded from the web, always with author and license. It is never the photo of the user |
 | Image already seen | Visible also without network, from the cache of the app |
-| Image that does not arrive | "Immagine non disponibile". "Aggiorna cronologia" asks for it again |
+| Image that does not arrive | "Immagine non disponibile", an icon in the small one. "Aggiorna cronologia", in the menu, asks for it again |
 | Card without image or sources, as many proposals | That part is not shown |
 | Touch on the credits or on a source | Opens the browser, only for `http` and `https` addresses |
 | "Togli" | Asks to confirm, then the entry disappears here and in the cloud |
@@ -480,6 +490,7 @@ never logged.
 | `UnconfirmedProposalTest` | When the proposal of the phone is shown | Computer |
 | `ResultCaseTest` | Buttons of every result, what is shown while waiting | Computer |
 | `HistoryRepositoryTest`, `HistoryNoteTest` | What is saved, sending, removing, pages, errors, two users | Computer |
+| `HistoryListTest` | Filters and days of the history | Computer |
 | `HistoryLabelsTest` | Names of the types, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |

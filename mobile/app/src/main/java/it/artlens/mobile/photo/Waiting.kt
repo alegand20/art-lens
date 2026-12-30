@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import it.artlens.mobile.InventedNote
 import it.artlens.mobile.R
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.search.SearchStep
@@ -25,7 +26,7 @@ import it.artlens.mobile.search.SearchStep
 /** Who is looking at the photo now, and who already did. @param result null while the phone is still working on it. */
 @Composable
 fun Waiting(result: PhotoResult?) = PictureAndText({ PhotoBox(result) }) {
-    InventedNote(result)
+    InventedNote(result?.mock == true, result?.simulatedPosition == true)
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         result.waitingSteps().forEach { Step(it, result) }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -33,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -55,6 +53,8 @@ fun webImageLoader(context: Context): ImageLoader {
     return ImageLoader.Builder(context).components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }.build()
 }
 
+val IMAGE_SHAPE = RoundedCornerShape(12.dp)
+
 /**
  * Image from the web, always with author and license. Touching them opens the page of origin.
  *
@@ -62,49 +62,42 @@ fun webImageLoader(context: Context): ImageLoader {
  * @param fallback shown in place of an image that did not arrive, without its credits.
  */
 @Composable
-fun ArtworkImage(
-    image: WebImageDto,
-    refreshes: Int,
-    modifier: Modifier = Modifier,
-    shape: Shape = RectangleShape,
-    creditPadding: Dp = 12.dp,
-    fallback: (@Composable () -> Unit)? = null,
-) {
+fun ArtworkImage(image: WebImageDto, refreshes: Int, modifier: Modifier = Modifier, fallback: (@Composable () -> Unit)? = null) {
     var failed by remember(image.url) { mutableStateOf(false) }
-    var attempt by remember(image.url) { mutableIntStateOf(0) }
-    LaunchedEffect(refreshes) {
-        if (failed) {
-            failed = false
-            attempt++
-        }
-    }
     if (failed && fallback != null) {
         fallback()
         return
     }
     Column(modifier) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(imageRatio()).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.fillMaxWidth().aspectRatio(imageRatio()).clip(IMAGE_SHAPE).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            key(attempt) {
-                AsyncImage(
-                    model = image.url,
-                    // The name of the artwork is written next to it.
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    onState = { failed = it is AsyncImagePainter.State.Error },
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            WebPicture(image.url, refreshes, Modifier.fillMaxSize(), onFailed = { failed = it })
             if (failed) Text(stringResource(R.string.image_not_available), Modifier.padding(12.dp))
         }
         val author = image.author ?: stringResource(R.string.image_unknown_author)
-        WebLink(
-            stringResource(R.string.image_credit, author, image.license),
-            image.sourceUrl,
-            MaterialTheme.typography.bodySmall,
-            Modifier.padding(horizontal = creditPadding),
+        WebLink(stringResource(R.string.image_credit, author, image.license), image.sourceUrl, MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Only the picture: author and license must be shown by who uses it, see [ArtworkImage]. */
+@Composable
+fun WebPicture(url: String, refreshes: Int, modifier: Modifier = Modifier, onFailed: (Boolean) -> Unit = {}) {
+    var failed by remember(url) { mutableStateOf(false) }
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    LaunchedEffect(refreshes) { if (failed) attempt++ }
+    key(attempt) {
+        AsyncImage(
+            model = url,
+            // The name of the artwork is written next to it.
+            contentDescription = null,
+            modifier = modifier,
+            onState = {
+                failed = it is AsyncImagePainter.State.Error
+                onFailed(failed)
+            },
+            contentScale = ContentScale.Crop,
         )
     }
 }
