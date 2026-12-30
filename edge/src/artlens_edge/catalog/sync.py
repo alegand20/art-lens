@@ -1,10 +1,11 @@
-"""Keep the local catalogue equal to the one of the cloud."""
+"""Keep the local catalogue equal to the one of the cloud, then the itineraries."""
 
 import asyncio
 import logging
 import time
 
 from ..cloud import CloudClient, CloudError, NodeNotRegistered
+from ..itineraries.sync import ItinerarySynchronizer
 from ..logs import log
 from ..vision.images import UnreadableImage
 from .models import SyncAnswer
@@ -12,9 +13,17 @@ from .store import CatalogStore, references_of
 
 
 class Synchronizer:
-    def __init__(self, cloud: CloudClient, store: CatalogStore, interval_s: float, compute_level: int) -> None:
+    def __init__(
+        self,
+        cloud: CloudClient,
+        store: CatalogStore,
+        itineraries: ItinerarySynchronizer,
+        interval_s: float,
+        compute_level: int,
+    ) -> None:
         self._cloud = cloud
         self._store = store
+        self._itineraries = itineraries
         self._interval_s = interval_s
         self._compute_level = compute_level
         self._registered = False
@@ -48,6 +57,10 @@ class Synchronizer:
             await asyncio.sleep(delay_s)
 
     async def sync_once(self) -> None:
+        await self._sync_catalog()
+        await self._itineraries.sync()
+
+    async def _sync_catalog(self) -> None:
         """Register if needed, ask for news and apply them."""
         if not self._registered:
             await self._register()
@@ -58,6 +71,7 @@ class Synchronizer:
             # The cloud has forgotten this node, so it may count the versions from the beginning again:
             # ask for the full catalogue instead of comparing numbers.
             self._applied_version = None
+            self._itineraries.ask_for_everything()
             await self._register()
             answer = await self._cloud.sync(None)
 

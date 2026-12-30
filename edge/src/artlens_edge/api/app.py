@@ -10,6 +10,7 @@ from ..auth import create_verifier
 from ..catalog.sync import Synchronizer
 from ..cloud import CloudClient
 from ..config import Settings
+from ..itineraries.sync import ItinerarySynchronizer
 from ..node import Node, open_node
 from ..vision.models import Models, load_models
 from .artworks import router as artworks_router
@@ -48,7 +49,8 @@ async def _run(app: FastAPI) -> None:
     node: Node = app.state.node
     cloud = CloudClient(settings)
     try:
-        await Synchronizer(cloud, node.catalog, settings.sync_interval_s, node.compute_level).run()
+        itineraries = ItinerarySynchronizer(cloud, node.itineraries)
+        await Synchronizer(cloud, node.catalog, itineraries, settings.sync_interval_s, node.compute_level).run()
     finally:
         await cloud.close()
 

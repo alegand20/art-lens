@@ -5,7 +5,8 @@ The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
 artworks with their embeddings. It recognizes the photos of the artworks in its catalogue and sends the others to the
-cloud, and accepts only the users of the app. So far it has been tried only with the mock cloud.
+cloud, and accepts only the users of the app. It also keeps the itineraries of its area, but does not give them to the
+app yet: they have been tried only with the mock cloud.
 
 ## Start
 
@@ -98,6 +99,19 @@ seconds. The cloud decides which artworks belong to the node: nothing is added b
 
 In the logs: `node_registered`, `catalog_applied`, `sync_failed`, `sync_recovered`.
 
+## Itineraries
+
+After every successful synchronization of the artworks, the node asks the cloud for the itineraries that are completely
+inside its area. They are saved next to the catalogue, so they survive a restart without the cloud.
+
+- A new version replaces the old one all at once. If one itinerary is not valid, the whole update is refused.
+- They are separate from the catalogue: a problem here never stops the artworks, and the recognition does not use them.
+  An artwork of an itinerary can be missing from the catalogue, if it has no reference images yet.
+- A cloud that does not know the itineraries answers 404: the node keeps what it has and asks again the next time.
+
+In the logs: `itineraries_applied`, `itineraries_sync_failed`, `itineraries_sync_recovered`. A problem that repeats is
+written only once.
+
 ## Photos for the cloud
 
 When no artwork is similar enough, the node sends the cloud the same photo, the same metadata and the token of the
@@ -117,22 +131,24 @@ Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavail
 
 ## Mock cloud
 
-It implements registration, list of the nodes, synchronization, images, recognition and history as in the contract, and
-forgets everything when it restarts. It accepts any token. It does not look at the photos: it gives all of them the chosen
-answer, at the beginning `unknown`. Its page <http://localhost:9000/docs> can be used to try these requests:
+It implements registration, list of the nodes, synchronization of artworks and itineraries, images, recognition and
+history as in the contract, and forgets everything when it restarts. It gives the itineraries only to the nodes. It
+accepts any token. It does not look at the photos: it gives all of them the chosen answer, at the beginning `unknown`.
+Its page <http://localhost:9000/docs> can be used to try these requests:
 
 | Request | Effect |
 |---|---|
-| `GET /mock/state` | Nodes, artworks and faults |
+| `GET /mock/state` | Nodes, with their artworks and itineraries, and faults |
 | `DELETE /mock/artworks/{artwork_id}` | Remove an artwork |
 | `PUT /mock/artworks/{artwork_id}` | Put it back |
 | `PUT /mock/recognition` | Choose the answer for the photos, for example `{"status": "recognized", "artwork_id": "..."}` |
-| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}`, `{"interrupted_images": true}` or `{"recognize_delay_s": 45}`; `{}` removes them |
+| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}`, `{"interrupted_images": true}`, `{"recognize_delay_s": 45}`, `{"itineraries_status": 404}` or `{"invalid_itinerary": true}`; `{}` removes them |
 
 A recognized artwork enters the catalogue: after the next synchronization the edge recognizes it alone.
 
 The artworks come from [`mock_cloud/sample`](mock_cloud/sample): drawings made for the tests, not real works.
-To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images. The mock numbers its
+To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images. `itineraries.json` is
+optional: its stops contain the identifiers of the artworks, also of those without reference images. The mock numbers its
 versions from 1 at every start, so give the node an empty catalogue too: `docker compose rm -sf edge`, then
 `docker volume rm artlens-rome_data` with the `NODE_ID` of the node.
 
@@ -278,6 +294,7 @@ It shows together all the nodes of this computer, and needs only Python 3.11 or 
 | `src/artlens_edge/auth/` | User tokens |
 | `src/artlens_edge/recognition/` | Candidates, score, second look and queue |
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
+| `src/artlens_edge/itineraries/` | The same for the itineraries |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
 | `src/artlens_edge/vision/` | Images and embeddings |
 | `watch.py` | Live view of the calls, for people |

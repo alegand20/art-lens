@@ -20,6 +20,8 @@ from artlens_edge.catalog.store import Catalog, CatalogStore
 from artlens_edge.catalog.sync import Synchronizer
 from artlens_edge.cloud import CloudClient, CloudError
 from artlens_edge.config import load_settings
+from artlens_edge.itineraries.store import ItineraryStore
+from artlens_edge.itineraries.sync import ItinerarySynchronizer
 from artlens_edge.logs import setup_logs
 
 pytestmark = pytest.mark.anyio
@@ -58,10 +60,13 @@ class Node:
     async def restart(self) -> None:
         await self.stop()
         self._client = CloudClient(self.settings)
-        self.store = CatalogStore(
-            self.settings.data_dir, self.settings.node_id, self.settings.cloud_url, self.models
+        place = self.settings.data_dir, self.settings.node_id, self.settings.cloud_url
+        self.store = CatalogStore(*place, self.models)
+        self.itineraries = ItineraryStore(*place)
+        itineraries = ItinerarySynchronizer(self._client, self.itineraries)
+        self.synchronizer = Synchronizer(
+            self._client, self.store, itineraries, self._interval_s, self.models.compute_level
         )
-        self.synchronizer = Synchronizer(self._client, self.store, self._interval_s, self.models.compute_level)
 
     async def stop(self) -> None:
         if self._client:
