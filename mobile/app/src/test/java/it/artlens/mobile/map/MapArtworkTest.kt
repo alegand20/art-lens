@@ -52,6 +52,17 @@ class MapArtworkTest {
     }
 
     @Test
+    fun `the artwork to show is the first, also when nobody else knows it`() {
+        val fromHistory = item("old").entry.artwork
+        val shown = mapArtworks(listOf(known("a"), known("b")), found = emptyList(), shown = fromHistory)
+        val expected = listOf("old" to false, "a" to false, "b" to false)
+        assertEquals("looking at it does not find it", expected, shown.map { it.card.artworkId to it.found })
+        val b = known("b")
+        val again = mapArtworks(listOf(known("a"), b), found = listOf(fromHistory.copy(artworkId = "b")), shown = b.toCard())
+        assertEquals("only once", listOf("b" to true, "a" to false), again.map { it.card.artworkId to it.found })
+    }
+
+    @Test
     fun `an artwork without a position is not on the map`() {
         val nowhere = item("b").let { it.copy(entry = it.entry.copy(artwork = it.entry.artwork.copy(location = null))) }
         val found = listOf(nowhere).foundArtworks(fakePosition = false, mockData = false)

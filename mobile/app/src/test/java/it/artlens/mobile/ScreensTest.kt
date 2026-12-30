@@ -1,5 +1,6 @@
 package it.artlens.mobile
 
+import it.artlens.mobile.Screen.ARTWORK
 import it.artlens.mobile.Screen.CAMERA
 import it.artlens.mobile.Screen.HISTORY
 import it.artlens.mobile.Screen.MAP
@@ -32,6 +33,14 @@ class ScreensTest {
         val again = fromHistory.photoTaken().open(CAMERA)
         assertEquals("closing the camera shows the old photo", listOf(MAP, HISTORY, RESULT), again.back())
         assertEquals("one result only", listOf(MAP, HISTORY, RESULT), again.photoTaken())
+    }
+
+    @Test
+    fun `an artwork is over the screen where it was opened`() {
+        assertEquals(openTab(HISTORY), openTab(HISTORY).open(ARTWORK).back())
+        val photographed = FIRST_SCREEN.open(ARTWORK).open(CAMERA).photoTaken()
+        assertEquals("the photo was taken from the artwork", listOf(MAP, ARTWORK), photographed.back())
+        assertEquals("another artwork takes the place of the first", listOf(MAP, ARTWORK), photographed.open(ARTWORK))
     }
 
     @Test

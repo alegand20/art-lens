@@ -1,6 +1,17 @@
 package it.artlens.mobile
 
-enum class Screen { MAP, HISTORY, CAMERA, RESULT, PROFILE, TEST_TOOLS }
+enum class Screen {
+    MAP,
+
+    /** One artwork, with the map above. */
+    ARTWORK,
+    HISTORY,
+    CAMERA,
+    RESULT,
+    PROFILE,
+    LICENSES,
+    TEST_TOOLS,
+}
 
 /** The open screens, one over the other. The last one is visible. They are few, so no navigation library is needed. */
 typealias Screens = List<Screen>

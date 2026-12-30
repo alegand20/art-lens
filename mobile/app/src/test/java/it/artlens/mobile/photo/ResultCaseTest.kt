@@ -31,9 +31,11 @@ class ResultCaseTest {
     @Test
     fun `recognized by anybody`() {
         for (result in listOf(result(sure, search = null), answered(SearchAnswer.Recognized(card)))) {
-            result.check(ResultCase.RECOGNIZED, ResultAction.REFUSE)
+            result.check(ResultCase.RECOGNIZED, ResultAction.SHOW_ON_MAP, ResultAction.REFUSE)
             assertEquals(card, result.card)
         }
+        val nowhere = card.copy(location = null)
+        answered(SearchAnswer.Recognized(nowhere)).check(ResultCase.RECOGNIZED, ResultAction.REFUSE)
     }
 
     @Test

@@ -42,13 +42,13 @@ val PhotoResult.case: ResultCase
         }
     }
 
-enum class ResultAction { CANCEL, RETAKE, SEND_ANYWAY, RETRY, REFUSE }
+enum class ResultAction { CANCEL, RETAKE, SEND_ANYWAY, RETRY, SHOW_ON_MAP, REFUSE }
 
 /** The buttons, the most useful one first. */
 val PhotoResult.actions: List<ResultAction>
     get() = when (case) {
         ResultCase.WAITING -> if (search is SearchState.Running) listOf(ResultAction.CANCEL) else emptyList()
-        ResultCase.RECOGNIZED -> listOf(ResultAction.REFUSE)
+        ResultCase.RECOGNIZED -> listOfNotNull(ResultAction.SHOW_ON_MAP.takeIf { card?.location != null }, ResultAction.REFUSE)
         ResultCase.MAYBE -> listOf(ResultAction.RETAKE, ResultAction.REFUSE)
         ResultCase.UNCERTAIN, ResultCase.NOT_FOUND, ResultCase.UNREADABLE -> listOf(ResultAction.RETAKE)
         ResultCase.NOT_SENT -> listOf(ResultAction.RETAKE, ResultAction.SEND_ANYWAY)

@@ -43,6 +43,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.CompactText
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
+import it.artlens.mobile.catalog.ArtworkCardDto
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -50,7 +51,7 @@ import java.time.format.FormatStyle
 
 /** Artworks found by the user, day by day from the most recent. */
 @Composable
-fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
+fun HistoryScreen(onShowOnMap: (ArtworkCardDto) -> Unit, viewModel: HistoryViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var removingId by rememberSaveable { mutableStateOf<String?>(null) }
     var removingAll by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +91,12 @@ fun HistoryScreen(viewModel: HistoryViewModel = viewModel()) {
             days.forEach { (day, entries) ->
                 item(key = day.toString()) { Day(day) }
                 items(entries, key = { it.requestId }) { item ->
-                    HistoryCard(item, state.refreshes, onRemove = { removingId = item.requestId })
+                    HistoryCard(
+                        item,
+                        state.refreshes,
+                        onShowOnMap = { onShowOnMap(item.entry.artwork) },
+                        onRemove = { removingId = item.requestId },
+                    )
                 }
             }
         }

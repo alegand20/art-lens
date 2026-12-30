@@ -27,9 +27,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +49,15 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.camera.CameraScreen
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.HistoryScreen
 import it.artlens.mobile.map.MapScreen
 import it.artlens.mobile.nearby.NearbyState
+import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.nodes.isMockCloud
 import it.artlens.mobile.photo.PhotoViewModel
 import it.artlens.mobile.photo.ResultScreen
+import it.artlens.mobile.profile.LicensesScreen
 import it.artlens.mobile.profile.ProfileScreen
 import it.artlens.mobile.testtools.TestToolsScreen
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -66,6 +72,14 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
     val screen = screens.last()
     val open = { next: Screen -> screens = screens.open(next) }
     val back = { screens = screens.back() }
+    var artwork by rememberSaveable(stateSaver = CARD_SAVER) { mutableStateOf<ArtworkCardDto?>(null) }
+    val showArtwork = { card: ArtworkCardDto ->
+        artwork = card
+        open(Screen.ARTWORK)
+    }
+    // What the user had opened and scrolled is there again when they come back, until the screen is closed.
+    val saved = rememberSaveableStateHolder()
+    LaunchedEffect(screens) { (Screen.entries - screens.toSet()).forEach(saved::removeState) }
 
     LifecycleStartEffect(viewModel) {
         viewModel.startFollowing()
@@ -84,47 +98,61 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
             val above = if (warnings.isEmpty()) NO_INSETS else WindowInsets.statusBars
             val below = if (hasBar) WindowInsets.navigationBars else NO_INSETS
             Box(Modifier.weight(1f).consumeWindowInsets(above).consumeWindowInsets(below)) {
-                when (screen) {
-                    Screen.MAP -> MapScreen(
-                        nearby,
-                        photos,
-                        mockData,
-                        onPermission = viewModel::startFollowing,
-                        onRefresh = viewModel.nearby::refreshCatalog,
-                        onLastPhoto = { open(Screen.RESULT) },
-                        onProfile = { open(Screen.PROFILE) },
-                    )
-                    Screen.HISTORY -> HistoryScreen()
-                    Screen.CAMERA -> CameraScreen(
-                        ready = photos.canTakePhotos,
-                        direction = viewModel.nearby::cameraDirection,
-                        onPhoto = { shot ->
-                            screens = screens.photoTaken()
-                            viewModel.analyzeShot(shot)
-                        },
-                        onGallery = { chosen ->
-                            screens = screens.photoTaken()
-                            viewModel.analyzeGallery(listOf(chosen))
-                        },
-                        onClose = back,
-                    )
-                    Screen.RESULT -> ResultScreen(viewModel, onRetake = { open(Screen.CAMERA) }, onBack = back)
-                    Screen.PROFILE -> ProfileScreen(
-                        email = user?.email.orEmpty(),
-                        onSignOut = viewModel::signOut,
-                        onTestTools = { open(Screen.TEST_TOOLS) },
-                        onBack = back,
-                    )
-                    Screen.TEST_TOOLS -> TestToolsScreen(
-                        viewModel.nearby,
-                        photos,
-                        onPermission = viewModel::startFollowing,
-                        onPhotos = { chosen ->
-                            screens = screens.photoTaken()
-                            viewModel.analyzeGallery(chosen)
-                        },
-                        onBack = back,
-                    )
+                // The card of an artwork is over the same map, which must not start again.
+                saved.SaveableStateProvider(if (screen == Screen.ARTWORK) Screen.MAP else screen) {
+                    when (screen) {
+                        Screen.MAP, Screen.ARTWORK -> MapScreen(
+                            nearby,
+                            photos,
+                            mockData,
+                            shownCard = artwork.takeIf { screen == Screen.ARTWORK },
+                            onArtwork = showArtwork,
+                            onBack = back,
+                            onCamera = { open(Screen.CAMERA) },
+                            onPermission = viewModel::startFollowing,
+                            onRefresh = viewModel.nearby::refreshCatalog,
+                            onLastPhoto = { open(Screen.RESULT) },
+                            onProfile = { open(Screen.PROFILE) },
+                        )
+                        Screen.HISTORY -> HistoryScreen(onShowOnMap = showArtwork)
+                        Screen.CAMERA -> CameraScreen(
+                            ready = photos.canTakePhotos,
+                            direction = viewModel.nearby::cameraDirection,
+                            onPhoto = { shot ->
+                                screens = screens.photoTaken()
+                                viewModel.analyzeShot(shot)
+                            },
+                            onGallery = { chosen ->
+                                screens = screens.photoTaken()
+                                viewModel.analyzeGallery(listOf(chosen))
+                            },
+                            onClose = back,
+                        )
+                        Screen.RESULT -> ResultScreen(
+                            viewModel,
+                            onRetake = { open(Screen.CAMERA) },
+                            onShowOnMap = showArtwork,
+                            onBack = back,
+                        )
+                        Screen.PROFILE -> ProfileScreen(
+                            email = user?.email.orEmpty(),
+                            onSignOut = viewModel::signOut,
+                            onLicenses = { open(Screen.LICENSES) },
+                            onTestTools = { open(Screen.TEST_TOOLS) },
+                            onBack = back,
+                        )
+                        Screen.LICENSES -> LicensesScreen(onBack = back)
+                        Screen.TEST_TOOLS -> TestToolsScreen(
+                            viewModel.nearby,
+                            photos,
+                            onPermission = viewModel::startFollowing,
+                            onPhotos = { chosen ->
+                                screens = screens.photoTaken()
+                                viewModel.analyzeGallery(chosen)
+                            },
+                            onBack = back,
+                        )
+                    }
                 }
             }
             if (hasBar) {
@@ -150,7 +178,7 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
             enabled = enabled,
             label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-    Item(R.drawable.place, R.string.map_title, screen == Screen.MAP) { onTab(Screen.MAP) }
+    Item(R.drawable.place, R.string.map_title, screen == Screen.MAP || screen == Screen.ARTWORK) { onTab(Screen.MAP) }
     Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
     Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
 }
@@ -209,6 +237,11 @@ fun ScreenTitle(text: String, onBack: (() -> Unit)? = null, action: @Composable 
 
 @Composable
 fun isLandscape() = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+private val CARD_SAVER = Saver<ArtworkCardDto?, String>(
+    save = { card -> card?.let { contractJson.encodeToString(it) } },
+    restore = { contractJson.decodeFromString<ArtworkCardDto>(it) },
+)
 
 /** The same in both themes. */
 private val WARNING_RED = Color(0xFFA32D2D)

@@ -20,7 +20,7 @@ import it.artlens.mobile.ScreenTitle
 
 /** Account of the user. The technical part is in the test tools. */
 @Composable
-fun ProfileScreen(email: String, onSignOut: () -> Unit, onTestTools: () -> Unit, onBack: () -> Unit) = Scaffold(
+fun ProfileScreen(email: String, onSignOut: () -> Unit, onLicenses: () -> Unit, onTestTools: () -> Unit, onBack: () -> Unit) = Scaffold(
     topBar = { ScreenTitle(stringResource(R.string.profile_title), onBack) },
 ) { insets ->
     Column(
@@ -31,6 +31,7 @@ fun ProfileScreen(email: String, onSignOut: () -> Unit, onTestTools: () -> Unit,
         ActionButton(stringResource(R.string.profile_sign_out), onSignOut)
         Entry(stringResource(R.string.profile_language), stringResource(R.string.profile_language_of_phone))
         Entry(stringResource(R.string.profile_version), BuildConfig.VERSION_NAME)
+        ActionButton(stringResource(R.string.licenses_title), onLicenses)
         ActionButton(stringResource(R.string.tools_title), onTestTools)
     }
 }

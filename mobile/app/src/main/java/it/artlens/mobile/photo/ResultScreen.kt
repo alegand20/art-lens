@@ -34,12 +34,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.isLandscape
 import it.artlens.mobile.testtools.PhotoDetails
 
 /** What is happening to the last photo, then what was found. The test tools can send more photos: one is shown at a time. */
 @Composable
-fun ResultScreen(viewModel: PhotoViewModel, onRetake: () -> Unit, onBack: () -> Unit) {
+fun ResultScreen(viewModel: PhotoViewModel, onRetake: () -> Unit, onShowOnMap: (ArtworkCardDto) -> Unit, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var chosen by rememberSaveable { mutableIntStateOf(1) }
     val result = state.results.find { it.number == chosen } ?: state.results.firstOrNull()
@@ -61,6 +62,7 @@ fun ResultScreen(viewModel: PhotoViewModel, onRetake: () -> Unit, onBack: () -> 
                         ResultAction.CANCEL -> viewModel.cancelSearch(result.number)
                         ResultAction.RETAKE -> onRetake()
                         ResultAction.SEND_ANYWAY, ResultAction.RETRY -> viewModel.retry(result.number)
+                        ResultAction.SHOW_ON_MAP -> result.card?.let(onShowOnMap)
                         ResultAction.REFUSE -> viewModel.refuseArtwork(result.number)
                     }
                 }
@@ -128,10 +130,13 @@ private fun ResultButton(action: ResultAction, case: ResultCase, modifier: Modif
         ResultAction.RETAKE -> if (case == ResultCase.NOT_SENT) R.string.photo_redo else R.string.photo_retake
         ResultAction.SEND_ANYWAY -> R.string.photo_send_anyway
         ResultAction.RETRY -> R.string.retry
+        ResultAction.SHOW_ON_MAP -> R.string.show_on_map
         ResultAction.REFUSE -> R.string.result_refuse
     }
-    ActionButton(stringResource(text), { onClick(action) }, modifier, main = action == ResultAction.RETAKE || action == ResultAction.RETRY)
+    ActionButton(stringResource(text), { onClick(action) }, modifier, main = action in MAIN_ACTIONS)
 }
+
+private val MAIN_ACTIONS = setOf(ResultAction.RETAKE, ResultAction.RETRY, ResultAction.SHOW_ON_MAP)
 
 @Composable
 private fun Menu(result: PhotoResult, onPicture: () -> Unit) {

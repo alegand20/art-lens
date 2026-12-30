@@ -44,6 +44,7 @@ import it.artlens.mobile.CompactText
 import it.artlens.mobile.R
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.Heading
+import kotlin.math.max
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
@@ -58,10 +59,12 @@ import org.maplibre.android.maps.Style
 
 /**
  * Streets of OpenStreetMap, with the user on them. The north is always up. The map follows the user until it is moved by
- * hand. MapLibre never reads the position of the phone: it would not know the fake one of the tests.
+ * hand, and not while it shows an artwork. MapLibre never reads the position of the phone: it would not know the fake one
+ * of the tests.
  *
  * @param user null when the position is not known.
  * @param heading direction of the camera, null when it is not reliable.
+ * @param shown the artwork that the user is looking at. The map goes there, then back to where it was.
  * @param onTouch the touched artworks, none when the touch is on something else.
  */
 @Composable
@@ -69,6 +72,7 @@ fun StreetMap(
     user: PointDto?,
     heading: Heading?,
     artworks: List<MapArtwork>,
+    shown: MapArtwork?,
     onTouch: (artworkIds: List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,6 +89,8 @@ fun StreetMap(
     var attempt by remember { mutableIntStateOf(0) }
     var following by remember { mutableStateOf(true) }
     var centered by remember { mutableStateOf(false) }
+    // Where the user had moved the map before looking at an artwork.
+    var before by remember { mutableStateOf<CameraPosition?>(null) }
 
     LaunchedEffect(map, dark, attempt) {
         // The old style cannot be used while another one is loading.
@@ -100,14 +106,23 @@ fun StreetMap(
         failed = style == null
     }
     LaunchedEffect(style, user, heading) { style?.showUser(user, heading) }
-    LaunchedEffect(style, artworks) { style?.showArtworks(artworks) }
-    LaunchedEffect(map, user, following) {
-        if (user == null || !following) return@LaunchedEffect
-        val onUser = CameraUpdateFactory.newLatLngZoom(LatLng(user.lat, user.lon), USER_ZOOM)
-        map?.let {
-            if (centered) it.animateCamera(onUser) else it.moveCamera(onUser)
-            centered = true
+    LaunchedEffect(style, artworks, shown) { style?.showArtworks(artworks, shown?.card?.artworkId) }
+    val place = shown?.location
+    // While an artwork is shown the user can still move the map: it must not go back there by itself.
+    LaunchedEffect(map, place, user.takeIf { place == null }, following || place != null) {
+        val ready = map ?: return@LaunchedEffect
+        val update = when {
+            place != null -> {
+                if (!following && before == null) before = ready.cameraPosition
+                CameraUpdateFactory.newLatLngZoom(LatLng(place.lat, place.lon), max(ready.cameraPosition.zoom, USER_ZOOM))
+            }
+            following && user != null -> CameraUpdateFactory.newLatLngZoom(LatLng(user.lat, user.lon), USER_ZOOM)
+            else -> before?.let(CameraUpdateFactory::newCameraPosition)
         }
+        if (place == null) before = null
+        if (update == null) return@LaunchedEffect
+        if (centered) ready.animateCamera(update) else ready.moveCamera(update)
+        centered = true
     }
 
     Box(modifier) {
@@ -125,7 +140,7 @@ fun StreetMap(
         if (failed) {
             NotLoaded(Modifier.align(Alignment.Center), onRetry = { failed = false; attempt++ })
         }
-        if (user != null) {
+        if (user != null && shown == null) {
             SmallFloatingActionButton(
                 onClick = { following = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),

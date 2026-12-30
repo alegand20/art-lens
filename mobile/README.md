@@ -32,9 +32,11 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Screen | Content |
 |---|---|
 | Map | The streets and the artworks around the user and, below, "Near you": the closest ones with distance and direction |
+| Artwork | Opened from the map or from the list: image, description and sources of one artwork, with "Fotografala" and "Indicazioni" |
 | Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
 | History | Artworks found by the user, day by day, with three filters |
-| Profile, on the top right | Account and test tools |
+| Profile, on the top right | Account, sources and licences, test tools |
+| Sources and licences | Who made the map, the models, the data of the artworks and the libraries, with the texts of the licences |
 | Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, more photos of the gallery, numbers of the last photo |
 
 - The first three are in the bar at the bottom, which is hidden only by the camera. The normal screens have no technical
@@ -71,8 +73,18 @@ The streets come from [OpenFreeMap](https://openfreemap.org), with the data of O
 | Position not known | A wide map of Europe. The list says what is missing |
 | Map not loaded after 5 seconds | "Mappa non disponibile". The list still works, and the map appears when the network is back |
 | Phone turned | Map and list side by side |
-| Touch on an artwork, or on its name | Its name, if it is found and how far it is. A touch confirms nothing |
-| Artworks almost in the same place, such as San Pietro in Vincoli and the Mosè | The touch shows all of them |
+| Touch on an artwork, or on its name | Its card opens and the map goes there |
+| Artworks almost in the same place, such as San Pietro in Vincoli and the Mosè | The touch shows all of them, then the user chooses one |
+| Card closed | The map goes back to the user, or to where it had been moved |
+
+**Card of an artwork.** It opens from the map, from the list and with "Vedi sulla mappa", which is in the result and in the
+history. It confirms nothing: opening it does not make the artwork found, and a photo taken from there is recognized like
+any other, also when it is of another artwork.
+
+- "Vedi sulla mappa" is there only for a recognized artwork with a position, never for "Forse è…".
+- "Indicazioni" opens the map app of the phone with a `geo:` address. That app receives the place and the name of the
+  artwork, not the position of the user. Without a map app, a message says so.
+- Without the position of the user the card has no distance.
 
 **Which artworks.** The ones that the edge knows within 2 km (PROVISIONAL), at most the closest 50, and the ones that the
 user has found, also far away. If the edge has more than 50, the end of the list says so. They are asked again after a walk
@@ -372,7 +384,7 @@ The entries are grouped by day, from the most recent, in the time zone of the ph
 | "In forse" | Not `recognized`: "Forse è…" and "Non confermata" |
 
 Each entry shows a small image, type, time and who found the artwork. A touch shows the large image, the description,
-the sources and "Togli". Author and license are under the large image: in the small one they could not be read.
+the sources, "Vedi sulla mappa" and "Togli". Author and license are under the large image: in the small one they could not be read.
 
 | Case | What the app does |
 |---|---|
@@ -388,6 +400,26 @@ the sources and "Togli". Author and license are under the large image: in the sm
 OkHttp (403), so the app introduces itself as `ArtLens`. The version is 3.6.3 because 3.7.0 needs a newer Android SDK.
 
 Tried on the emulator with the mock cloud and with the code of the real cloud running on the computer, not on Cloud Run.
+
+## Sources and licences
+
+The list is in `profile/Credits.kt`. The licences of the libraries are the ones written in the package (POM) of each one,
+the others come from the pages of the authors. Checked on 30 December 2026.
+
+| What | Licence |
+|---|---|
+| OpenStreetMap data | ODbL 1.0 |
+| OpenMapTiles, format and styles of the map | BSD 3-Clause for the code, CC BY 4.0 for the design |
+| OpenFreeMap; Noto Sans | MIT; SIL Open Font License 1.1 |
+| DINOv2 Small, on the phone; MegaLoc, on the edge | Apache 2.0; MIT |
+| Wikidata; images of Wikimedia Commons | CC0 1.0; one for each image, written under it |
+| AndroidX, Kotlin, OpenCV, OkHttp, Coil | Apache 2.0 |
+| MapLibre; ONNX Runtime | BSD 2-Clause; MIT |
+| Firebase Authentication, Google Play services | Android SDK License: they are not open source |
+
+Gemini is a service with its own terms, not something that is distributed with the app. The texts of the licences are in
+`res/raw`, because BSD, MIT and Apache want them to be distributed with the app. A new library without its credit makes
+`CreditsTest` fail.
 
 ## How the login works
 
@@ -546,6 +578,8 @@ never logged.
 | `UserLayersTest`, `ArtworkLayerTest` | What the map receives, and which artworks a finger touches | Computer |
 | `MapArtworkTest` | Which artworks are on the map and which ones are found | Computer |
 | `MapCatalogTest` | When the artworks of the map are asked, and to which edge | Computer |
+| `DirectionsTest` | Address for the map app, also with the Italian numbers and strange names | Computer |
+| `CreditsTest` | Every library of the app has its credit, and the texts of the licences are there | Computer |
 | `ScreensTest` | Which screen is open after "back", after a photo and from the bar | Computer |
 | `TextsTest` | Every text is in both languages, with the same placeholders | Computer |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |

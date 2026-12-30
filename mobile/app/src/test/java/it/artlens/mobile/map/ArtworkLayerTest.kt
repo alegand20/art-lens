@@ -4,6 +4,7 @@ import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.catalog.PointDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.maplibre.geojson.Point
 
@@ -14,7 +15,7 @@ class ArtworkLayerTest {
 
     @Test
     fun `every artwork has its place, its name and its turn`() {
-        val feature = artworkFeature(order = 3, MapArtwork(card, place, found = true))
+        val feature = artworkFeature(order = 3, MapArtwork(card, place, found = true), shown = false)
         val point = feature.geometry() as Point
         assertEquals(listOf(41.8902, 12.4922), listOf(point.latitude(), point.longitude()))
         assertEquals("a", feature.getStringProperty(ID))
@@ -24,8 +25,15 @@ class ArtworkLayerTest {
 
     @Test
     fun `a found artwork has another sign`() {
-        val signs = listOf(true, false).map { artworkFeature(0, MapArtwork(card, place, it)).getStringProperty(SIGN) }
+        val signs = listOf(true, false).map { artworkFeature(0, MapArtwork(card, place, it), shown = false).getStringProperty(SIGN) }
         assertNotEquals(signs[0], signs[1])
+    }
+
+    @Test
+    fun `the artwork that the user is looking at has the same sign, but bigger`() {
+        val (other, shown) = listOf(false, true).map { artworkFeature(0, MapArtwork(card, place, found = false), it) }
+        assertEquals(other.getStringProperty(SIGN), shown.getStringProperty(SIGN))
+        assertTrue(shown.getNumberProperty(SIZE).toFloat() > other.getNumberProperty(SIZE).toFloat())
     }
 
     @Test

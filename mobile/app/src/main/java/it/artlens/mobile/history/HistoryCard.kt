@@ -41,9 +41,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** One artwork of the history. A touch shows the large image with its author, the description, the sources and "remove". */
+/**
+ * One artwork of the history. A touch shows the large image with its author, the description, the sources and
+ * "remove".
+ */
 @Composable
-fun HistoryCard(item: HistoryItem, refreshes: Int, onRemove: () -> Unit) {
+fun HistoryCard(item: HistoryItem, refreshes: Int, onShowOnMap: () -> Unit, onRemove: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         val action = stringResource(if (open) R.string.history_close_details else R.string.history_details)
@@ -55,7 +58,7 @@ fun HistoryCard(item: HistoryItem, refreshes: Int, onRemove: () -> Unit) {
             Thumbnail(item.entry.artwork.image, refreshes)
             Summary(item)
         }
-        if (open) Details(item, refreshes, onRemove)
+        if (open) Details(item, refreshes, onShowOnMap, onRemove)
     }
 }
 
@@ -92,7 +95,7 @@ private fun Summary(item: HistoryItem) = Column {
 }
 
 @Composable
-private fun Details(item: HistoryItem, refreshes: Int, onRemove: () -> Unit) = Column(
+private fun Details(item: HistoryItem, refreshes: Int, onShowOnMap: () -> Unit, onRemove: () -> Unit) = Column(
     Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
@@ -102,7 +105,9 @@ private fun Details(item: HistoryItem, refreshes: Int, onRemove: () -> Unit) = C
     ArtworkText(entry.artwork)
     if (!entry.confirmed) Text(stringResource(answeredByLabel(entry.resolvedBy)))
     if (!entry.seenLive) Text(stringResource(R.string.history_not_live))
-    ActionButton(stringResource(R.string.history_remove), onRemove, Modifier.fillMaxWidth())
+    // As in the result: a "Forse è…" is not shown as a place where the user has been.
+    if (entry.confirmed && entry.artwork.location != null) ActionButton(stringResource(R.string.show_on_map), onShowOnMap)
+    ActionButton(stringResource(R.string.history_remove), onRemove)
 }
 
 /** In the language of the app, which can change while the process is alive. */

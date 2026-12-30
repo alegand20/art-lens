@@ -23,10 +23,14 @@ fun List<HistoryItem>.foundArtworks(fakePosition: Boolean, mockData: Boolean): L
         .map { it.entry.artwork }
         .distinctBy { it.artworkId }
 
-/** The known artworks, then the found ones that the edge did not send, for example because they are far from here. */
-fun mapArtworks(known: List<ArtworkDto>, found: List<ArtworkCardDto>): List<MapArtwork> {
+/**
+ * The known artworks, then the found ones that the edge did not send, for example because they are far from here.
+ *
+ * @param shown the one that the user is looking at, which may be none of them. It is the first: its name must be visible.
+ */
+fun mapArtworks(known: List<ArtworkDto>, found: List<ArtworkCardDto>, shown: ArtworkCardDto? = null): List<MapArtwork> {
     val foundIds = found.mapTo(HashSet()) { it.artworkId }
-    return (known.map { it.toCard() } + found).distinctBy { it.artworkId }.mapNotNull { card ->
+    return (listOfNotNull(shown) + known.map { it.toCard() } + found).distinctBy { it.artworkId }.mapNotNull { card ->
         card.location?.let { MapArtwork(card, it, found = card.artworkId in foundIds) }
     }
 }

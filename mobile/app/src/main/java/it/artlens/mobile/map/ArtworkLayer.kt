@@ -18,6 +18,7 @@ import org.maplibre.android.style.layers.Property.TEXT_JUSTIFY_AUTO
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.symbolSortKey
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
@@ -49,6 +50,7 @@ fun Style.addArtworkLayer(context: Context, dark: Boolean, fontScale: Float) {
     addLayer(
         SymbolLayer(ARTWORKS, ARTWORKS).withProperties(
             iconImage(get(SIGN)),
+            iconSize(get(SIZE)),
             iconAnchor(ICON_ANCHOR_BOTTOM),
             iconAllowOverlap(true),
             symbolSortKey(get(ORDER)),
@@ -68,17 +70,20 @@ fun Style.addArtworkLayer(context: Context, dark: Boolean, fontScale: Float) {
     )
 }
 
-fun Style.showArtworks(artworks: List<MapArtwork>) {
-    getSourceAs<GeoJsonSource>(ARTWORKS)?.setGeoJson(FeatureCollection.fromFeatures(artworks.mapIndexed(::artworkFeature)))
+/** @param shownId the one that the user is looking at, which is bigger. */
+fun Style.showArtworks(artworks: List<MapArtwork>, shownId: String?) {
+    val features = artworks.mapIndexed { order, artwork -> artworkFeature(order, artwork, shown = artwork.card.artworkId == shownId) }
+    getSourceAs<GeoJsonSource>(ARTWORKS)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 /** @param order the first ones get the room for their name. */
-internal fun artworkFeature(order: Int, artwork: MapArtwork): Feature {
+internal fun artworkFeature(order: Int, artwork: MapArtwork, shown: Boolean): Feature {
     val properties = JsonObject()
     properties.addProperty(ID, artwork.card.artworkId)
     properties.addProperty(NAME, artwork.card.name)
     properties.addProperty(SIGN, if (artwork.found) FOUND else TO_FIND)
     properties.addProperty(ORDER, order)
+    properties.addProperty(SIZE, if (shown) 1.4f else 1f)
     return Feature.fromGeometry(Point.fromLngLat(artwork.location.lon, artwork.location.lat), properties)
 }
 
@@ -117,6 +122,7 @@ internal const val ID = "id"
 internal const val NAME = "name"
 internal const val SIGN = "sign"
 internal const val ORDER = "order"
+internal const val SIZE = "size"
 
 /** Half of the 48 dp that a finger needs. */
 private const val TOUCH_REACH_DP = 24f

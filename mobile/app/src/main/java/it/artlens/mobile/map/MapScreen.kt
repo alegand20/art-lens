@@ -34,22 +34,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
-import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.catalog.ArtworkCardDto
+import it.artlens.mobile.catalog.ArtworkDto
 import it.artlens.mobile.history.HistoryViewModel
 import it.artlens.mobile.isLandscape
 import it.artlens.mobile.location.distanceM
 import it.artlens.mobile.nearby.ArtworkRow
 import it.artlens.mobile.nearby.NearbyList
 import it.artlens.mobile.nearby.NearbyState
-import it.artlens.mobile.nearby.distanceOrHere
 import it.artlens.mobile.photo.PhotoUiState
 
-/** The first screen: the map, and under it the known artworks around the user. */
+/**
+ * The first screen: the map, and under it the known artworks around the user, or the card of one artwork.
+ *
+ * @param shownCard the artwork to show, null for the ones around the user.
+ * @param onArtwork the user wants to see this one.
+ * @param onBack closes the card.
+ */
 @Composable
 fun MapScreen(
     state: NearbyState,
     photos: PhotoUiState,
     mockData: Boolean,
+    shownCard: ArtworkCardDto?,
+    onArtwork: (ArtworkCardDto) -> Unit,
+    onBack: () -> Unit,
+    onCamera: () -> Unit,
     onPermission: () -> Unit,
     onRefresh: () -> Unit,
     onLastPhoto: () -> Unit,
@@ -60,28 +70,60 @@ fun MapScreen(
     LaunchedEffect(history) { history.refreshFirstTime() }
     val fakePosition = state.testPlace != null
     val found = remember(entries, fakePosition, mockData) { entries.orEmpty().foundArtworks(fakePosition, mockData) }
-    val artworks = remember(state.mapCards, state.catalog, found) {
-        mapArtworks(state.mapCards?.cards.orEmpty() + state.catalog?.cards.orEmpty(), found)
+    val artworks = remember(state.mapCards, state.catalog, found, shownCard) {
+        mapArtworks(state.mapCards?.cards.orEmpty() + state.catalog?.cards.orEmpty(), found, shownCard)
     }
+    val shown = shownCard?.let { card -> artworks.find { it.card.artworkId == card.artworkId } }
+    val user = state.area?.center
+    fun distance(artwork: MapArtwork) = user?.let { distanceM(it, artwork.location) }
     var touchedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val touched = touchedIds.mapNotNull { id -> artworks.find { it.card.artworkId == id } }
     BackHandler(enabled = touched.isNotEmpty()) { touchedIds = emptyList() }
+    val openCard = { artwork: ArtworkCardDto ->
+        touchedIds = emptyList()
+        onArtwork(artwork)
+    }
 
     Scaffold(
         topBar = {
-            ScreenTitle(stringResource(R.string.app_name)) {
-                IconButton(onProfile) { Icon(painterResource(R.drawable.person), stringResource(R.string.profile_title)) }
+            if (shown != null) {
+                ScreenTitle(stringResource(R.string.artwork_title), onBack)
+            } else {
+                ScreenTitle(stringResource(R.string.app_name)) {
+                    IconButton(onProfile) { Icon(painterResource(R.drawable.person), stringResource(R.string.profile_title)) }
+                }
             }
         },
     ) { insets ->
         val map: @Composable (Modifier) -> Unit = {
             BoxWithConstraints(it) {
-                StreetMap(state.area?.center, state.heading, artworks, onTouch = { ids -> touchedIds = ids }, Modifier.fillMaxSize())
-                if (touched.isNotEmpty()) TouchedArtworks(touched, state.area?.center, maxHeight / 2, onClose = { touchedIds = emptyList() })
+                val onTouch = { ids: List<String> ->
+                    val only = artworks.find { artwork -> artwork.card.artworkId == ids.singleOrNull() }
+                    if (only != null) openCard(only.card) else touchedIds = ids
+                }
+                StreetMap(user, state.heading, artworks, shown, onTouch, Modifier.fillMaxSize())
+                if (touched.isNotEmpty()) {
+                    // All of it when it is small, because of the card below.
+                    val height = if (shown == null) maxHeight / 2 else maxHeight - 16.dp
+                    TouchedArtworks(
+                        touched,
+                        ::distance,
+                        height,
+                        onOpen = { artwork -> openCard(artwork.card) },
+                        onClose = { touchedIds = emptyList() },
+                    )
+                }
             }
         }
         val foundIds = remember(found) { found.mapTo(HashSet()) { it.artworkId } }
-        val list: @Composable (Modifier) -> Unit = { NearbyList(state, foundIds, photos, onPermission, onRefresh, onLastPhoto, it) }
+        val list: @Composable (Modifier) -> Unit = {
+            if (shown != null) {
+                ArtworkCard(shown, distance(shown), photos.canTakePhotos, onCamera, it)
+            } else {
+                val onOpen = { artwork: ArtworkDto -> openCard(artwork.toCard()) }
+                NearbyList(state, foundIds, photos, onPermission, onRefresh, onLastPhoto, onOpen, it)
+            }
+        }
         val screen = Modifier.fillMaxSize().padding(insets)
         if (isLandscape()) {
             Row(screen) {
@@ -90,16 +132,22 @@ fun MapScreen(
             }
         } else {
             Column(screen) {
-                map(Modifier.weight(2f))
-                list(Modifier.weight(1f))
+                map(Modifier.weight(if (shown == null) 2f else 1f))
+                list(Modifier.weight(if (shown == null) 1f else 2f))
             }
         }
     }
 }
 
-/** Over the map. A touch confirms nothing: only a photo does. */
+/** Over the map, for the artworks almost in the same place: the user chooses one. */
 @Composable
-private fun BoxScope.TouchedArtworks(artworks: List<MapArtwork>, user: PointDto?, maxHeight: Dp, onClose: () -> Unit) = Surface(
+private fun BoxScope.TouchedArtworks(
+    artworks: List<MapArtwork>,
+    distance: (MapArtwork) -> Double?,
+    maxHeight: Dp,
+    onOpen: (MapArtwork) -> Unit,
+    onClose: () -> Unit,
+) = Surface(
     Modifier.align(Alignment.TopCenter).padding(8.dp).fillMaxWidth(),
     shape = MaterialTheme.shapes.medium,
     shadowElevation = 4.dp,
@@ -108,9 +156,7 @@ private fun BoxScope.TouchedArtworks(artworks: List<MapArtwork>, user: PointDto?
         Column(Modifier.weight(1f).heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(start = 12.dp)) {
             artworks.forEachIndexed { index, artwork ->
                 if (index > 0) HorizontalDivider()
-                val state = stringResource(if (artwork.found) R.string.artwork_found else R.string.artwork_to_find)
-                val distance = user?.let { distanceOrHere(distanceM(it, artwork.location)) }
-                ArtworkRow(artwork.card.name, artwork.found, listOfNotNull(state, distance).joinToString())
+                ArtworkRow(artwork.card.name, artwork.found, artworkState(artwork.found, distance(artwork)), onOpen = { onOpen(artwork) })
             }
         }
         IconButton(onClose) { Icon(painterResource(R.drawable.close), stringResource(R.string.close)) }

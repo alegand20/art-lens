@@ -2,6 +2,7 @@ package it.artlens.mobile.nearby
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,11 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
+import it.artlens.mobile.catalog.ArtworkDto
 import it.artlens.mobile.location.CompassStatus
 import it.artlens.mobile.photo.PhotoUiState
 import java.util.Locale
@@ -43,6 +47,7 @@ fun NearbyList(
     onPermission: () -> Unit,
     onRefresh: () -> Unit,
     onLastPhoto: () -> Unit,
+    onOpen: (ArtworkDto) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
@@ -62,7 +67,7 @@ fun NearbyList(
         items(state.artworks.orEmpty(), key = { it.card.artworkId }) {
             Column(Modifier.animateItem()) {
                 HorizontalDivider()
-                ArtworkRow(it.card.name, found = it.card.artworkId in foundIds, whereText(it))
+                ArtworkRow(it.card.name, found = it.card.artworkId in foundIds, whereText(it), onOpen = { onOpen(it.card) })
             }
         }
         state.mapCards?.takeIf { it.totalInRadius > it.cards.size }?.let {
@@ -119,8 +124,9 @@ private fun DirectionHint(status: CompassStatus) {
 
 /** Also for the artworks touched on the map. */
 @Composable
-fun ArtworkRow(name: String, found: Boolean, details: String) =
-    Row(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+fun ArtworkRow(name: String, found: Boolean, details: String, onOpen: () -> Unit) {
+    val open = Modifier.clickable(onClickLabel = stringResource(R.string.history_details), role = Role.Button, onClick = onOpen)
+    Row(open.heightIn(min = 48.dp).padding(vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         ArtworkSign(found, Modifier.size(18.dp))
         // With a large text the details go under the name.
         FlowRow(Modifier.weight(1f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
@@ -128,10 +134,11 @@ fun ArtworkRow(name: String, found: Boolean, details: String) =
             Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
 
 /** The same sign that is on the map. */
 @Composable
-private fun ArtworkSign(found: Boolean, modifier: Modifier) = Image(
+fun ArtworkSign(found: Boolean, modifier: Modifier) = Image(
     painterResource(if (found) R.drawable.artwork_found else R.drawable.artwork_to_find),
     stringResource(if (found) R.string.artwork_found else R.string.artwork_to_find),
     modifier,
