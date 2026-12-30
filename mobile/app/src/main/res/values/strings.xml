@@ -91,6 +91,9 @@
     <string name="map_title">Map</string>
     <string name="map_center">Back to your position</string>
     <string name="map_not_loaded">Map not available. Check the connection.</string>
+    <string name="artwork_found">found</string>
+    <string name="artwork_to_find">to discover</string>
+    <string name="map_only_closest">The map has the closest %1$d artworks out of %2$d.</string>
     <string name="nearby_title">Near you</string>
     <string name="nearby_loading">Loading the artworks near you…</string>
     <string name="nearby_nothing">No known artworks near you. Take a photo anyway: it is searched among other artworks too.</string>

@@ -31,7 +31,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 | Screen | Content |
 |---|---|
-| Map | The streets around the user and, below, "Near you": the known artworks with distance and direction |
+| Map | The streets and the artworks around the user and, below, "Near you": the closest ones with distance and direction |
 | Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account and test tools |
@@ -60,8 +60,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ## How the map works
 
 The streets come from [OpenFreeMap](https://openfreemap.org), with the data of OpenStreetMap, and are drawn by
-[MapLibre](https://github.com/maplibre/maplibre-native) 13.8.1. Both are free and need no key. The artworks are not on
-the map yet.
+[MapLibre](https://github.com/maplibre/maplibre-native) 13.8.1. Both are free and need no key.
 
 | Case | What the app does |
 |---|---|
@@ -72,7 +71,36 @@ the map yet.
 | Position not known | A wide map of Europe. The list says what is missing |
 | Map not loaded after 5 seconds | "Mappa non disponibile". The list still works, and the map appears when the network is back |
 | Phone turned | Map and list side by side |
+| Touch on an artwork, or on its name | Its name, if it is found and how far it is. A touch confirms nothing |
+| Artworks almost in the same place, such as San Pietro in Vincoli and the Mosè | The touch shows all of them |
 
+**Which artworks.** The ones that the edge knows within 2 km (PROVISIONAL), at most the closest 50, and the ones that the
+user has found, also far away. If the edge has more than 50, the end of the list says so. They are asked again after a walk
+of 500 m (PROVISIONAL).
+
+- It is a second `GET /v1/artworks`, after the one of 300 m that the photos need. The two are kept apart: with a wide area
+  the catalogue could be cut at 50 artworks, and then the phone could not recognize a photo alone.
+- The artworks of the map are only in memory, and a photo is never compared with them.
+- The answer has also the vectors of the images, which the map does not need: the contract has no way to leave them out.
+- With the edge off, the map has the artworks of the saved catalogue and the found ones.
+
+**Found or to discover.** A green pin with a tick is an artwork that the user has found, an orange one is still to
+discover. The sign is different too, for who does not tell the colours apart. Red is only for warnings.
+
+| In the history | On the map |
+|---|---|
+| `recognized` and `on_site` | Found |
+| `uncertain` ("Forse è…") | To discover: nobody confirmed it |
+| `image_only`: a book, a screen, the gallery | To discover: the user was not there |
+| Recognized with the fake position | Found only while "Posizione finta" is on, with its red line |
+| Invented by a mock | Found only while the red line says "dati finti" |
+| Removed, or refused with "Non è quest'opera" | To discover |
+
+Being close to an artwork never makes it found. The rule is in `map/MapArtwork.kt`. The map reads the history saved on the
+phone, and asks the cloud for it once for each user, for who signs in on a new phone.
+
+- The names of the map are in the language of the app when OpenStreetMap has them, otherwise in the local one. The styles
+  alone would write "Fountain of Neptune".
 - The app gives its own position to MapLibre, which never reads the one of the phone: the fake position of the tests works
   here too.
 - OpenFreeMap sees which area is on the screen. It never receives photos, account or history. MapLibre keeps the areas
@@ -515,7 +543,9 @@ never logged.
 | `CompassTest` | Direction of the camera in every position, order of the artworks, unreliable sensors | Computer |
 | `NearbyArtworksTest`, `TestPlaceTest` | Side and distance of the artworks, fake positions | Computer |
 | `NearbyStateTest`, `PhotoUiStateTest` | What the first screen says, when photos and downloads are possible | Computer |
-| `UserLayersTest` | Position and direction given to the map | Computer |
+| `UserLayersTest`, `ArtworkLayerTest` | What the map receives, and which artworks a finger touches | Computer |
+| `MapArtworkTest` | Which artworks are on the map and which ones are found | Computer |
+| `MapCatalogTest` | When the artworks of the map are asked, and to which edge | Computer |
 | `ScreensTest` | Which screen is open after "back", after a photo and from the bar | Computer |
 | `TextsTest` | Every text is in both languages, with the same placeholders | Computer |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |

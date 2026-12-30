@@ -1,0 +1,37 @@
+package it.artlens.mobile.map
+
+import it.artlens.mobile.catalog.ArtworkCardDto
+import it.artlens.mobile.catalog.PointDto
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+import org.maplibre.geojson.Point
+
+/** What the map receives about the artworks. */
+class ArtworkLayerTest {
+    private val place = PointDto(lat = 41.8902, lon = 12.4922)
+    private val card = ArtworkCardDto("a", "Colosseo", null, "monument", place, "verified", emptyList(), null, null, 1)
+
+    @Test
+    fun `every artwork has its place, its name and its turn`() {
+        val feature = artworkFeature(order = 3, MapArtwork(card, place, found = true))
+        val point = feature.geometry() as Point
+        assertEquals(listOf(41.8902, 12.4922), listOf(point.latitude(), point.longitude()))
+        assertEquals("a", feature.getStringProperty(ID))
+        assertEquals("Colosseo", feature.getStringProperty(NAME))
+        assertEquals(3, feature.getNumberProperty(ORDER).toInt())
+    }
+
+    @Test
+    fun `a found artwork has another sign`() {
+        val signs = listOf(true, false).map { artworkFeature(0, MapArtwork(card, place, it)).getStringProperty(SIGN) }
+        assertNotEquals(signs[0], signs[1])
+    }
+
+    @Test
+    fun `a finger touches all the signs that it covers, the closest first`() {
+        val signs = listOf("far" to (130f to 100f), "second" to (112f to 100f), "first" to (100f to 95f), "edge" to (100f to 124f))
+        assertEquals(listOf("first", "second", "edge"), within(24f, 100f to 100f, signs))
+        assertEquals(emptyList<String>(), within(24f, 300f to 300f, signs))
+    }
+}

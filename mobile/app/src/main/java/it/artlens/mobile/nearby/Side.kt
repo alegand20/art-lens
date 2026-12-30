@@ -27,4 +27,4 @@ fun List<ArtworkDto>.around(center: PointDto, heading: Heading?): List<NearbyArt
 }
 
 /** So close that the error of the position is bigger than the distance. */
-private const val ON_THE_SPOT_M = 10.0
+internal const val ON_THE_SPOT_M = 10.0

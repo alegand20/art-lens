@@ -90,6 +90,9 @@
     <string name="map_title">Mappa</string>
     <string name="map_center">Torna alla tua posizione</string>
     <string name="map_not_loaded">Mappa non disponibile. Controlla la connessione.</string>
+    <string name="artwork_found">trovata</string>
+    <string name="artwork_to_find">da scoprire</string>
+    <string name="map_only_closest">Sulla mappa ci sono le %1$d opere più vicine, su %2$d.</string>
     <string name="nearby_title">Vicino a te</string>
     <string name="nearby_loading">Carico le opere vicine…</string>
     <string name="nearby_nothing">Nessuna opera conosciuta vicino a te. Fai lo stesso una foto: la cerco anche tra altre opere.</string>

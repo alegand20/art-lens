@@ -75,7 +75,8 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
 
     Surface(Modifier.fillMaxSize()) {
         Column {
-            val warnings = testWarnings(nearby)
+            val mockData = nearby.catalog?.isMock == true || nearby.mapCards?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
+            val warnings = testWarnings(nearby, mockData)
             val hasBar = screen != Screen.CAMERA
             if (warnings.isNotEmpty()) TestWarnings(warnings)
             StatusBarSymbols(white = warnings.isNotEmpty() || !hasBar)
@@ -87,6 +88,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                     Screen.MAP -> MapScreen(
                         nearby,
                         photos,
+                        mockData,
                         onPermission = viewModel::startFollowing,
                         onRefresh = viewModel.nearby::refreshCatalog,
                         onLastPhoto = { open(Screen.RESULT) },
@@ -155,13 +157,13 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
 
 /** Invented positions, data and accounts must be recognizable on every screen, also during the demo. */
 @Composable
-private fun testWarnings(nearby: NearbyState): List<String> = buildList {
+private fun testWarnings(nearby: NearbyState, mockData: Boolean): List<String> = buildList {
     if (nearby.testPlace != null) {
         add(stringResource(R.string.warning_fake_position))
     } else if (nearby.area?.simulated == true) {
         add(stringResource(R.string.warning_simulated_position))
     }
-    if (nearby.catalog?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud) add(stringResource(R.string.warning_mock_data))
+    if (mockData) add(stringResource(R.string.warning_mock_data))
     if (BuildConfig.SIMULATED_ACCOUNTS) add(stringResource(R.string.warning_simulated_accounts))
 }
 

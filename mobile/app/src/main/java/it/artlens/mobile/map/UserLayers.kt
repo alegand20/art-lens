@@ -1,25 +1,21 @@
 package it.artlens.mobile.map
 
+import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
 import com.google.gson.JsonObject
+import it.artlens.mobile.R
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.Heading
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
-import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.Property.ICON_ROTATION_ALIGNMENT_MAP
-import org.maplibre.android.style.layers.PropertyFactory.circleColor
-import org.maplibre.android.style.layers.PropertyFactory.circleRadius
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
@@ -31,9 +27,10 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
-/** The blue dot of the user, over the cone of the camera. Empty until [showUser]. */
-fun Style.addUserLayers() {
+/** The blue dot of the user, over the cone of the camera. The cone is under the [artworks]. Empty until [showUser]. */
+fun Style.addUserLayers(context: Context, artworks: () -> Unit) {
     addImage(CONE, coneBitmap())
+    addImage(DOT, context.getDrawable(R.drawable.user_position)!!)
     addSource(GeoJsonSource(USER))
     addLayer(
         SymbolLayer("$USER-cone", USER)
@@ -47,10 +44,9 @@ fun Style.addUserLayers() {
             )
             .withFilter(has(HEADING)),
     )
-    addLayer(
-        CircleLayer("$USER-dot", USER)
-            .withProperties(circleRadius(7f), circleColor(BLUE), circleStrokeWidth(3f), circleStrokeColor(Color.WHITE)),
-    )
+    artworks()
+    // Not a circle layer: the names of the artworks would be written over it.
+    addLayer(SymbolLayer("$USER-dot", USER).withProperties(iconImage(DOT), iconAllowOverlap(true)))
 }
 
 fun Style.showUser(point: PointDto?, heading: Heading?) {
@@ -80,6 +76,7 @@ private fun coneBitmap(): Bitmap {
 internal const val HEADING = "heading"
 private const val USER = "user"
 private const val CONE = "cone"
+private const val DOT = "dot"
 
 /** The same in both themes. */
 private const val BLUE = 0xFF2F80DC.toInt()

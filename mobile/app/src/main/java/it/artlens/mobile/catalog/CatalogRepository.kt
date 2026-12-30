@@ -28,9 +28,11 @@ class LocalCatalog(
 ) {
     val isComparable: Boolean get() = embeddingVersion == ImageEmbedder.VERSION
 
-    /** The nodes of the mocks have this name. The real ones never do. */
-    val isMock: Boolean get() = nodeId.startsWith("mock")
+    val isMock: Boolean get() = isMockNode(nodeId)
 }
+
+/** The nodes of the mocks have this name. The real ones never do. */
+fun isMockNode(nodeId: String): Boolean = nodeId.startsWith("mock")
 
 /** The edge is the source, the database is a copy of the last downloaded area. */
 class CatalogRepository(private val dao: CatalogDao, private val edge: (EdgeNode) -> EdgeApi) {
@@ -50,22 +52,31 @@ class CatalogRepository(private val dao: CatalogDao, private val edge: (EdgeNode
         radiusM: Int,
         onFailure: (EdgeNode, ApiException) -> Unit = { _, _ -> },
     ): LocalCatalog {
-        var problem: ApiException? = null
-        for (node in nodes) {
-            val rows = try {
-                edge(node).nearbyArtworks(position, radiusM).toRows(downloadedAt = Instant.now())
-            } catch (e: ApiException) {
-                onFailure(node, e)
-                // The other nodes would refuse the same user.
-                if (e is ApiException.NoToken || e is ApiException.Unauthorized) throw e
-                problem = problem ?: e
-                continue
-            }
-            dao.replace(rows)
-            return rows.toLocalCatalog()
-        }
-        throw problem ?: ApiException.NoNode()
+        val rows = nodes.firstAnswer(onFailure) { edge(it).nearbyArtworks(position, radiusM).toRows(downloadedAt = Instant.now()) }
+        dao.replace(rows)
+        return rows.toLocalCatalog()
     }
+}
+
+/**
+ * What the first node that gives a good answer says.
+ *
+ * @param onFailure called for every node that does not give one.
+ * @throws ApiException when all the nodes fail: the problem of the first one.
+ */
+suspend fun <T> List<EdgeNode>.firstAnswer(onFailure: (EdgeNode, ApiException) -> Unit, ask: suspend (EdgeNode) -> T): T {
+    var problem: ApiException? = null
+    for (node in this) {
+        try {
+            return ask(node)
+        } catch (e: ApiException) {
+            onFailure(node, e)
+            // The other nodes would refuse the same user.
+            if (e is ApiException.NoToken || e is ApiException.Unauthorized) throw e
+            problem = problem ?: e
+        }
+    }
+    throw problem ?: ApiException.NoNode()
 }
 
 /** Checks the vectors before anything is saved. Vectors of another model are not saved: they cannot be compared. */

@@ -75,6 +75,8 @@ data class NearbyState(
     val heading: Heading? = null,
     /** Saved artworks around the user, the ones in front of the camera first. Null when the position is not usable. */
     val artworks: List<NearbyArtwork>? = null,
+    /** For the map only. Null until the first download. */
+    val mapCards: MapCards? = null,
     /** Why the last download failed. It stays until one works, not to appear and disappear at every automatic attempt. */
     val problem: ApiException? = null,
 ) {
@@ -109,7 +111,9 @@ class NearbyCatalog(
     private val compass = CompassTracker(AndroidCompassSource(application), ::now)
     // The name is the one of the first test screen: a new one would lose the choices already made.
     private val settings = application.getSharedPreferences("test_screen", Context.MODE_PRIVATE)
+    private val mapCatalog = MapCatalog(::edge, ::now)
     private var following: Job? = null
+    private var mapDownload: Job? = null
 
     /** Only in memory: the position of the user is never saved. */
     private var downloadedFrom: PointDto? = null
@@ -133,6 +137,7 @@ class NearbyCatalog(
             launch { compass.run() }
             while (isActive) {
                 updatePosition()
+                updateMap()
                 delay(1.seconds)
             }
         }
@@ -167,7 +172,9 @@ class NearbyCatalog(
         // The catalogue must come from the new edge.
         downloadedFrom = null
         nextAutomaticDownload = Duration.ZERO
-        _state.update { it.copy(manualEdge = url, nodes = null, problem = null) }
+        mapDownload?.cancel()
+        mapCatalog.forget()
+        _state.update { it.copy(manualEdge = url, nodes = null, mapCards = null, problem = null) }
         updatePosition()
     }
 
@@ -179,6 +186,7 @@ class NearbyCatalog(
     /** Another user may have access where the previous one did not. */
     fun userChanged() {
         nextAutomaticDownload = Duration.ZERO
+        mapCatalog.forget()
         _state.update { it.copy(problem = null) }
     }
 
@@ -195,6 +203,19 @@ class NearbyCatalog(
         if (now() >= nextAutomaticDownload) download(area)
     }
 
+    /** After the artworks around the user, which the photos need, and only from edges that have just answered. */
+    private fun updateMap() {
+        val state = _state.value
+        val area = state.area ?: return
+        val ready = downloadedFrom != null && state.problem == null && state.canChangeCatalog(analyzing = !canDownload())
+        if (!ready || mapDownload?.isActive == true || !mapCatalog.isNeeded(area.center)) return
+        mapDownload = scope.launch {
+            val cards = mapCatalog.download(nodesFor(area), area, ::nodeFailed) ?: return@launch
+            Log.i(TAG, "map artworks=${cards.cards.size} total_in_radius=${cards.totalInRadius} simulated_position=${area.simulated}")
+            _state.update { it.copy(mapCards = cards) }
+        }
+    }
+
     /** Where a photo taken now is, null when it is not known. */
     suspend fun areaForShot(): SearchArea? = _state.value.testPlace?.area ?: tracker.areaForShot()
 
@@ -207,6 +228,7 @@ class NearbyCatalog(
 
     /** Asked by the user, only with a position. */
     fun refreshCatalog() {
+        mapCatalog.forget()
         _state.value.area?.let { download(it, newNodes = true) }
     }
 

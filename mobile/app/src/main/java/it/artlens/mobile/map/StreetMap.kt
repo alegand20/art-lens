@@ -23,7 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -60,10 +62,23 @@ import org.maplibre.android.maps.Style
  *
  * @param user null when the position is not known.
  * @param heading direction of the camera, null when it is not reliable.
+ * @param onTouch the touched artworks, none when the touch is on something else.
  */
 @Composable
-fun StreetMap(user: PointDto?, heading: Heading?, modifier: Modifier = Modifier) {
+fun StreetMap(
+    user: PointDto?,
+    heading: Heading?,
+    artworks: List<MapArtwork>,
+    onTouch: (artworkIds: List<String>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val fontScale = LocalDensity.current.fontScale
+    val language = LocalConfiguration.current.locales[0].language
+    val density = LocalDensity.current.density
+    val currentArtworks by rememberUpdatedState(artworks)
+    val currentOnTouch by rememberUpdatedState(onTouch)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -75,7 +90,8 @@ fun StreetMap(user: PointDto?, heading: Heading?, modifier: Modifier = Modifier)
         // The old style cannot be used while another one is loading.
         style = null
         map?.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) {
-            it.addUserLayers()
+            it.useLanguage(language)
+            it.addUserLayers(context, artworks = { it.addArtworkLayer(context, dark, fontScale) })
             failed = false
             style = it
         }
@@ -84,6 +100,7 @@ fun StreetMap(user: PointDto?, heading: Heading?, modifier: Modifier = Modifier)
         failed = style == null
     }
     LaunchedEffect(style, user, heading) { style?.showUser(user, heading) }
+    LaunchedEffect(style, artworks) { style?.showArtworks(artworks) }
     LaunchedEffect(map, user, following) {
         if (user == null || !following) return@LaunchedEffect
         val onUser = CameraUpdateFactory.newLatLngZoom(LatLng(user.lat, user.lon), USER_ZOOM)
@@ -97,6 +114,10 @@ fun StreetMap(user: PointDto?, heading: Heading?, modifier: Modifier = Modifier)
         MapLibreView(
             onReady = {
                 it.addOnCameraMoveStartedListener { reason -> if (reason == REASON_API_GESTURE) following = false }
+                it.addOnMapClickListener { finger ->
+                    currentOnTouch(it.artworksAt(finger, currentArtworks, density))
+                    true
+                }
                 map = it
             },
             onFailure = { failed = true },

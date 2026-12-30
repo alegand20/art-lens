@@ -35,6 +35,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val history = appHistory(application)
     private val exchange = MutableStateFlow(HistoryUiState())
     private var refreshing: Job? = null
+    private var refreshedUser: String? = null
 
     /** It follows the user: after a sign-out nobody sees the entries of the previous one. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,6 +44,11 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         .combine(exchange) { items, exchange -> exchange.copy(items = items) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), HistoryUiState())
 
+    /** For who only reads the history of this phone, such as the map: a new phone has nothing until the cloud answers once. */
+    fun refreshFirstTime() {
+        if (accounts.user.value?.id != refreshedUser) refresh()
+    }
+
     fun refresh() {
         val user = accounts.user.value ?: return
         refreshing?.cancel()
@@ -50,6 +56,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             exchange.update { it.copy(refreshing = true, refreshes = it.refreshes + 1) }
             val done = try {
                 history.refresh(user.id)
+                refreshedUser = user.id
                 true
             } catch (e: ApiException) {
                 Log.w(TAG, "history not updated: ${e.message}")

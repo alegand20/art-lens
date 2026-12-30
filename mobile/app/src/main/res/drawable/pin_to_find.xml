@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artwork still to discover, on the map: the point is on its place. Same colours as in the lists, in both themes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="36dp"
+    android:viewportWidth="28"
+    android:viewportHeight="36">
+    <path android:fillColor="#FFFFFF" android:pathData="M14,36L5.5,23.2A12.5,12.5 0 1,1 22.5,23.2Z" />
+    <path android:fillColor="#E8710A" android:pathData="M14,32.4L7,21.8A10.5,10.5 0 1,1 21,21.8Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M14,14m-3.5,0a3.5,3.5 0 1,1 7,0a3.5,3.5 0 1,1 -7,0" />
+</vector>
