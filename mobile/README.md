@@ -634,9 +634,10 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 | Photo of the Pantheon while near the Colosseo | Emulator | Not recognized, best similarity 0.28 |
 | Camera not allowed, then allowed; "Esci" and new login | Emulator | The app explains and goes on |
 | Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
+| Radar without network, tried by hand | Oppo A72 | It works |
 | Map moved for some seconds by commands of `adb`, debug version | Oppo A72 | 247 frames, 3.6% late, 95% within 14 ms. About 300 MB of memory |
 
-Still to try: the radar on the Oppo, compass and position outdoors, near a real monument.
+Still to try: compass and position outdoors, near a real monument.
 
 ## Repeat the benchmark
 
