@@ -1,0 +1,226 @@
+{
+  "itineraries": [
+    {
+      "itinerary_id": "900c56aa-accb-4a69-9294-c2377d490138",
+      "title": "Chiese romaniche",
+      "area_name": "Roma",
+      "stops": [
+        {
+          "stop_id": "wd:Q385910",
+          "name": "Basilica di San Clemente al Laterano",
+          "location": {
+            "lat": 41.889295,
+            "lon": 12.4975629
+          },
+          "artwork_ids": [
+            "wd:Q385910"
+          ]
+        },
+        {
+          "stop_id": "wd:Q609293",
+          "name": "Basilica di Santa Maria in Cosmedin",
+          "location": {
+            "lat": 41.888123,
+            "lon": 12.481567
+          },
+          "artwork_ids": [
+            "wd:Q609293"
+          ]
+        },
+        {
+          "stop_id": "wd:Q1729714",
+          "name": "Basilica di San Saba",
+          "location": {
+            "lat": 41.8786389,
+            "lon": 12.4855417
+          },
+          "artwork_ids": [
+            "wd:Q1729714"
+          ]
+        }
+      ]
+    },
+    {
+      "itinerary_id": "a75826d3-83d7-4aa2-b473-a9b4f2396023",
+      "title": "I luoghi di Caravaggio",
+      "area_name": "Roma",
+      "stops": [
+        {
+          "stop_id": "wd:Q638283",
+          "name": "Chiesa di San Luigi dei Francesi",
+          "location": {
+            "lat": 41.8995833,
+            "lon": 12.4746667
+          },
+          "artwork_ids": [
+            "wd:Q969377",
+            "wd:Q2338417"
+          ]
+        },
+        {
+          "stop_id": "wd:Q1424095",
+          "name": "Basilica di Sant'Agostino in Campo Marzio",
+          "location": {
+            "lat": 41.9008019,
+            "lon": 12.4742599
+          },
+          "artwork_ids": [
+            "wd:Q2713203"
+          ]
+        },
+        {
+          "stop_id": "wd:Q841506",
+          "name": "Galleria Borghese",
+          "location": {
+            "lat": 41.91421,
+            "lon": 12.492144
+          },
+          "artwork_ids": [
+            "wd:Q2610936"
+          ]
+        }
+      ]
+    },
+    {
+      "itinerary_id": "63227fde-c11b-4fb9-977c-7548602678f4",
+      "title": "Roma antica",
+      "area_name": "Roma",
+      "stops": [
+        {
+          "stop_id": "wd:Q10285",
+          "name": "Colosseo",
+          "location": {
+            "lat": 41.8902778,
+            "lon": 12.4922222
+          },
+          "artwork_ids": [
+            "wd:Q10285"
+          ]
+        },
+        {
+          "stop_id": "wd:Q5786",
+          "name": "Arco di Costantino",
+          "location": {
+            "lat": 41.889828,
+            "lon": 12.490605
+          },
+          "artwork_ids": [
+            "wd:Q5786"
+          ]
+        },
+        {
+          "stop_id": "wd:Q192784",
+          "name": "Colonna Traiana",
+          "location": {
+            "lat": 41.8958333,
+            "lon": 12.4841667
+          },
+          "artwork_ids": [
+            "wd:Q192784"
+          ]
+        },
+        {
+          "stop_id": "wd:Q99309",
+          "name": "Pantheon",
+          "location": {
+            "lat": 41.8986111,
+            "lon": 12.4769444
+          },
+          "artwork_ids": [
+            "wd:Q99309"
+          ]
+        },
+        {
+          "stop_id": "wd:Q725404",
+          "name": "Piramide Cestia",
+          "location": {
+            "lat": 41.8763889,
+            "lon": 12.4808333
+          },
+          "artwork_ids": [
+            "wd:Q725404"
+          ]
+        }
+      ]
+    }
+  ],
+  "works": {
+    "wd:Q385910": {
+      "name": "Basilica di San Clemente al Laterano",
+      "type": "building",
+      "description": "The upper church of San Clemente in Rome stands above an earlier basilica and Roman buildings.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Basilica_di_San_Clemente_al_Laterano",
+      "files": [
+        "Basilica di San Clemente al Laterano - esterno.jpg",
+        "Rom, Basilika San Clemente, Außenfassade.jpg",
+        "Basilica di San Clemente in Laterano 01.JPG"
+      ]
+    },
+    "wd:Q609293": {
+      "name": "Basilica di Santa Maria in Cosmedin",
+      "type": "building",
+      "description": "A medieval church in Rome with a Romanesque bell tower and a portico facing the Forum Boarium.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Basilica_di_Santa_Maria_in_Cosmedin",
+      "files": [
+        "Roma, basilica di Santa Maria in Cosmedin - Facciata.jpg",
+        "Basilica di Santa Maria in Cosmedin Roma 2012.jpg",
+        "Roma-Santa Maria in Cosmedin.jpg"
+      ]
+    },
+    "wd:Q1729714": {
+      "name": "Basilica di San Saba",
+      "type": "building",
+      "description": "A medieval basilica on the Little Aventine in Rome, named after Saint Sabbas.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Basilica_di_San_Saba",
+      "files": [
+        "RomaSanSabaFacciata.JPG",
+        "San Saba 02.JPG",
+        "Roma chiesa san saba.jpg"
+      ]
+    },
+    "wd:Q969377": {
+      "name": "Vocazione di san Matteo",
+      "type": "painting",
+      "description": "Caravaggio uses a beam of light to draw attention to Christ calling Matthew in the Contarelli Chapel in Rome.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Vocazione_di_san_Matteo",
+      "files": [
+        "Caravaggio — The Calling of Saint Matthew.jpg",
+        "Roma - San Luigi dei Francesi 8276.jpg",
+        "The Calling of Saint Matthew-Caravaggo (1599-1600).jpg"
+      ]
+    },
+    "wd:Q2338417": {
+      "name": "Martirio di san Matteo",
+      "type": "painting",
+      "description": "A painting by Caravaggio in the Contarelli Chapel in Rome showing the attack on Saint Matthew.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Martirio_di_san_Matteo",
+      "files": [
+        "Caravaggio — The Martyrdom of Saint Matthew.jpg",
+        "Caravaggio - Martirio di San Matteo.jpg",
+        "Le Caravage - Martyr de St Mathieu.jpg"
+      ]
+    },
+    "wd:Q2713203": {
+      "name": "Madonna dei Pellegrini",
+      "type": "painting",
+      "description": "Caravaggio depicts two barefoot pilgrims kneeling before the Virgin and Child in this painting in Sant'Agostino in Rome.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Madonna_dei_Pellegrini",
+      "files": [
+        "Caravaggio — Madonna di Loreto.jpg",
+        "Madonna dei Pellegrini (Sant'Agostino in Campo Marzio) September 2015-1.jpg",
+        "Madonna di Loreto-Caravaggio (c.1604-6).jpg"
+      ]
+    },
+    "wd:Q2610936": {
+      "name": "Fanciullo con canestro di frutta",
+      "type": "painting",
+      "description": "An early painting by Caravaggio in the Galleria Borghese in Rome, showing a young man holding a basket of fruit.",
+      "wikipedia": "https://it.wikipedia.org/wiki/Fanciullo_con_canestro_di_frutta",
+      "files": [
+        "Boy with a Basket of Fruit-Caravaggio (1593).jpg",
+        "Youth with a basket of fruit, by Caravaggio, c. 1593-1595, oil on canvas - Galleria Borghese - Rome, Italy - DSC04895.jpg",
+        "Boy with a Basket of Fruit by Caravaggio.jpg"
+      ]
+    }
+  }
+}

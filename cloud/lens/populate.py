@@ -9,8 +9,11 @@ from pathlib import Path
 
 import requests
 
-from . import jobs, sources
+from . import itineraries, jobs, sources
 from .core import Problem, catalog, covers, duplicate, publish, snapshot, validate
+
+MANIFEST = json.loads(Path(__file__).with_name("itineraries.json").read_text())
+REVIEWED = MANIFEST["works"]
 
 # Conservative selection for the demo. Avoid populating replicas with cities,
 # transport stops or people returned by the geographic search.
@@ -133,13 +136,21 @@ def pictures(data):
     return names
 
 
-def extra_views(data, existing, used):
+def extra_views(data, existing, used, *, reviewed=None):
     """Consider multiple editions of the same Wikidata item. Never reuse the query photo."""
     originals = {sources.filename(r).casefold() for r in existing}
-    names = [name for name in pictures(data) if name.casefold() not in originals]
+    names = [
+        name
+        for name in (reviewed or pictures(data))
+        if name.casefold() not in originals
+    ]
     if not names:
         return
-    for ref, web, raw in sources.references(data, names=names):
+    views = sources.references(data, names=names)
+    if reviewed:
+        available = {sources.filename(v[0]): v for v in views}
+        views = (available[name] for name in names if name in available)
+    for ref, web, raw in views:
         original = sources.filename(ref).casefold()
         if ref["sha256"] in used or original in originals:
             continue
@@ -170,19 +181,27 @@ def make_card(node, qid, kind):
 
 
 def top_up(store, item, cat):
-    data = sources.entity(item["artwork_id"][3:])
-    if "wd:" + data["id"] != item["artwork_id"]:
+    if item["verification_status"] != "verified" or len(item["references"]) >= 3:
         return False
+    reviewed = REVIEWED.get(item["artwork_id"], {}).get("files")
+    data = {}
+    if not reviewed:
+        data = sources.entity(item["artwork_id"][3:])
+        if "wd:" + data["id"] != item["artwork_id"]:
+            return False
     used = {r["sha256"] for a in cat["items"].values() for r in a["references"]}
     refs = list(item["references"])
-    for ref, _, raw in extra_views(data, refs, used):
+    image = item["image"]
+    for ref, web, raw in extra_views(data, refs, used, reviewed=reviewed):
+        if not image and web:
+            image = validate("WebImage", web)
         store.upload(ref["image_id"], raw)
         refs.append(ref)
         if len(refs) >= 3:
             break
     if refs == item["references"]:
         return False
-    result = publish(store, [dict(item, references=refs)], enrich=True)
+    result = publish(store, [dict(item, references=refs, image=image)], enrich=True)
     return result["items"][item["artwork_id"]]["references"] == refs
 
 
@@ -193,6 +212,7 @@ def populate(store, minimum, *, export=None, attempts=40):
     report = {}
     checked = set()
     searched = set()
+    ids = itineraries.installed(store)
     for node in catalog(store)["nodes"]:
         if not node["enabled"]:
             continue
@@ -200,13 +220,9 @@ def populate(store, minimum, *, export=None, attempts=40):
         cat = catalog(store)
         initial = len(snapshot(cat, key))
         enriched = []
-        for item in snapshot(cat, key):
+        for item in jobs.candidates(cat, node, ids):
             artwork_id = item["artwork_id"]
-            if (
-                not artwork_id.startswith("wd:")
-                or len(item["references"]) >= 3
-                or artwork_id in checked
-            ):
+            if artwork_id in checked:
                 continue
             if len(checked) >= attempts:
                 break

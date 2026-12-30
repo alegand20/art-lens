@@ -8,12 +8,21 @@ from contextlib import closing
 from pathlib import Path
 
 from .api import create
-from .core import BASE, CATALOG, Memory, catalog, publish, seed
+from .core import (
+    BASE,
+    CATALOG,
+    ITINERARIES,
+    Memory,
+    catalog,
+    empty_catalog,
+    publish,
+    seed,
+)
 from .seed import ROME, ROOT
 
 
 class LocalCatalog(Memory):
-    """Share only the manifest and reference JPEGs with the local population CLI."""
+    """Share catalogue, itineraries and JPEGs with local preparation commands."""
 
     def __init__(self, path):
         super().__init__()
@@ -24,19 +33,26 @@ class LocalCatalog(Memory):
             )
 
     def get(self, key):
-        if key != CATALOG:
+        if key not in (CATALOG, ITINERARIES):
             return super().get(key)
         with closing(sqlite3.connect(self.path)) as db:
             row = db.execute("SELECT data FROM cache WHERE key=?", (key,)).fetchone()
             return json.loads(row[0]) if row else None
 
-    def atomic(self, key, fn):
-        if key != CATALOG:
-            return super().atomic(key, fn)
+    def atomic(self, key, fn, *, read_catalog=False):
+        if key not in (CATALOG, ITINERARIES):
+            return super().atomic(key, fn, read_catalog=read_catalog)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT data FROM cache WHERE key=?", (key,)).fetchone()
-            data, result = fn(json.loads(row[0]) if row else None)
+            old = json.loads(row[0]) if row else None
+            if read_catalog:
+                cat = db.execute(
+                    "SELECT data FROM cache WHERE key=?", (CATALOG,)
+                ).fetchone()
+                data, result = fn(old, json.loads(cat[0]) if cat else empty_catalog())
+            else:
+                data, result = fn(old)
             if data is not None:
                 db.execute(
                     "INSERT OR REPLACE INTO cache VALUES (?,?)", (key, json.dumps(data))

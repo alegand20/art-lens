@@ -123,3 +123,42 @@ def test_emulated_geolocation_update():
     assert sync["catalog_version"] == 1 and sync["artworks"][0]["revision"] == 2
     publish(db, [dict(art, location={"lat": 1, "lon": 1})], locate=True)
     assert catalog(db) == updated
+
+
+def test_itineraries_across_local_instances():
+    if os.getenv("FIRESTORE_EMULATOR_HOST") != "127.0.0.1:18373":
+        pytest.skip("local emulator not requested")
+    from test_itineraries import NODE, PAINTINGS, WORK, pull
+
+    from lens import itineraries, itinerary_seed
+    from lens.core import ITINERARIES, publish
+
+    with patch("google.cloud.storage.Client"):
+        db = Firestore("demo-art-lens", "fake-bucket")
+        replica = Firestore("demo-art-lens", "fake-bucket")
+    db.put(ITINERARIES, None)
+    db.put("system/catalog", None)
+    seed(db, ROOT, selection=ROME)
+    register(db, "rome", NODE)
+    register(db, "rome-mac", NODE)
+    itinerary_seed.prepare(db)
+    api = client(replica, None)
+    first = pull(api)
+    assert len(first["itineraries"]) == 3
+    assert pull(api, first["itineraries_version"])["unchanged"]
+    item = catalog(db)["items"][WORK]
+    publish(db, [dict(item, name="Correction")], admin=True)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(
+            pool.map(
+                lambda instance: itineraries.sync(instance, "rome", 1), [db, replica]
+            )
+        )
+    assert results[0] == results[1]
+    assert results[0]["itineraries_version"] == 2
+    assert itineraries.sync(db, "rome-mac", None)["itineraries_version"] == 1
+    assert itineraries.detail(replica, PAINTINGS)["revision"] == 2
+    body = fixture("history_entry_itinerary")
+    expect(api.put(H + "/" + RID, headers=U, json=body), 204)
+    assert db.get("users/alice/history/" + RID)["itinerary_id"] == body["itinerary_id"]
+    db.put(ITINERARIES, None)
