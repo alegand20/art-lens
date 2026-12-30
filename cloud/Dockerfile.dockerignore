@@ -1,0 +1,13 @@
+**
+!contracts/
+!contracts/openapi.yaml
+!cloud/
+!cloud/requirements.txt
+!cloud/lens/
+!cloud/lens/*.py
+cloud/lens/demo.py
+cloud/lens/seed.py
+cloud/lens/bootstrap.py
+cloud/lens/smoke.py
+cloud/lens/metrics.py
+cloud/lens/benchmark.py
