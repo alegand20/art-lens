@@ -93,6 +93,7 @@
     <string name="radar_offline">Sei senza rete: uso le opere salvate</string>
     <string name="radar_no_map">Mappa non disponibile</string>
     <string name="radar_north">N</string>
+    <string name="map_description">Mappa delle opere vicino a te</string>
     <string name="radar_description">Radar delle opere vicino a te</string>
     <string name="artwork_found">trovata</string>
     <string name="artwork_to_find">da scoprire</string>

@@ -94,6 +94,7 @@
     <string name="radar_offline">No network: these are the saved artworks</string>
     <string name="radar_no_map">Map not available</string>
     <string name="radar_north">N</string>
+    <string name="map_description">Map of the artworks near you</string>
     <string name="radar_description">Radar of the artworks near you</string>
     <string name="artwork_found">found</string>
     <string name="artwork_to_find">to discover</string>

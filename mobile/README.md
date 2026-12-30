@@ -31,9 +31,9 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 | Screen | Content |
 |---|---|
-| Map | The streets and the artworks around the user and, below, "Near you": the closest ones with distance and direction |
+| Map | The streets and the artworks around the user, or a radar without network. Below, "Vicino a te": the closest ones with distance and direction |
 | Artwork | Opened from the map or from the list: image, description and sources of one artwork, with "Fotografala" and "Indicazioni" |
-| Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
+| Take photo | Camera, "Dal vivo" switch and one photo of the gallery, then who is searching, then the result |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account, sources and licences, test tools |
 | Sources and licences | Who made the map, the models, the data of the artworks and the libraries, with the texts of the licences |
@@ -51,7 +51,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
   after a photo, until the app is closed.
 - The text follows the size chosen in the phone settings. Only the red line, the credits of the map, the filters of the
   history and the name of the "Dal vivo" switch grow at most 1.2 times (`CompactText.kt`): with a larger text they would
-  be cut.
+  be cut. The buttons and the names in the bar get smaller only when they do not fit.
 - In the camera the words about "Dal vivo" are next to the switch: under the preview they made it smaller.
 - The texts are in Italian when the phone is in Italian, otherwise in English. This file uses the Italian ones. The
   descriptions of the artworks are in English. The theme is light or dark, as in the phone settings.
@@ -197,7 +197,7 @@ A cloud on `localhost` or on a private Tailscale network (`.ts.net`) is always s
 ## Try the app with the real edge
 
 The node runs on this computer with Docker, together with the mock cloud of the edge: no credits are spent. The guide of
-the edge, `edge/README.md`, is on the branch `edge` until it is merged.
+the edge is `edge/README.md`, on the branch `main`.
 
 1. In `edge/.env` set `AUTH_MODE=firebase`, `FIREBASE_PROJECT_ID` with the `project_id` of `google-services.json` and
    `NODE_BASE_URL=http://localhost:8000/`. Then start the node as its guide says.
@@ -317,8 +317,8 @@ photos), with 61 it falls to 0.69. This is why only a strong blur is reported.
 ## How a photo is searched
 
 The phone tries first. The photo is sent, without asking unless it is bad, only if the phone is not sure, cannot
-compare or has an incomplete list. Phone and edge
-never search at the same time: the phone usually needs less than a second, so little time would be saved.
+compare or has an incomplete list. Phone and edge never search at the same time: the phone usually needs less than a
+second, so little time would be saved.
 
 1. The photo becomes an upright JPEG, longest side 1920 pixels, at most 5 MB. It is written again from the pixels, so the
    position and the other hidden data of a gallery photo are removed.
@@ -399,7 +399,8 @@ The entries are grouped by day, from the most recent, in the time zone of the ph
 | "In forse" | Not `recognized`: "Forse è…" and "Non confermata" |
 
 Each entry shows a small image, type, time and who found the artwork. A touch shows the large image, the description,
-the sources, "Vedi sulla mappa" and "Togli". Author and license are under the large image: in the small one they could not be read.
+the sources, "Vedi sulla mappa" and "Togli". Author and license are under the large image: in the small one they could
+not be read.
 
 | Case | What the app does |
 |---|---|
@@ -454,8 +455,7 @@ keeps the accounts. The app never saves the password and stays signed in until "
 | Account disabled or deleted | Back to the login when the token is renewed, within one hour |
 | "Esci" during a search | The search is closed and the photos are forgotten, so the next user does not see them |
 
-Login and history are in English and Italian and follow the language of the phone. The other screens are still only in
-Italian. Tokens and passwords are never logged by the app. The Firebase library writes the email of the user in logcat,
+Tokens and passwords are never logged by the app. The Firebase library writes the email of the user in logcat,
 which on the phone is readable only by the system and through USB debugging.
 
 The edge accepts these accounts with `AUTH_MODE=firebase`. With `AUTH_MODE=test` it refuses them.
@@ -496,12 +496,13 @@ The position only selects the artworks to compare. It never proves which artwork
 The app cannot detect a photo of a photo: the user declares it with the switch, which is on every time the camera opens.
 
 The position comes from the Google location services, only while the app is open. It is kept in memory, never saved
-nor logged. The edge receives it to find the nearby artworks, the cloud only rounded to about 100 m to choose the edge.
+nor logged. The edge receives it to find the nearby artworks, the cloud to choose the edge, only rounded to about 100 m,
+and to search a photo. Who sends the map sees which area is on the screen.
 
 ### Compass
 
-The app reads the direction of the **back camera** when the user presses the button. It is a hint: it orders the artworks,
-it never confirms nor excludes one, and the thresholds do not change.
+The app reads the direction of the **back camera** while it is open, and keeps for a photo the one of the shot. It is a
+hint: it orders the artworks, it never confirms nor excludes one, and the thresholds do not change.
 
 | Step | What the app does |
 |---|---|
@@ -618,6 +619,25 @@ never logged.
 `ReferenceCrossCheckTest` and `MethodBenchmarkTest` need the reference photos, 40 files from Wikimedia Commons that are
 not in Git: `python3 tools/download_references.py`.
 
+### Tried on the screens
+
+Final screens, 30 December 2026, with the mocks and a fake position. The emulator had the screen and the text size (1.6) of
+the Oppo, unless written otherwise. The answers of the mocks are invented: these are tests of the app, not of the accuracy.
+
+| What | Where | Result |
+|---|---|---|
+| The main screens in English and light, in Italian and dark, both with the largest text (2.0), and with the phone turned | Emulator | No text cut, except names of artworks at the border of the map |
+| Photo recognized, uncertain, not found, refused, too large, slow edge, edge off, everything off | Emulator | The expected screen every time |
+| "Riprova" when the servers are back, "Non è quest'opera" | Emulator | A new answer |
+| No network at all, real photo of the Colosseo | Emulator | Recognized by the phone, similarity 0.82. The radar opens from the result |
+| Edge and cloud not reachable, real photo of the Arco di Costantino | Emulator | Recognized by the phone, similarity 0.85 |
+| Photo of the Pantheon while near the Colosseo | Emulator | Not recognized, best similarity 0.28 |
+| Camera not allowed, then allowed; "Esci" and new login | Emulator | The app explains and goes on |
+| Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
+| Map moved for some seconds by commands of `adb`, debug version | Oppo A72 | 247 frames, 3.6% late, 95% within 14 ms. About 300 MB of memory |
+
+Still to try: the radar on the Oppo, compass and position outdoors, near a real monument.
+
 ## Repeat the benchmark
 
 1. Run `MethodBenchmarkTest` once: it is skipped, but Android creates the folder
@@ -633,17 +653,17 @@ Times measured on the emulator are not results.
 |---|---|
 | `app/src/main/.../recognition` | Model, ranking and acceptance rule. It stays in the final app |
 | `app/src/main/.../catalog` | Client of the edge and saved catalogue. It stays in the final app |
-| `app/src/main/.../network` | Token, times and errors, the same for edge and cloud. It stays in the final app |
+| `app/src/main/.../network` | Token, times and errors, the same for edge and cloud; whether there is a network. It stays in the final app |
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
-| `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
+| `app/src/main/.../location` | Position of the phone, compass and distances. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
-| `app/src/main/.../map` | First screen, with the map and the user on it. It stays in the final app |
+| `app/src/main/.../map` | First screen: map, radar and card of an artwork. It stays in the final app |
 | `app/src/main/.../nearby` | Catalogue around the user and its list. It stays in the final app |
 | `app/src/main/.../photo` | Comparison and search of the photos, screen of the result. It stays in the final app |
-| `app/src/main/.../profile` | Account. It stays in the final app |
+| `app/src/main/.../profile` | Account, sources and licences. It stays in the final app |
 | `app/src/main/.../testtools` | Fake position and technical data, for tests, measures and demo. It stays in the final app |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |

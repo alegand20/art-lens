@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -41,7 +42,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -176,11 +176,23 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
             onClick,
             icon = { Icon(painterResource(icon), contentDescription = null) },
             enabled = enabled,
-            label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { TabLabel(stringResource(label)) },
         )
     Item(R.drawable.place, R.string.map_title, screen == Screen.MAP || screen == Screen.ARTWORK) { onTab(Screen.MAP) }
     Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
     Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
+}
+
+/** Whole on one line also with the largest text of the phone settings: it gets smaller only when it does not fit. */
+@Composable
+private fun TabLabel(text: String) {
+    val style = LocalTextStyle.current
+    Text(
+        text,
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+    )
 }
 
 /** Invented positions, data and accounts must be recognizable on every screen, also during the demo. */

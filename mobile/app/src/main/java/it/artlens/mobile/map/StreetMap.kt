@@ -185,6 +185,7 @@ private fun MapLibreView(onReady: (MapLibreMap) -> Unit, onFailure: () -> Unit) 
     val context = LocalContext.current
     val background = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     val currentOnFailure by rememberUpdatedState(onFailure)
+    val description = stringResource(R.string.map_description)
     val view = remember {
         MapLibre.getInstance(context)
         val options = MapLibreMapOptions.createFromAttributes(context)
@@ -200,6 +201,8 @@ private fun MapLibreView(onReady: (MapLibreMap) -> Unit, onFailure: () -> Unit) 
             .textureMode(true)
         MapView(context, options).apply {
             onCreate(null)
+            // The one of MapLibre is only in English.
+            contentDescription = description
             addOnDidFailLoadingMapListener { currentOnFailure() }
             getMapAsync(onReady)
         }
