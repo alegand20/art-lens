@@ -29,8 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import it.artlens.mobile.ActionButton
 import it.artlens.mobile.ArtworkImage
 import it.artlens.mobile.ArtworkText
 import it.artlens.mobile.R
@@ -46,13 +46,18 @@ import it.artlens.mobile.nearby.distanceOrHere
  * The stops of one itinerary, with their artworks. The user can leave out the ones that do not interest them.
  *
  * @param user position, null when it is not known.
+ * @param visit only one itinerary can be active at a time.
+ * @param onContinue goes to the active itinerary.
  */
 @Composable
 fun ItineraryScreen(
     id: String,
     state: ItinerariesState,
     user: PointDto?,
+    visit: VisitState,
     onOpen: () -> Unit,
+    onStart: (OpenedItinerary) -> Unit,
+    onContinue: () -> Unit,
     onRemove: (stopId: String) -> Unit,
     onRestore: (stopId: String) -> Unit,
     onBack: () -> Unit,
@@ -70,6 +75,7 @@ fun ItineraryScreen(
                 LoadingBar(opened != null && opened.answer == null && opened.problem == null)
             }
         },
+        bottomBar = { if (opened != null && itinerary != null) StartBar(id, visit, onStart = { onStart(opened) }, onContinue) },
     ) { insets ->
         // The order does not change while the user walks and reads.
         val stops = remember(itinerary, user == null) { itinerary?.stops.orEmpty().closestFirst(user) }
@@ -89,7 +95,9 @@ fun ItineraryScreen(
             }
             items(stops, key = { it.stopId }) { stop ->
                 if (stop.stopId in opened?.removed.orEmpty()) {
-                    RemovedStop(stop, onRestore = { onRestore(stop.stopId) })
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        RemovedStop(stop, onRestore = { onRestore(stop.stopId) }, Modifier.padding(start = 12.dp, end = 4.dp))
+                    }
                 } else {
                     StopCard(
                         stop,
@@ -100,6 +108,21 @@ fun ItineraryScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Always visible, under the list of the stops. */
+@Composable
+private fun StartBar(id: String, visit: VisitState, onStart: () -> Unit, onContinue: () -> Unit) {
+    val active = visit.active
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (active == null) {
+            // Until the database is read, another one may be active.
+            ActionButton(stringResource(R.string.visit_start), onStart, main = true, enabled = visit.loaded)
+        } else {
+            if (active.itinerary.itineraryId != id) Text(stringResource(R.string.visit_another, active.itinerary.title))
+            ActionButton(stringResource(R.string.visit_continue), onContinue)
         }
     }
 }
@@ -141,15 +164,5 @@ private fun StopArtwork(artwork: ArtworkCardDto, refreshes: Int) {
             artwork.image?.let { ArtworkImage(it, refreshes, Modifier.widthIn(max = 400.dp)) }
             ArtworkText(artwork)
         }
-    }
-}
-
-/** It stays in its place, so that a wrong touch is easy to undo. */
-@Composable
-private fun RemovedStop(stop: StopDto, onRestore: () -> Unit) = OutlinedCard(Modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        val grey = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(stop.name, Modifier.weight(1f).padding(vertical = 8.dp), color = grey, textDecoration = TextDecoration.LineThrough)
-        TextButton(onRestore) { Text(stringResource(R.string.itinerary_restore_stop)) }
     }
 }

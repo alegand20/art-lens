@@ -9,6 +9,9 @@ enum class Screen {
 
     /** The stops of one itinerary. */
     ITINERARY,
+
+    /** The active itinerary, on the map. */
+    VISIT,
     HISTORY,
     CAMERA,
     RESULT,
@@ -30,6 +33,9 @@ fun openTab(tab: Screen): Screens = FIRST_SCREEN.open(tab)
 
 /** The first screen stays: there Android closes the app. */
 fun Screens.back(): Screens = if (size > 1) dropLast(1) else this
+
+/** The itinerary has started: there is no way back to the choice of its stops. */
+fun Screens.visitStarted(): Screens = (this - Screen.ITINERARY).open(Screen.VISIT)
 
 /** After a photo there is no way back to the camera, only to the screen where it was opened. */
 fun Screens.photoTaken(): Screens = (this - setOf(Screen.CAMERA, Screen.RESULT)) + Screen.RESULT

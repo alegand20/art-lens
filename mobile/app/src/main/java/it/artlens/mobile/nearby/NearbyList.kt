@@ -34,6 +34,7 @@ import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
 import it.artlens.mobile.catalog.ArtworkDto
 import it.artlens.mobile.location.CompassStatus
+import it.artlens.mobile.map.NumberedSign
 import it.artlens.mobile.photo.PhotoUiState
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -122,12 +123,12 @@ private fun DirectionHint(status: CompassStatus) {
     )
 }
 
-/** Also for the artworks touched on the map. */
+/** Also for the places touched on the map. @param number of a stop, null when there is no order. */
 @Composable
-fun ArtworkRow(name: String, found: Boolean, details: String, onOpen: () -> Unit) {
+fun ArtworkRow(name: String, found: Boolean, details: String, onOpen: () -> Unit, number: Int? = null) {
     val open = Modifier.clickable(onClickLabel = stringResource(R.string.history_details), role = Role.Button, onClick = onOpen)
     Row(open.heightIn(min = 48.dp).padding(vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        ArtworkSign(found, Modifier.size(18.dp))
+        PlaceSign(found, number)
         // With a large text the details go under the name.
         FlowRow(Modifier.weight(1f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
@@ -138,7 +139,11 @@ fun ArtworkRow(name: String, found: Boolean, details: String, onOpen: () -> Unit
 
 /** The same sign that is on the map. */
 @Composable
-fun ArtworkSign(found: Boolean, modifier: Modifier) = Image(
+fun PlaceSign(found: Boolean, number: Int?) =
+    if (number != null && !found) NumberedSign(number) else ArtworkSign(found, Modifier.size(18.dp))
+
+@Composable
+private fun ArtworkSign(found: Boolean, modifier: Modifier) = Image(
     painterResource(if (found) R.drawable.artwork_found else R.drawable.artwork_to_find),
     stringResource(if (found) R.string.artwork_found else R.string.artwork_to_find),
     modifier,

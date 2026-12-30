@@ -34,8 +34,9 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Map | The streets and the artworks around the user, or a radar without network. Below, "Vicino a te": the closest ones with distance and direction |
 | Artwork | Opened from the map or from the list: image, description and sources of one artwork, with "Fotografala" and "Indicazioni" |
 | Take photo | Camera, "Dal vivo" switch and one photo of the gallery, then who is searching, then the result |
-| Itineraries | Sets of artworks to visit, with the number of stops and the distance. In development, see below |
-| Itinerary | The stops with their artworks, the closest ones first. The user can leave out the ones that do not interest them |
+| Itineraries | The active one, then the sets of artworks to visit, with the number of stops and the distance. In development, see below |
+| Itinerary | The stops with their artworks, the closest ones first. The user can leave out the ones that do not interest them, then "Avvia" |
+| Active itinerary | The map with the numbered stops, and their list in order. A touch on a stop opens its card |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account, sources and licences, test tools |
 | Sources and licences | Who made the map, the models, the data of the artworks and the libraries, with the texts of the licences |
@@ -434,9 +435,9 @@ Tried on the emulator with the mock cloud and with the code of the real cloud ru
 
 ## How the itineraries work
 
-**In development**, on the branch `feature/itinerary`: the user can already read the itineraries and choose the stops, but
-not start a visit. An itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is
-in `itinerary`.
+**In development**, on the branch `feature/itinerary`: the user can already choose the stops and start an itinerary, but
+not mark what they have seen, nor end the itinerary. An itinerary is a set of artworks to visit, with a title. The
+contract 1.4.0 has the formats, the code is in `itinerary`.
 
 1. The app asks the edges for the list, in the same order used for the photos. The first list that is not empty is used.
 2. If no edge has itineraries, the app asks the cloud.
@@ -463,6 +464,26 @@ On the screens:
   starts.
 - A touch on an artwork shows its large image with author and license, the description and the sources.
 - The titles are only in Italian, as the contract gives them.
+
+### The active itinerary
+
+"Avvia" saves a whole copy on the phone, in `visits.db`: one for each user, and only one at a time. From then on it needs no
+server, and a change on the cloud does not touch it. The images already seen are visible also without network.
+
+**The order.** The app looks for the shortest tour of all, not "every time the closest one", with the method of Held and Karp
+(`Tour.kt`). With 10 stops they are about 100,000 steps, instead of the 3.6 million orders to try. The tests compare it with
+all the orders, up to 7 stops.
+
+| Rule | Why |
+|---|---|
+| Computed at the start, when a stop is removed or put back, when the return changes, and with "Riordina da qui" | Never by itself while the user walks: the numbers would change under their eyes |
+| Every time from the position of that moment | The order and the length are saved, the position never |
+| By default the tour goes back to the starting point, and a switch removes the way back. With it, the closest end is the first | The length is the same in both directions |
+| Without a position there are no numbers and no length, and the list stays as it was | An order that starts from nowhere has no meaning |
+| The length is always "in linea d'aria" | On foot it is longer. The streets are in "Indicazioni", so there are no lines on the map |
+
+The map and the radar are the same of the first screen, but they start from a view of all the stops. The next stop is in
+front of the others. The name of a stop can be under the pin of another one: it is always in the list too.
 
 The position is sent rounded to about 100 m, only to sort the list. An artwork that the user marks by hand will be in the
 history as "Vista", with `origin: itinerary`: nobody recognized it, so it must be left out of the measures.
@@ -631,6 +652,8 @@ never logged.
 | `EdgeAddressTest` | Addresses written by hand: accepted, corrected, refused | Computer |
 | `MockCloudTest` | Which addresses can only be a mock cloud | Computer |
 | `ItineraryFinderTest` | Who is asked for the itineraries, old servers, wrong answers, invented data | Computer |
+| `TourTest` | The shortest tour, compared with all the orders | Computer |
+| `VisitRepositoryTest` | Active itinerary: one at a time, stops, return, no position | Computer |
 | `ItineraryBrowserTest` | What the screens of the itineraries show, stops removed and put back, old lists, another user | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
@@ -660,6 +683,7 @@ never logged.
 | `HistoryListTest` | Filters and days of the history | Computer |
 | `HistoryLabelsTest` | Names of the types, who found an artwork or marked it by hand, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
+| `VisitDatabaseTest` | One active itinerary for each user, on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |
@@ -686,7 +710,9 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 | Photo of the Pantheon while near the Colosseo | Emulator | Not recognized, best similarity 0.28 |
 | Camera not allowed, then allowed; "Esci" and new login | Emulator | The app explains and goes on |
 | Itineraries: old, empty, unavailable servers, servers off after the list, no position, app closed by the phone and opened again | Emulator | The expected screen every time |
-| Itineraries in English and dark, with text size 1.6 | Emulator | No text cut |
+| Itineraries in English and dark, with text size 1.6 | Emulator | No text cut in the lists. On the map a name can be under a button |
+| Active itinerary: app closed and opened again, no network, no position, reordered from another place, phone turned | Emulator | It is still there, with its order |
+| Length of three tours of the mock, compared with a separate program that tries all the orders | Emulator | The same |
 | Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
 | Radar without network, tried by hand | Oppo A72 | It works |
 | Map moved for some seconds by commands of `adb`, debug version | Oppo A72 | 247 frames, 3.6% late, 95% within 14 ms. About 300 MB of memory |
@@ -712,7 +738,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
-| `app/src/main/.../itinerary` | Itineraries from edges and cloud, their list and their stops. In development |
+| `app/src/main/.../itinerary` | Itineraries from edges and cloud, their list, their stops and the active one. In development |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone, compass and distances. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |

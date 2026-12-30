@@ -52,9 +52,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.HistoryScreen
-import it.artlens.mobile.map.MapScreen
 import it.artlens.mobile.itinerary.ItinerariesScreen
 import it.artlens.mobile.itinerary.ItineraryScreen
+import it.artlens.mobile.itinerary.VisitScreen
+import it.artlens.mobile.itinerary.VisitViewModel
+import it.artlens.mobile.map.MapScreen
 import it.artlens.mobile.nearby.NearbyState
 import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.nodes.isMockCloud
@@ -67,10 +69,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** Everything after the sign in: the open screen, with the warnings of the tests above and the four buttons below. */
 @Composable
-fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
+fun AppScreen(viewModel: PhotoViewModel = viewModel(), visits: VisitViewModel = viewModel()) {
     val photos by viewModel.state.collectAsStateWithLifecycle()
     val nearby by viewModel.nearby.state.collectAsStateWithLifecycle()
     val itineraries by viewModel.itineraries.state.collectAsStateWithLifecycle()
+    val visit by visits.state.collectAsStateWithLifecycle()
     val user by viewModel.user.collectAsStateWithLifecycle()
     var screens by rememberSaveable { mutableStateOf(FIRST_SCREEN) }
     val screen = screens.last()
@@ -95,7 +98,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
     Surface(Modifier.fillMaxSize()) {
         Column {
             val mockData = nearby.catalog?.isMock == true || nearby.mapCards?.isMock == true || itineraries.isMock ||
-                BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
+                visit.active?.mock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
             val warnings = testWarnings(nearby, mockData)
             val hasBar = screen != Screen.CAMERA
             if (warnings.isNotEmpty()) TestWarnings(warnings)
@@ -123,7 +126,9 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                         Screen.ITINERARIES -> ItinerariesScreen(
                             itineraries,
                             user = nearby.area?.center,
+                            visit.active,
                             onRefresh = viewModel.itineraries::refresh,
+                            onContinue = { open(Screen.VISIT) },
                             onOpen = { chosen ->
                                 itineraryId = chosen.itineraryId
                                 open(Screen.ITINERARY)
@@ -135,12 +140,27 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                                 itineraryId,
                                 itineraries,
                                 user = nearby.area?.center,
+                                visit,
                                 onOpen = { viewModel.itineraries.open(itineraryId) },
+                                onStart = { chosen ->
+                                    visits.start(chosen, nearby.area?.center)
+                                    screens = screens.visitStarted()
+                                },
+                                onContinue = { open(Screen.VISIT) },
                                 onRemove = viewModel.itineraries::remove,
                                 onRestore = viewModel.itineraries::restore,
                                 onBack = back,
                             )
                         }
+                        Screen.VISIT -> VisitScreen(
+                            visit.active,
+                            nearby,
+                            canTakePhotos = photos.canTakePhotos,
+                            actions = visits,
+                            onPermission = viewModel::startFollowing,
+                            onCamera = { open(Screen.CAMERA) },
+                            onBack = back,
+                        )
                         Screen.HISTORY -> HistoryScreen(onShowOnMap = showArtwork)
                         Screen.CAMERA -> CameraScreen(
                             ready = photos.canTakePhotos,
@@ -207,7 +227,7 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
         )
     Item(R.drawable.place, R.string.map_title, screen == Screen.MAP || screen == Screen.ARTWORK) { onTab(Screen.MAP) }
     Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
-    val itineraries = screen == Screen.ITINERARIES || screen == Screen.ITINERARY
+    val itineraries = screen in setOf(Screen.ITINERARIES, Screen.ITINERARY, Screen.VISIT)
     Item(R.drawable.itinerary, R.string.itineraries_title, itineraries) { onTab(Screen.ITINERARIES) }
     Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
 }

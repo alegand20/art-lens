@@ -15,7 +15,7 @@ class ArtworkLayerTest {
 
     @Test
     fun `every artwork has its place, its name and its turn`() {
-        val feature = artworkFeature(order = 3, MapArtwork(card, place, found = true), shown = false)
+        val feature = placeFeature(order = 3, MapArtwork(card, place, found = true).place, shown = false)
         val point = feature.geometry() as Point
         assertEquals(listOf(41.8902, 12.4922), listOf(point.latitude(), point.longitude()))
         assertEquals("a", feature.getStringProperty(ID))
@@ -25,13 +25,21 @@ class ArtworkLayerTest {
 
     @Test
     fun `a found artwork has another sign`() {
-        val signs = listOf(true, false).map { artworkFeature(0, MapArtwork(card, place, it), shown = false).getStringProperty(SIGN) }
+        val signs = listOf(true, false).map { placeFeature(0, MapArtwork(card, place, it).place, shown = false).getStringProperty(SIGN) }
         assertNotEquals(signs[0], signs[1])
     }
 
     @Test
+    fun `a stop has the sign of its number, until it is seen`() {
+        fun sign(found: Boolean, number: Int?) =
+            placeFeature(0, MapPlace("a", "Colosseo", place, found, number), shown = false).getStringProperty(SIGN)
+        assertEquals(4, listOf(sign(false, null), sign(false, 1), sign(false, 10), sign(true, 1)).distinct().size)
+        assertEquals(sign(true, null), sign(true, 1))
+    }
+
+    @Test
     fun `the artwork that the user is looking at has the same sign, but bigger`() {
-        val (other, shown) = listOf(false, true).map { artworkFeature(0, MapArtwork(card, place, found = false), it) }
+        val (other, shown) = listOf(false, true).map { placeFeature(0, MapArtwork(card, place, found = false).place, it) }
         assertEquals(other.getStringProperty(SIGN), shown.getStringProperty(SIGN))
         assertTrue(shown.getNumberProperty(SIZE).toFloat() > other.getNumberProperty(SIZE).toFloat())
     }

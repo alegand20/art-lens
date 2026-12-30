@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import com.google.gson.JsonObject
 import it.artlens.mobile.R
+import it.artlens.mobile.itinerary.MAX_STOPS
 import kotlin.math.hypot
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
@@ -46,6 +47,7 @@ import org.maplibre.geojson.Point
 fun Style.addArtworkLayer(context: Context, dark: Boolean, fontScale: Float) {
     addImage(FOUND, context.getDrawable(R.drawable.pin_found)!!)
     addImage(TO_FIND, context.getDrawable(R.drawable.pin_to_find)!!)
+    for (number in 1..MAX_STOPS) addImage("$STOP$number", context.numberedPin(number))
     addSource(GeoJsonSource(ARTWORKS))
     addLayer(
         SymbolLayer(ARTWORKS, ARTWORKS).withProperties(
@@ -71,29 +73,34 @@ fun Style.addArtworkLayer(context: Context, dark: Boolean, fontScale: Float) {
 }
 
 /** @param shownId the one that the user is looking at, which is bigger. */
-fun Style.showArtworks(artworks: List<MapArtwork>, shownId: String?) {
-    val features = artworks.mapIndexed { order, artwork -> artworkFeature(order, artwork, shown = artwork.card.artworkId == shownId) }
+fun Style.showPlaces(places: List<MapPlace>, shownId: String?) {
+    val features = places.mapIndexed { order, place -> placeFeature(order, place, shown = place.id == shownId) }
     getSourceAs<GeoJsonSource>(ARTWORKS)?.setGeoJson(FeatureCollection.fromFeatures(features))
 }
 
 /** @param order the first ones get the room for their name. */
-internal fun artworkFeature(order: Int, artwork: MapArtwork, shown: Boolean): Feature {
+internal fun placeFeature(order: Int, place: MapPlace, shown: Boolean): Feature {
     val properties = JsonObject()
-    properties.addProperty(ID, artwork.card.artworkId)
-    properties.addProperty(NAME, artwork.card.name)
-    properties.addProperty(SIGN, if (artwork.found) FOUND else TO_FIND)
+    properties.addProperty(ID, place.id)
+    properties.addProperty(NAME, place.name)
+    val sign = when {
+        place.found -> FOUND
+        place.number != null -> "$STOP${place.number}"
+        else -> TO_FIND
+    }
+    properties.addProperty(SIGN, sign)
     properties.addProperty(ORDER, order)
     properties.addProperty(SIZE, if (shown) SHOWN_SCALE else 1f)
-    return Feature.fromGeometry(Point.fromLngLat(artwork.location.lon, artwork.location.lat), properties)
+    return Feature.fromGeometry(Point.fromLngLat(place.location.lon, place.location.lat), properties)
 }
 
-/** Artworks under a finger, the closest to it first: more than one when they are almost in the same place. */
-fun MapLibreMap.artworksAt(finger: LatLng, artworks: List<MapArtwork>, density: Float): List<String> {
+/** Places under a finger, the closest to it first: more than one when they are almost in the same place. */
+fun MapLibreMap.placesAt(finger: LatLng, places: List<MapPlace>, density: Float): List<String> {
     val reachPx = TOUCH_REACH_DP * density
     val point = projection.toScreenLocation(finger)
-    val signs = artworks.map {
+    val signs = places.map {
         val tip = projection.toScreenLocation(LatLng(it.location.lat, it.location.lon))
-        it.card.artworkId to (tip.x to tip.y - PIN_MIDDLE_DP * density)
+        it.id to (tip.x to tip.y - PIN_MIDDLE_DP * density)
     }
     return within(reachPx, point.x to point.y, signs)
         // A name is far from its sign.
@@ -118,6 +125,9 @@ fun Style.useLanguage(language: String) {
 private const val ARTWORKS = "artworks"
 private const val FOUND = "artwork-found"
 private const val TO_FIND = "artwork-to-find"
+
+/** Followed by its number. */
+private const val STOP = "stop-"
 internal const val ID = "id"
 internal const val NAME = "name"
 internal const val SIGN = "sign"
