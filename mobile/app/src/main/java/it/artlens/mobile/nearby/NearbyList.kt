@@ -35,6 +35,7 @@ import it.artlens.mobile.R
 import it.artlens.mobile.catalog.ArtworkDto
 import it.artlens.mobile.location.CompassStatus
 import it.artlens.mobile.map.NumberedSign
+import it.artlens.mobile.map.numberSize
 import it.artlens.mobile.photo.PhotoUiState
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -137,10 +138,10 @@ fun ArtworkRow(name: String, found: Boolean, details: String, onOpen: () -> Unit
     }
 }
 
-/** The same sign that is on the map. */
+/** The same sign that is on the map. Among numbers it is as large as they are, so that a name does not move when it changes. */
 @Composable
 fun PlaceSign(found: Boolean, number: Int?) =
-    if (number != null && !found) NumberedSign(number) else ArtworkSign(found, Modifier.size(18.dp))
+    if (number != null && !found) NumberedSign(number) else ArtworkSign(found, Modifier.size(if (number == null) 18.dp else numberSize()))
 
 @Composable
 private fun ArtworkSign(found: Boolean, modifier: Modifier) = Image(

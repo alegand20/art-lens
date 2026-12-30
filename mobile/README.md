@@ -36,7 +36,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Take photo | Camera, "Dal vivo" switch and one photo of the gallery, then who is searching, then the result |
 | Itineraries | The active one, then the sets of artworks to visit, with the number of stops and the distance. In development, see below |
 | Itinerary | The stops with their artworks, the closest ones first. The user can leave out the ones that do not interest them, then "Avvia" |
-| Active itinerary | The map with the numbered stops, and their list in order. A touch on a stop opens its card |
+| Active itinerary | The map with the numbered stops, and their list in order. A touch on a stop opens its card, with "L'ho vista". "Concludi" and "Abbandona" are under the list |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account, sources and licences, test tools |
 | Sources and licences | Who made the map, the models, the data of the artworks and the libraries, with the texts of the licences |
@@ -435,9 +435,9 @@ Tried on the emulator with the mock cloud and with the code of the real cloud ru
 
 ## How the itineraries work
 
-**In development**, on the branch `feature/itinerary`: the user can already choose the stops and start an itinerary, but
-not mark what they have seen, nor end the itinerary. An itinerary is a set of artworks to visit, with a title. The
-contract 1.4.0 has the formats, the code is in `itinerary`.
+**In development**, on the branch `feature/itinerary`: everything works with the mocks, not yet tried with a real edge or
+on a phone. An itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is in
+`itinerary`.
 
 1. The app asks the edges for the list, in the same order used for the photos. The first list that is not empty is used.
 2. If no edge has itineraries, the app asks the cloud.
@@ -477,6 +477,7 @@ all the orders, up to 7 stops.
 | Rule | Why |
 |---|---|
 | Computed at the start, when a stop is removed or put back, when the return changes, and with "Riordina da qui" | Never by itself while the user walks: the numbers would change under their eyes |
+| Only about the stops still to see. The ones already seen go first in the list | The numbers of the others stay as they were |
 | Every time from the position of that moment | The order and the length are saved, the position never |
 | By default the tour goes back to the starting point, and a switch removes the way back. With it, the closest end is the first | The length is the same in both directions |
 | Without a position there are no numbers and no length, and the list stays as it was | An order that starts from nowhere has no meaning |
@@ -485,8 +486,29 @@ all the orders, up to 7 stops.
 The map and the radar are the same of the first screen, but they start from a view of all the stops. The next stop is in
 front of the others. The name of a stop can be under the pin of another one: it is always in the list too.
 
-The position is sent rounded to about 100 m, only to sort the list. An artwork that the user marks by hand will be in the
-history as "Vista", with `origin: itinerary`: nobody recognized it, so it must be left out of the measures.
+### What the user has seen
+
+| Case | What happens |
+|---|---|
+| "L'ho vista" | The artwork is marked, and a second touch removes the mark. The `request_id` and the time are the ones of the touch |
+| The user is within 300 m of the artwork, plus the error of the position up to 100 m | The mark is `on_site`. Farther, without a position or with a fake one, it is `image_only` |
+| A photo recognizes an artwork of the itinerary, live and after the start | It is marked by itself. The mark is read from the history, not saved again |
+| "Forse è…", the photo of a book, a photo without a usable position | Nothing is marked |
+| "Non è quest'opera", or the entry removed from the history | The mark of that photo disappears with its entry |
+| A stop with more artworks | It is green when all of them are seen |
+| A stop removed after some of its artworks were seen | They still count and are saved |
+| "Concludi" | The artworks marked by hand go to the history as "Vista", then the copy is deleted. The ones in a photo are already there |
+| "Abbandona" | The copy is deleted, and the marks made by hand are lost. The photos stay in the history |
+
+"Concludi" writes the history first and deletes the copy after. If the app is closed in the middle, the itinerary is still
+there: concluding it again writes the same entries, because their `request_id` is already decided. Without network the
+entries wait on the phone, as the ones of the photos.
+
+A mark made by hand has `origin: itinerary`: nobody recognized the artwork, so it must be left out of the measures. The
+position is sent rounded to about 100 m, only to sort the list. For a mark only "close" or "not close" is saved.
+
+`visits.db` is at version 2, which adds the marks. An itinerary started with version 1 stays: Room does the migration from
+the tables in `app/schemas`.
 
 ## Sources and licences
 
@@ -653,7 +675,7 @@ never logged.
 | `MockCloudTest` | Which addresses can only be a mock cloud | Computer |
 | `ItineraryFinderTest` | Who is asked for the itineraries, old servers, wrong answers, invented data | Computer |
 | `TourTest` | The shortest tour, compared with all the orders | Computer |
-| `VisitRepositoryTest` | Active itinerary: one at a time, stops, return, no position | Computer |
+| `VisitRepositoryTest` | Active itinerary: one at a time, stops, return, no position, marks by hand and with a photo, the end | Computer |
 | `ItineraryBrowserTest` | What the screens of the itineraries show, stops removed and put back, old lists, another user | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
@@ -683,7 +705,7 @@ never logged.
 | `HistoryListTest` | Filters and days of the history | Computer |
 | `HistoryLabelsTest` | Names of the types, who found an artwork or marked it by hand, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |
-| `VisitDatabaseTest` | One active itinerary for each user, on a real database | Phone or emulator |
+| `VisitDatabaseTest` | One active itinerary for each user with its marks, and the change from version 1, on a real database | Phone or emulator |
 | `ScaledSideTest` | Rounding of the reduced photo, same cases as the edge | Computer |
 | `ImageEmbedderTest` | Model and preprocessing, on synthetic images | Phone or emulator |
 | `ReferenceCrossCheckTest` | No reference photo is taken for another artwork | Phone or emulator |
@@ -712,6 +734,10 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 | Itineraries: old, empty, unavailable servers, servers off after the list, no position, app closed by the phone and opened again | Emulator | The expected screen every time |
 | Itineraries in English and dark, with text size 1.6 | Emulator | No text cut in the lists. On the map a name can be under a button |
 | Active itinerary: app closed and opened again, no network, no position, reordered from another place, phone turned | Emulator | It is still there, with its order |
+| Two artworks marked by hand and one with a photo, then "Concludi" | Emulator | In the history two "Vista" and one photo, also in the mock cloud |
+| Photo refused or removed from the history, museum with two artworks, everything seen, "Abbandona" | Emulator | The expected marks, nothing in the history after "Abbandona" |
+| "Concludi" with the servers off | Emulator | The entries wait on the phone and leave when the servers are back |
+| Update of the app with an itinerary already started | Emulator | It is still there |
 | Length of three tours of the mock, compared with a separate program that tries all the orders | Emulator | The same |
 | Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
 | Radar without network, tried by hand | Oppo A72 | It works |

@@ -62,7 +62,9 @@
     <string name="itinerary_gone">This itinerary is not available any more.</string>
     <string name="stop_number">Stop %1$d</string>
     <string name="stop_to_see">to see</string>
+    <string name="stop_seen">seen</string>
     <string name="stop_artworks">%1$d artworks</string>
+    <string name="stop_progress">seen %1$d of %2$d</string>
     <string name="visit_start">Start</string>
     <string name="visit_continue">Go to the one in progress</string>
     <string name="visit_another">\"%1$s\" is in progress: only one at a time.</string>
@@ -72,6 +74,15 @@
     <string name="visit_reorder">Reorder from here</string>
     <string name="visit_no_permission">To put the stops in order I need your position.</string>
     <string name="visit_return">Return to the starting point</string>
+    <string name="visit_mark">I have seen it</string>
+    <string name="visit_photographed">Seen with a photo</string>
+    <string name="visit_progress">Artworks seen: %1$d of %2$d</string>
+    <string name="visit_conclude">Finish</string>
+    <string name="visit_conclude_question">Finish the itinerary?</string>
+    <string name="visit_conclude_explanation">The ones marked by hand go to the history. The ones in a photo are already there.</string>
+    <string name="visit_abandon">Abandon</string>
+    <string name="visit_abandon_question">Abandon the itinerary?</string>
+    <string name="visit_abandon_explanation">The artworks marked by hand do not go to the history. The ones in a photo stay there.</string>
     <string name="history_title">History</string>
     <string name="history_refresh">Update history</string>
     <string name="history_empty">No saved artworks</string>

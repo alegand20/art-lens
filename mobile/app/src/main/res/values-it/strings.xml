@@ -61,7 +61,9 @@
     <string name="itinerary_gone">Questo itinerario non è più disponibile.</string>
     <string name="stop_number">Tappa %1$d</string>
     <string name="stop_to_see">da vedere</string>
+    <string name="stop_seen">vista</string>
     <string name="stop_artworks">%1$d opere</string>
+    <string name="stop_progress">viste %1$d su %2$d</string>
     <string name="visit_start">Avvia</string>
     <string name="visit_continue">Vai a quello in corso</string>
     <string name="visit_another">\"%1$s\" è in corso: se ne può fare uno alla volta.</string>
@@ -71,6 +73,15 @@
     <string name="visit_reorder">Riordina da qui</string>
     <string name="visit_no_permission">Per ordinare le tappe serve la tua posizione.</string>
     <string name="visit_return">Torna al punto di partenza</string>
+    <string name="visit_mark">L\'ho vista</string>
+    <string name="visit_photographed">Vista con una foto</string>
+    <string name="visit_progress">Opere viste: %1$d su %2$d</string>
+    <string name="visit_conclude">Concludi</string>
+    <string name="visit_conclude_question">Concludere l\'itinerario?</string>
+    <string name="visit_conclude_explanation">Quelle segnate a mano vanno nella cronologia. Quelle fotografate ci sono già.</string>
+    <string name="visit_abandon">Abbandona</string>
+    <string name="visit_abandon_question">Abbandonare l\'itinerario?</string>
+    <string name="visit_abandon_explanation">Le opere segnate a mano non vanno nella cronologia. Quelle fotografate restano.</string>
     <string name="history_title">Cronologia</string>
     <string name="history_refresh">Aggiorna cronologia</string>
     <string name="history_empty">Nessuna opera salvata</string>

@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.artlens.mobile.R
 
@@ -29,14 +30,17 @@ import it.artlens.mobile.R
 @Composable
 fun NumberedSign(number: Int) {
     val description = stringResource(R.string.stop_number, number)
-    // As large as its number.
-    val size = 28.dp * LocalDensity.current.fontScale
+    val size = numberSize()
     Box(
         Modifier.size(size).background(Color.White, CircleShape).border(size / 9, TO_FIND_ORANGE, CircleShape)
             .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { Text("$number", color = NUMBER_COLOR, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
 }
+
+/** As large as the text in it. */
+@Composable
+fun numberSize(): Dp = 28.dp * LocalDensity.current.fontScale
 
 /** MapLibre shows only images: the pin with its number is drawn here once. */
 fun Context.numberedPin(number: Int): Bitmap {

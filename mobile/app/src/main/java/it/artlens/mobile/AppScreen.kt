@@ -155,11 +155,14 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel(), visits: VisitViewModel = 
                         Screen.VISIT -> VisitScreen(
                             visit.active,
                             nearby,
+                            mockData,
                             canTakePhotos = photos.canTakePhotos,
                             actions = visits,
                             onPermission = viewModel::startFollowing,
                             onCamera = { open(Screen.CAMERA) },
                             onBack = back,
+                            // What was seen is now there.
+                            onClosed = { seen -> screens = openTab(if (seen) Screen.HISTORY else Screen.ITINERARIES) },
                         )
                         Screen.HISTORY -> HistoryScreen(onShowOnMap = showArtwork)
                         Screen.CAMERA -> CameraScreen(

@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -24,7 +23,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.CompactText
+import it.artlens.mobile.ConfirmDialog
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
 import it.artlens.mobile.catalog.ArtworkCardDto
@@ -103,7 +102,7 @@ fun HistoryScreen(onShowOnMap: (ArtworkCardDto) -> Unit, viewModel: HistoryViewM
     }
     // Nothing to ask if meanwhile the entry was removed from another phone.
     state.items?.find { it.requestId == removingId }?.let { item ->
-        RemoveDialog(
+        ConfirmDialog(
             question = stringResource(R.string.history_remove_question),
             explanation = stringResource(R.string.history_remove_explanation, item.entry.artwork.name),
             action = stringResource(R.string.history_remove),
@@ -115,7 +114,7 @@ fun HistoryScreen(onShowOnMap: (ArtworkCardDto) -> Unit, viewModel: HistoryViewM
         )
     }
     if (removingAll) {
-        RemoveDialog(
+        ConfirmDialog(
             question = stringResource(R.string.history_remove_all_question),
             explanation = stringResource(R.string.history_remove_all_explanation, state.items.orEmpty().size),
             action = stringResource(R.string.history_remove_all_confirm),
@@ -183,16 +182,5 @@ private fun Day(day: LocalDate) {
         Modifier.padding(top = 4.dp).semantics { heading() },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.titleSmall,
-    )
-}
-
-@Composable
-private fun RemoveDialog(question: String, explanation: String, action: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(question) },
-        text = { Text(explanation) },
-        confirmButton = { TextButton(onConfirm) { Text(action) } },
-        dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
