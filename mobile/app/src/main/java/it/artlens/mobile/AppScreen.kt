@@ -1,8 +1,10 @@
 package it.artlens.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,17 +25,20 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +75,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
             val warnings = testWarnings(nearby)
             val hasBar = screen != Screen.CAMERA
             if (warnings.isNotEmpty()) TestWarnings(warnings)
+            StatusBarSymbols(white = warnings.isNotEmpty() || !hasBar)
             // The warnings and the bar already leave the space for the ones of the phone.
             val above = if (warnings.isEmpty()) NO_INSETS else WindowInsets.statusBars
             val below = if (hasBar) WindowInsets.navigationBars else NO_INSETS
@@ -92,7 +99,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                         },
                         onGallery = { chosen ->
                             screens = screens.photoTaken()
-                            viewModel.analyzeGallery(chosen)
+                            viewModel.analyzeGallery(listOf(chosen))
                         },
                         onClose = back,
                     )
@@ -103,7 +110,16 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                         onTestTools = { open(Screen.TEST_TOOLS) },
                         onBack = back,
                     )
-                    Screen.TEST_TOOLS -> TestToolsScreen(viewModel.nearby, photos, onPermission = viewModel::startFollowing, onBack = back)
+                    Screen.TEST_TOOLS -> TestToolsScreen(
+                        viewModel.nearby,
+                        photos,
+                        onPermission = viewModel::startFollowing,
+                        onPhotos = { chosen ->
+                            screens = screens.photoTaken()
+                            viewModel.analyzeGallery(chosen)
+                        },
+                        onBack = back,
+                    )
                 }
             }
             if (hasBar) {
@@ -148,13 +164,35 @@ private fun testWarnings(nearby: NearbyState): List<String> = buildList {
 }
 
 @Composable
-private fun TestWarnings(warnings: List<String>) = Surface(color = MaterialTheme.colorScheme.error) {
-    Text(
-        warnings.joinToString("\n"),
+private fun TestWarnings(warnings: List<String>) = Surface(color = WARNING_RED, contentColor = Color.White) {
+    val style = MaterialTheme.typography.labelMedium
+    Column(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelMedium,
-    )
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // One line each: with a large text they would take the space of the screen below.
+        warnings.forEach {
+            Text(
+                it,
+                maxLines = 1,
+                softWrap = false,
+                style = style,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+            )
+        }
+    }
+}
+
+/** Time and battery of the phone: the warnings and the camera are dark also in the light theme. */
+@Composable
+private fun StatusBarSymbols(white: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val dark = isSystemInDarkTheme()
+    DisposableEffect(window, white, dark) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = !white && !dark
+        onDispose { bars.isAppearanceLightStatusBars = !dark }
+    }
 }
 
 /** The title of a screen. It stays in its place while the content scrolls. */
@@ -167,5 +205,8 @@ fun ScreenTitle(text: String, onBack: (() -> Unit)? = null, action: @Composable 
     Text(text, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
     action()
 }
+
+/** The same in both themes. */
+private val WARNING_RED = Color(0xFFA32D2D)
 
 private val NO_INSETS = WindowInsets(0, 0, 0, 0)

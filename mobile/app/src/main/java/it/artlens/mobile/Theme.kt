@@ -67,3 +67,18 @@ private val DARK = darkColorScheme(
     outline = Color(0xFF8E9297),
     outlineVariant = Color(0xFF44484C),
 )
+
+/** For the labels of the results. The words say the same thing, for who does not tell the colours apart. */
+class BadgeColors private constructor(val container: Color, val content: Color) {
+    companion object {
+        val found: BadgeColors
+            @Composable get() = if (isSystemInDarkTheme()) FOUND_DARK else FOUND_LIGHT
+        val uncertain: BadgeColors
+            @Composable get() = if (isSystemInDarkTheme()) UNCERTAIN_DARK else UNCERTAIN_LIGHT
+
+        private val FOUND_LIGHT = BadgeColors(Color(0xFFE1F5EE), Color(0xFF0B5A46))
+        private val FOUND_DARK = BadgeColors(Color(0xFF0F4F3E), Color(0xFFC9F0E2))
+        private val UNCERTAIN_LIGHT = BadgeColors(Color(0xFFFAEEDA), Color(0xFF754409))
+        private val UNCERTAIN_DARK = BadgeColors(Color(0xFF5E3A0C), Color(0xFFFBE3BF))
+    }
+}

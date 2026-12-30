@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
@@ -77,7 +79,7 @@ private fun Notice(state: NearbyState, enabled: Boolean, onPermission: () -> Uni
     }
 }
 
-/** Always one line, so that the list does not move when the user raises the phone. */
+/** Always one line, also with a large text, so that the list does not move when the user raises the phone. */
 @Composable
 private fun DirectionHint(status: CompassStatus) {
     val text = when (status) {
@@ -86,7 +88,15 @@ private fun DirectionHint(status: CompassStatus) {
         CompassStatus.Unreliable -> R.string.nearby_draw_eight
         is CompassStatus.Ready -> R.string.nearby_order_direction
     }
-    Text(stringResource(text), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    val style = MaterialTheme.typography.bodySmall
+    Text(
+        stringResource(text),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        style = style,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+    )
 }
 
 @Composable

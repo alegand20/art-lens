@@ -23,12 +23,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -54,9 +59,17 @@ fun webImageLoader(context: Context): ImageLoader {
  * Image from the web, always with author and license. Touching them opens the page of origin.
  *
  * @param refreshes when it changes, an image that did not arrive is asked again.
+ * @param fallback shown in place of an image that did not arrive, without its credits.
  */
 @Composable
-fun ArtworkImage(image: WebImageDto, refreshes: Int, modifier: Modifier = Modifier) {
+fun ArtworkImage(
+    image: WebImageDto,
+    refreshes: Int,
+    modifier: Modifier = Modifier,
+    shape: Shape = RectangleShape,
+    creditPadding: Dp = 12.dp,
+    fallback: (@Composable () -> Unit)? = null,
+) {
     var failed by remember(image.url) { mutableStateOf(false) }
     var attempt by remember(image.url) { mutableIntStateOf(0) }
     LaunchedEffect(refreshes) {
@@ -65,9 +78,13 @@ fun ArtworkImage(image: WebImageDto, refreshes: Int, modifier: Modifier = Modifi
             attempt++
         }
     }
+    if (failed && fallback != null) {
+        fallback()
+        return
+    }
     Column(modifier) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(4f / 3).background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.fillMaxWidth().aspectRatio(imageRatio()).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             key(attempt) {
@@ -87,10 +104,14 @@ fun ArtworkImage(image: WebImageDto, refreshes: Int, modifier: Modifier = Modifi
             stringResource(R.string.image_credit, author, image.license),
             image.sourceUrl,
             MaterialTheme.typography.bodySmall,
-            Modifier.padding(horizontal = 12.dp),
+            Modifier.padding(horizontal = creditPadding),
         )
     }
 }
+
+/** With a large text the image is lower, to leave space for the name of the artwork. */
+@Composable
+fun imageRatio(): Float = if (LocalDensity.current.fontScale > 1.3f) 16f / 9 else 4f / 3
 
 /** Opens the browser. An address that is not of a web page remains simple text. */
 @Composable

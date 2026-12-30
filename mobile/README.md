@@ -32,13 +32,18 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Screen | Content |
 |---|---|
 | Near you | Known artworks around the user, with distance and direction. The map will be here |
-| Take photo | Camera, "Live" switch and gallery, then the result |
+| Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
 | History | Artworks found by the user |
 | Profile, on the top right | Account and test tools |
-| Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, numbers of the last photo |
+| Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, more photos of the gallery, numbers of the last photo |
 
 - The first three are in the bar at the bottom, which is hidden only by the camera. The normal screens have no technical
-  data: similarities, times, `request_id` and nodes are only in the test tools.
+  data: similarities, times and nodes are only in the test tools. The numbers of a photo are also under "Dettagli
+  tecnici", in the menu of the result.
+- The result shows the web image of the artwork with author and license, or the photo of the user when there is none.
+- While waiting, the app shows only what it knows. The edge usually asks the cloud by itself, so "Cloud" appears only
+  when the app itself asks the cloud. There are no percentages.
+- Title and buttons of every case are in `photo/ResultCase.kt`, without any drawing, so that they can be tested.
 - A fake position, invented data and simulated accounts are declared in red **on every screen**.
 - The texts are in Italian when the phone is in Italian, otherwise in English. This file uses the Italian ones. The
   descriptions of the artworks are in English. The theme is light or dark, as in the phone settings.
@@ -75,7 +80,7 @@ the real edge see "Try the app with the real edge".
    ```
 
 3. In the app open the profile and "Strumenti di prova", turn on "Posizione finta" and choose a place: it downloads the
-   artworks around it. Then touch "Scatta" to take a photo or to choose some from the gallery. If the mock edge is
+   artworks around it. Then touch "Scatta" to take a photo or to choose one from the gallery. If the mock edge is
    stopped, the catalogue stays on the phone and the photos go to the mock cloud. If that is stopped too, they show
    "Riprova".
 
@@ -255,11 +260,11 @@ These values are provisional. The code is in `search/PhotoSearch.kt`.
 
 | Case | What the app does |
 |---|---|
-| `recognized` | Shows the card. An answer without a verified card is refused |
-| `uncertain` | "Forse è…", never as certain |
+| `recognized` | "Riconosciuta dal telefono", "dall'edge" or "dal cloud", with the card. An answer without a verified card is refused |
+| `uncertain` | "Forse è…" and "Non confermata", never as certain. Without a proposal "Risultato incerto" |
 | `unknown` | "Opera non trovata" |
 | Nobody gives an outcome | "Ricerca non riuscita", the reason and "Riprova" with the same `request_id` |
-| As above, incomplete list, nobody searched, similarity over the thresholds | Also "Forse è…, non confermato", never as recognized |
+| As above, incomplete list, nobody searched, similarity over the thresholds | Also "Forse è…" and "Non confermata", never as recognized |
 | The cloud is still searching after two minutes | "Riprova" asks again only for the outcome, the photo is not sent |
 | 400 or 413 | No "Riprova": the same photo would be refused again |
 | "Non è quest'opera" | New request that excludes the artwork, also when the phone recognized it |
@@ -472,7 +477,8 @@ never logged.
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
-| `UnconfirmedProposalTest` | When "Forse è…, non confermato" is shown | Computer |
+| `UnconfirmedProposalTest` | When the proposal of the phone is shown | Computer |
+| `ResultCaseTest` | Buttons of every result, what is shown while waiting | Computer |
 | `HistoryRepositoryTest`, `HistoryNoteTest` | What is saved, sending, removing, pages, errors, two users | Computer |
 | `HistoryLabelsTest` | Names of the types, only web pages can be opened | Computer |
 | `HistoryDatabaseTest` | Queries of the history on a real database | Phone or emulator |

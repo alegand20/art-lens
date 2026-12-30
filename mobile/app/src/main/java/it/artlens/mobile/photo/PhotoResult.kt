@@ -1,6 +1,7 @@
 package it.artlens.mobile.photo
 
 import android.graphics.Bitmap
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.HistoryNote
 import it.artlens.mobile.recognition.CaptureMode
 import it.artlens.mobile.recognition.PhotoQuality
@@ -76,17 +77,23 @@ data class PhotoResult(
             else -> unconfirmed
         }
 
-    /** The same artwork, with its card. Null when nothing must be in the history. */
-    fun toHistoryNote(): HistoryNote? {
-        if (request == null) return null
-        if (search is SearchState.Answered) {
-            val outcome = search.answer.outcome
-            val card = outcome.artwork ?: return null
-            val confirmed = outcome is SearchAnswer.Recognized
-            return HistoryNote(request.requestId, card, confirmed, search.answer.resolvedBy, request.area, search.answer.mock)
+    /** Card of [shownArtwork]. */
+    val card: ArtworkCardDto?
+        get() = when {
+            search is SearchState.Answered -> search.answer.outcome.artwork
+            shownArtwork != null -> report?.bestCard
+            else -> null
         }
-        if (shownArtwork == null) return null
-        val card = report?.bestCard ?: return null
-        return HistoryNote(request.requestId, card, confirmed = search == null, "mobile", request.area, report.mock)
+
+    /** True when the shown answer was invented by a mock. */
+    val mock: Boolean
+        get() = if (search is SearchState.Answered) search.answer.mock else shownArtwork != null && report?.mock == true
+
+    /** Null when nothing must be in the history. */
+    fun toHistoryNote(): HistoryNote? {
+        val card = card ?: return null
+        if (request == null) return null
+        val resolvedBy = (search as? SearchState.Answered)?.answer?.resolvedBy ?: "mobile"
+        return HistoryNote(request.requestId, card, confirmed = case == ResultCase.RECOGNIZED, resolvedBy, request.area, mock)
     }
 }

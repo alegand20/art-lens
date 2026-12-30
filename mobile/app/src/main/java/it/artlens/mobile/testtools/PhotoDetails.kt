@@ -9,10 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import it.artlens.mobile.R
-import it.artlens.mobile.photo.DirectToEdge
 import it.artlens.mobile.photo.PhotoReport
 import it.artlens.mobile.photo.PhotoResult
 import it.artlens.mobile.photo.SearchState
+import it.artlens.mobile.photo.label
 import it.artlens.mobile.recognition.LocalDecision
 import it.artlens.mobile.recognition.PhotoQuality
 import java.util.Locale
@@ -34,7 +34,7 @@ fun PhotoDetails(result: PhotoResult) = SelectionContainer {
             val sharpness = it.sharpness?.decimals(locale) ?: stringResource(R.string.details_not_measurable)
             Small(stringResource(R.string.details_quality, sharpness, PhotoQuality.MIN_SHARPNESS.decimals(locale), it.light, PhotoQuality.MIN_LIGHT))
         }
-        result.direct?.let { Small(stringResource(it.label())) }
+        result.direct?.let { Small(stringResource(R.string.details_phone, stringResource(it.label()))) }
         result.report?.let { Report(it, locale) }
         when (val search = result.search) {
             is SearchState.Answered -> {
@@ -59,15 +59,6 @@ private fun Report(report: PhotoReport, locale: Locale) {
 private fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
 
 private fun Float.decimals(locale: Locale): String = "%.2f".format(locale, this)
-
-@StringRes
-private fun DirectToEdge.label(): Int = when (this) {
-    DirectToEdge.PICTURE -> R.string.direct_picture
-    DirectToEdge.GALLERY -> R.string.direct_gallery
-    DirectToEdge.NO_POSITION -> R.string.direct_no_position
-    DirectToEdge.NOTHING_NEARBY -> R.string.direct_nothing_nearby
-    DirectToEdge.OTHER_MODEL -> R.string.direct_other_model
-}
 
 @StringRes
 private fun LocalDecision.label(): Int = when (this) {

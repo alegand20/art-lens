@@ -399,6 +399,7 @@ class PhotoViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val TAG = "RecognitionTest"
-        const val THUMBNAIL_PX = 400
+        /** Enough for the width of a phone. */
+        const val THUMBNAIL_PX = 800
     }
 }
