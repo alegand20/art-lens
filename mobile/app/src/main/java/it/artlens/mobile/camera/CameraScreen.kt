@@ -4,11 +4,15 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.util.Log
 import android.view.Surface
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.ImageCaptureException
@@ -28,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -47,6 +53,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -54,6 +62,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.R
 import it.artlens.mobile.location.CameraDirection
 import it.artlens.mobile.openAppSettings
 import it.artlens.mobile.recognition.CaptureMode
@@ -63,9 +72,20 @@ import kotlinx.coroutines.launch
 /** @property direction where the camera pointed when the user pressed the button, null when it is not known. */
 class Shot(val photo: ByteArray, val mode: CaptureMode, val direction: CameraDirection?)
 
-/** Asks for the permission, then shows the camera. The gallery stays available without permission. */
+/**
+ * Asks for the permission, then shows the camera. The gallery stays available without permission.
+ *
+ * @param ready false when a photo could not be analyzed now.
+ * @param onGallery called only with at least one photo.
+ */
 @Composable
-fun CameraScreen(direction: () -> CameraDirection?, onPhoto: (Shot) -> Unit, onClose: () -> Unit) {
+fun CameraScreen(
+    ready: Boolean,
+    direction: () -> CameraDirection?,
+    onPhoto: (Shot) -> Unit,
+    onGallery: (List<Uri>) -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(context.hasCameraPermission()) }
     var denied by remember { mutableStateOf(false) }
@@ -81,22 +101,31 @@ fun CameraScreen(direction: () -> CameraDirection?, onPhoto: (Shot) -> Unit, onC
     }
     BackHandler(onBack = onClose)
 
+    val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { if (it.isNotEmpty()) onGallery(it) }
+    val openGallery = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+
     if (granted) {
-        CameraContent(direction, onPhoto, onClose)
+        CameraContent(ready, direction, onPhoto, openGallery, onClose)
     } else if (denied) {
-        PermissionDenied(onClose)
+        PermissionDenied(ready, openGallery, onClose)
     }
 }
 
 @Composable
-private fun CameraContent(direction: () -> CameraDirection?, onPhoto: (Shot) -> Unit, onClose: () -> Unit) {
+private fun CameraContent(
+    ready: Boolean,
+    direction: () -> CameraDirection?,
+    onPhoto: (Shot) -> Unit,
+    onGallery: () -> Unit,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val camera = remember { PhotoCapture(context.applicationContext) }
     val surfaceRequest by camera.surfaceRequest.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var taking by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
     // On every time the camera is opened: most photos are taken in front of the artwork.
     var live by rememberSaveable { mutableStateOf(true) }
 
@@ -107,7 +136,7 @@ private fun CameraContent(direction: () -> CameraDirection?, onPhoto: (Shot) -> 
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Cannot start the camera", e)
-            error = "la fotocamera non si avvia"
+            error = R.string.camera_not_starting
         }
     }
 
@@ -121,26 +150,30 @@ private fun CameraContent(direction: () -> CameraDirection?, onPhoto: (Shot) -> 
                 onPhoto(Shot(camera.takePhoto(), if (live) CaptureMode.ON_SITE else CaptureMode.IMAGE_ONLY, pointed))
             } catch (e: ImageCaptureException) {
                 Log.e(TAG, "Photo failed", e)
-                error = "scatto non riuscito, riprova"
+                error = R.string.camera_shot_failed
             } finally {
                 taking = false
             }
         }
     }
-    val canShoot = surfaceRequest != null && !taking
+    val canShoot = ready && surfaceRequest != null && !taking
 
     // Like the camera of the phone: the screen never turns, only the buttons do.
     KeepPortrait()
     val rotation by camera.rotation.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        IconButton(onClose) { Icon(painterResource(R.drawable.close), stringResource(R.string.cancel), tint = Color.White) }
         Viewfinder(surfaceRequest, Modifier.weight(1f).fillMaxWidth())
-        error?.let { Text("Errore: $it", Modifier.padding(16.dp), color = Color.White) }
+        error?.let { Text(stringResource(it), Modifier.padding(16.dp), color = Color.White) }
         Row(Modifier.fillMaxWidth()) {
             Upright(rotation) {
-                OutlinedButton(onClose, Modifier.fillMaxWidth().height(BUTTON_HEIGHT), contentPadding = BUTTON_PADDING) {
-                    ButtonText("Annulla", Color.White)
-                }
+                OutlinedButton(
+                    onGallery,
+                    Modifier.fillMaxWidth().height(BUTTON_HEIGHT),
+                    enabled = ready && !taking,
+                    contentPadding = BUTTON_PADDING,
+                ) { ButtonText(stringResource(R.string.camera_gallery), Color.White) }
             }
             Upright(rotation) {
                 Button(
@@ -148,7 +181,7 @@ private fun CameraContent(direction: () -> CameraDirection?, onPhoto: (Shot) -> 
                     Modifier.fillMaxWidth().height(BUTTON_HEIGHT),
                     enabled = canShoot,
                     contentPadding = BUTTON_PADDING,
-                ) { ButtonText(if (taking) "Scatto…" else "Scatta") }
+                ) { ButtonText(stringResource(if (taking) R.string.camera_shooting else R.string.camera_shoot)) }
             }
             Upright(rotation) { LiveSwitch(live) { live = it } }
         }
@@ -188,7 +221,7 @@ private fun LiveSwitch(live: Boolean, onChange: (Boolean) -> Unit) = Column(
     Modifier.toggleable(live, role = Role.Switch, onValueChange = onChange),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    ButtonText("Dal vivo", Color.White)
+    ButtonText(stringResource(R.string.camera_live), Color.White)
     Switch(live, onCheckedChange = null)
 }
 
@@ -204,15 +237,16 @@ private fun Viewfinder(request: SurfaceRequest?, modifier: Modifier) = Box(modif
 }
 
 @Composable
-private fun PermissionDenied(onClose: () -> Unit) {
+private fun PermissionDenied(ready: Boolean, onGallery: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        Text("Per scattare serve il permesso della fotocamera. Puoi attivarlo nelle impostazioni, oppure scegliere una foto dalla galleria.")
-        ActionButton("Apri le impostazioni", { context.openAppSettings() }, main = true)
-        ActionButton("Torna indietro", onClose)
+        Text(stringResource(R.string.camera_no_permission))
+        ActionButton(stringResource(R.string.open_settings), { context.openAppSettings() }, main = true)
+        ActionButton(stringResource(R.string.camera_choose_photo), onGallery, enabled = ready)
+        ActionButton(stringResource(R.string.back), onClose)
     }
 }
 

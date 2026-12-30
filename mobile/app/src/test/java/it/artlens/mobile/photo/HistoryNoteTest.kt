@@ -1,4 +1,4 @@
-package it.artlens.mobile.testscreen
+package it.artlens.mobile.photo
 
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.history.HistoryEntryDto
@@ -63,7 +63,6 @@ class HistoryNoteTest {
         SearchState.Answered(SearchAnswer(outcome, by, mock = false), Duration.ZERO)
 
     private fun failed(edgeSearched: Boolean) = SearchState.Failed(
-        "test",
         canRetry = true,
         SearchFailure(ApiException.Unreachable(IOException()), SearchStep.CLOUD, edgeSearched, cloudHasPhoto = false),
     )

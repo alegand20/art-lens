@@ -1,4 +1,4 @@
-package it.artlens.mobile.testscreen
+package it.artlens.mobile.testtools
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

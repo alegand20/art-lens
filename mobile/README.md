@@ -1,8 +1,8 @@
 # Art Lens mobile
 
-Android app, Kotlin and Jetpack Compose. It is at the start: it recognizes photos of the gallery with
-**DINOv2 Small**, on the phone and without network. The group chose this method after a
-[benchmark](benchmark/RESULTS.md) against ORB and SIFT.
+Android app, Kotlin and Jetpack Compose. It recognizes the artworks near the user with **DINOv2 Small**, on the phone and
+without network. When the phone is not sure, it asks the edge of the area and then the cloud. The group chose this method
+after a [benchmark](benchmark/RESULTS.md) against ORB and SIFT.
 
 ## Setup
 
@@ -27,15 +27,35 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:installDebug
 ```
 
+## Screens
+
+| Screen | Content |
+|---|---|
+| Near you | Known artworks around the user, with distance and direction. The map will be here |
+| Take photo | Camera, "Live" switch and gallery, then the result |
+| History | Artworks found by the user |
+| Profile, on the top right | Account and test tools |
+| Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, numbers of the last photo |
+
+- The first three are in the bar at the bottom, which is hidden only by the camera. The normal screens have no technical
+  data: similarities, times, `request_id` and nodes are only in the test tools.
+- A fake position, invented data and simulated accounts are declared in red **on every screen**.
+- The texts are in Italian when the phone is in Italian, otherwise in English. This file uses the Italian ones. The
+  descriptions of the artworks are in English. The theme is light or dark, as in the phone settings.
+- The open screens are a short list in `Screens.kt`: they are few, so there is no navigation library.
+- The direction is updated every second: "davanti a te" means less than 45 degrees from the camera. The quarters are
+  wide because near a monument the compass can be very wrong.
+
 ## Try the app with the mocks
 
 The app asks the cloud which edges exist, then it calls the edges. `tools/mock_cloud.py` is a **mock** of the cloud: it
 gives the addresses of the mock edges, answers to the photos with invented artworks and spends no credits. The app shows
-"CLOUD FINTO" when the cloud is on the computer.
+"DATI FINTI" when the cloud is on the computer.
 
-`tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the vectors of 20 real artworks in Rome, but
-it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the photos are invented
-("Opera inventata 1"). The app shows "EDGE FINTO" when it uses it. For the real edge see "Try the app with the real edge".
+`tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the vectors of 20 real artworks in Rome,
+but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the photos are
+invented ("Opera inventata 1"). The app shows "DATI FINTI" when it uses it, the test tools say which part is a mock. For
+the real edge see "Try the app with the real edge".
 
 1. Start the two mocks on the computer, each in its own terminal:
 
@@ -54,9 +74,10 @@ it never looks at the photos. It logs whether a token is there, without checking
    adb reverse tcp:8000 tcp:8000
    ```
 
-3. In the app turn on "Posizione finta" and choose a place: it downloads the artworks around it. Then take a photo or
-   choose some from the gallery. If the mock edge is stopped, the catalogue stays on the phone and the photos go to the
-   mock cloud. If that is stopped too, they show "Riprova".
+3. In the app open the profile and "Strumenti di prova", turn on "Posizione finta" and choose a place: it downloads the
+   artworks around it. Then touch "Scatta" to take a photo or to choose some from the gallery. If the mock edge is
+   stopped, the catalogue stays on the phone and the photos go to the mock cloud. If that is stopped too, they show
+   "Riprova".
 
 `--status 503` and `--embedding-version other` make the mock answer with an error or with vectors of another model.
 `--photo CASE` changes only the answer to the photos: `recognized` (default), `uncertain`, `unknown`, `processing`,
@@ -102,12 +123,12 @@ passed on to the mock cloud. The sample catalogue contains only drawings, so thi
 
 The mock cloud of the edge keeps the history only in memory: when it stops, the history is empty.
 
-An answer of the mock cloud shows "CLOUD FINTO" also when it comes through the edge.
+An answer of the mock cloud shows "Dati finti" also when it comes through the edge.
 
 ## Write the address of an edge by hand
 
-"Scrivi l'indirizzo dell'edge" is for an edge that the cloud does not know, for example on a private Tailscale network. The
-address stays on the phone until "Togli".
+"Scrivi l'indirizzo dell'edge", in the test tools, is for an edge that the cloud does not know, for example on a private
+Tailscale network. The address stays on the phone until "Togli".
 
 - It must be `https`, because the photo and the token of the user go there. Plain `http` is accepted only for `localhost`,
   that is a computer reached with `adb reverse`. A path, such as `/v1/health`, is removed.
@@ -126,7 +147,7 @@ The cloud advises, the app contacts the edges directly. The photos never pass th
 
 | Case | What the app does |
 |---|---|
-| The cloud is off, slow (over 10 seconds) or answers with an error | Uses the last saved list and says it |
+| The cloud is off, slow (over 10 seconds) or answers with an error | Uses the last saved list. The test tools say it |
 | No list was ever received | The phone still uses its saved catalogue. A photo to send asks for the list again |
 | An edge is off, busy, slow or answers badly to the catalogue request | Asks the next one that covers the area |
 | An edge was not reachable, or a proxy answers 502 for it | For one minute it is tried after the others |
@@ -237,7 +258,7 @@ These values are provisional. The code is in `search/PhotoSearch.kt`.
 | `recognized` | Shows the card. An answer without a verified card is refused |
 | `uncertain` | "Forse è…", never as certain |
 | `unknown` | "Opera non trovata" |
-| Nobody gives an outcome | "Ricerca non completata", the reason and "Riprova" with the same `request_id` |
+| Nobody gives an outcome | "Ricerca non riuscita", the reason and "Riprova" with the same `request_id` |
 | As above, incomplete list, nobody searched, similarity over the thresholds | Also "Forse è…, non confermato", never as recognized |
 | The cloud is still searching after two minutes | "Riprova" asks again only for the outcome, the photo is not sent |
 | 400 or 413 | No "Riprova": the same photo would be refused again |
@@ -380,10 +401,11 @@ adb emu sensor set acceleration 0:9.81:0
 adb emu sensor set magnetic-field -24:-40:0
 ```
 
-With "Posizione finta" the position is invented but the direction is the real one of the phone, so the compass can be tried
-and shown indoors. The screen and the log declare the invented position. Choose "Tra Colosseo e Arco" and place the picture
-of each artwork in its direction, away from metal: Colosseo at 24 degrees, Arco di Costantino at 298 degrees. The list on
-the screen shows direction and distance, both from the geographic north, and the artwork in front of the camera comes first.
+With "Posizione finta" the position is invented but the direction is the real one of the phone, so the compass can be
+tried and shown indoors. The screen and the log declare the invented position. Choose "Tra Colosseo e Arco" and place
+the picture of each artwork in its direction, away from metal: Colosseo at 24 degrees, Arco di Costantino at 298
+degrees, both from the geographic north. In "Vicino a te" the artwork in front of the camera comes first. The degrees
+are in the test tools.
 
 "Posizione finta" is **only for tests**. Screen and log declare it, and the gallery photos are compared as if they were
 taken there. The radius is the real one, 300 m, plus an invented error of 10 m:
@@ -423,7 +445,8 @@ automatic download fails and the 20 saved artworks stay.
    confermato" only when nobody searched, neither the edges nor the cloud. If the edge searched and nobody reached the
    cloud, there is no proposal, because the edge is more reliable than the phone.
 
-The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are never logged.
+The numbers are in the test tools, under "Ultima foto", and in logcat, tag `RecognitionTest`. Photos and positions are
+never logged.
 
 ## Tests
 
@@ -442,6 +465,10 @@ The numbers are also in logcat, tag `RecognitionTest`. Photos and positions are 
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue and the list of the edges | Phone or emulator |
 | `CompassTest` | Direction of the camera in every position, order of the artworks, unreliable sensors | Computer |
+| `NearbyArtworksTest`, `TestPlaceTest` | Side and distance of the artworks, fake positions | Computer |
+| `NearbyStateTest`, `PhotoUiStateTest` | What the first screen says, when photos and downloads are possible | Computer |
+| `ScreensTest` | Which screen is open after "back", after a photo and from the bar | Computer |
+| `TextsTest` | Every text is in both languages, with the same placeholders | Computer |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
 | `SurfaceRotationTest` | Rotation of the photo from the position of the phone | Computer |
 | `PhotoCaptureTest` | A shot is an upright JPEG and leaves no file | Emulator only, it takes a real photo |
@@ -482,7 +509,10 @@ Times measured on the emulator are not results.
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
-| `app/src/main/.../testscreen` | Temporary test screen |
+| `app/src/main/.../nearby` | Catalogue around the user and first screen. It stays in the final app |
+| `app/src/main/.../photo` | Comparison and search of the photos, screen of the result. It stays in the final app |
+| `app/src/main/.../profile` | Account. It stays in the final app |
+| `app/src/main/.../testtools` | Fake position and technical data, for tests, measures and demo. It stays in the final app |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |
 | `tools` | Mock cloud, mock edge and its catalogue, download of the references, export of the model |

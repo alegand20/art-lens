@@ -1,0 +1,171 @@
+package it.artlens.mobile
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import it.artlens.mobile.camera.CameraScreen
+import it.artlens.mobile.history.HistoryScreen
+import it.artlens.mobile.nearby.NearbyScreen
+import it.artlens.mobile.nearby.NearbyState
+import it.artlens.mobile.nodes.isMockCloud
+import it.artlens.mobile.photo.PhotoViewModel
+import it.artlens.mobile.photo.ResultScreen
+import it.artlens.mobile.profile.ProfileScreen
+import it.artlens.mobile.testtools.TestToolsScreen
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** Everything after the sign in: the open screen, with the warnings of the tests above and the three buttons below. */
+@Composable
+fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
+    val photos by viewModel.state.collectAsStateWithLifecycle()
+    val nearby by viewModel.nearby.state.collectAsStateWithLifecycle()
+    val user by viewModel.user.collectAsStateWithLifecycle()
+    var screens by rememberSaveable { mutableStateOf(FIRST_SCREEN) }
+    val screen = screens.last()
+    val open = { next: Screen -> screens = screens.open(next) }
+    val back = { screens = screens.back() }
+
+    LifecycleStartEffect(viewModel) {
+        viewModel.startFollowing()
+        onStopOrDispose { viewModel.nearby.stopFollowing() }
+    }
+    BackHandler(enabled = screens.size > 1, onBack = back)
+
+    Surface(Modifier.fillMaxSize()) {
+        Column {
+            val warnings = testWarnings(nearby)
+            val hasBar = screen != Screen.CAMERA
+            if (warnings.isNotEmpty()) TestWarnings(warnings)
+            // The warnings and the bar already leave the space for the ones of the phone.
+            val above = if (warnings.isEmpty()) NO_INSETS else WindowInsets.statusBars
+            val below = if (hasBar) WindowInsets.navigationBars else NO_INSETS
+            Box(Modifier.weight(1f).consumeWindowInsets(above).consumeWindowInsets(below)) {
+                when (screen) {
+                    Screen.NEARBY -> NearbyScreen(
+                        nearby,
+                        photos,
+                        onPermission = viewModel::startFollowing,
+                        onRefresh = viewModel.nearby::refreshCatalog,
+                        onLastPhoto = { open(Screen.RESULT) },
+                        onProfile = { open(Screen.PROFILE) },
+                    )
+                    Screen.HISTORY -> HistoryScreen()
+                    Screen.CAMERA -> CameraScreen(
+                        ready = photos.canTakePhotos,
+                        direction = viewModel.nearby::cameraDirection,
+                        onPhoto = { shot ->
+                            screens = screens.photoTaken()
+                            viewModel.analyzeShot(shot)
+                        },
+                        onGallery = { chosen ->
+                            screens = screens.photoTaken()
+                            viewModel.analyzeGallery(chosen)
+                        },
+                        onClose = back,
+                    )
+                    Screen.RESULT -> ResultScreen(viewModel, onRetake = { open(Screen.CAMERA) }, onBack = back)
+                    Screen.PROFILE -> ProfileScreen(
+                        email = user?.email.orEmpty(),
+                        onSignOut = viewModel::signOut,
+                        onTestTools = { open(Screen.TEST_TOOLS) },
+                        onBack = back,
+                    )
+                    Screen.TEST_TOOLS -> TestToolsScreen(viewModel.nearby, photos, onPermission = viewModel::startFollowing, onBack = back)
+                }
+            }
+            if (hasBar) {
+                MainBar(
+                    screen,
+                    canTakePhotos = photos.canTakePhotos,
+                    onCamera = { open(Screen.CAMERA) },
+                    onTab = { screens = openTab(it) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit, onTab: (Screen) -> Unit) = NavigationBar {
+    @Composable
+    fun Item(@DrawableRes icon: Int, @StringRes label: Int, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) =
+        NavigationBarItem(
+            selected,
+            onClick,
+            icon = { Icon(painterResource(icon), contentDescription = null) },
+            enabled = enabled,
+            label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+    Item(R.drawable.place, R.string.nearby_title, screen == Screen.NEARBY) { onTab(Screen.NEARBY) }
+    Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
+    Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
+}
+
+/** Invented positions, data and accounts must be recognizable on every screen, also during the demo. */
+@Composable
+private fun testWarnings(nearby: NearbyState): List<String> = buildList {
+    val place = nearby.testPlace
+    if (place != null) {
+        add(stringResource(R.string.warning_fake_position, stringResource(place.label)))
+    } else if (nearby.area?.simulated == true) {
+        add(stringResource(R.string.warning_simulated_position))
+    }
+    if (nearby.catalog?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud) add(stringResource(R.string.warning_mock_data))
+    if (BuildConfig.SIMULATED_ACCOUNTS) add(stringResource(R.string.login_simulated))
+}
+
+@Composable
+private fun TestWarnings(warnings: List<String>) = Surface(color = MaterialTheme.colorScheme.error) {
+    Text(
+        warnings.joinToString("\n"),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.labelMedium,
+    )
+}
+
+/** The title of a screen. It stays in its place while the content scrolls. */
+@Composable
+fun ScreenTitle(text: String, onBack: (() -> Unit)? = null, action: @Composable () -> Unit = {}) = Row(
+    Modifier.statusBarsPadding().padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp, top = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    if (onBack != null) IconButton(onBack) { Icon(painterResource(R.drawable.arrow_back), stringResource(R.string.back)) }
+    Text(text, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+    action()
+}
+
+private val NO_INSETS = WindowInsets(0, 0, 0, 0)

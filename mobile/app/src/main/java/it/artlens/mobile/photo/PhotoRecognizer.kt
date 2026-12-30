@@ -1,4 +1,4 @@
-package it.artlens.mobile.testscreen
+package it.artlens.mobile.photo
 
 import android.graphics.Bitmap
 import it.artlens.mobile.catalog.ArtworkCardDto

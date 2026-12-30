@@ -1,4 +1,4 @@
-package it.artlens.mobile.testscreen
+package it.artlens.mobile.photo
 
 import it.artlens.mobile.history.HistoryEntryDto
 import it.artlens.mobile.network.contractJson

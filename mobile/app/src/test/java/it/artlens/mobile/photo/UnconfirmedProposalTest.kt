@@ -1,4 +1,4 @@
-package it.artlens.mobile.testscreen
+package it.artlens.mobile.photo
 
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.SearchArea
@@ -26,7 +26,7 @@ class UnconfirmedProposalTest {
         assertEquals(colosseum, result(failed(edgeSearched = false, cloudHasPhoto = false)).unconfirmed)
         assertNull(result(failed(edgeSearched = true, cloudHasPhoto = false)).unconfirmed)
         assertNull(result(failed(edgeSearched = false, cloudHasPhoto = true)).unconfirmed)
-        assertNull("photo not readable", result(SearchState.Failed("test", canRetry = false, failure = null)).unconfirmed)
+        assertNull("photo not readable", result(SearchState.Failed(canRetry = false, failure = null)).unconfirmed)
     }
 
     @Test
@@ -54,7 +54,6 @@ class UnconfirmedProposalTest {
     private val offline = failed(edgeSearched = false, cloudHasPhoto = false)
 
     private fun failed(edgeSearched: Boolean, cloudHasPhoto: Boolean) = SearchState.Failed(
-        "test",
         canRetry = true,
         SearchFailure(ApiException.Unreachable(IOException()), SearchStep.CLOUD, edgeSearched, cloudHasPhoto),
     )
