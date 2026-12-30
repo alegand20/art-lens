@@ -1,11 +1,11 @@
 package it.artlens.mobile
 
-enum class Screen { NEARBY, HISTORY, CAMERA, RESULT, PROFILE, TEST_TOOLS }
+enum class Screen { MAP, HISTORY, CAMERA, RESULT, PROFILE, TEST_TOOLS }
 
 /** The open screens, one over the other. The last one is visible. They are few, so no navigation library is needed. */
 typealias Screens = List<Screen>
 
-val FIRST_SCREEN: Screens = listOf(Screen.NEARBY)
+val FIRST_SCREEN: Screens = listOf(Screen.MAP)
 
 /** A screen is never open twice: the one already open comes back, without what was over it. */
 fun Screens.open(screen: Screen): Screens = takeWhile { it != screen } + screen

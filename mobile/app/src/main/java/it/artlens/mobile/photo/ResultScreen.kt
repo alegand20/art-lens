@@ -1,6 +1,5 @@
 package it.artlens.mobile.photo
 
-import android.content.res.Configuration
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
+import it.artlens.mobile.isLandscape
 import it.artlens.mobile.testtools.PhotoDetails
 
 /** What is happening to the last photo, then what was found. The test tools can send more photos: one is shown at a time. */
@@ -96,9 +95,6 @@ fun PictureAndText(picture: @Composable () -> Unit, text: @Composable () -> Unit
         text()
     }
 }
-
-@Composable
-private fun isLandscape() = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 @Composable
 private fun Numbers(results: List<PhotoResult>, shown: Int?, onChoose: (Int) -> Unit) =

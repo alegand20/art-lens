@@ -3,7 +3,9 @@ package it.artlens.mobile.nearby
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,22 +13,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.R
-import it.artlens.mobile.ScreenTitle
-import it.artlens.mobile.history.typeLabel
 import it.artlens.mobile.location.CompassStatus
 import it.artlens.mobile.photo.PhotoUiState
 import java.util.Locale
@@ -34,27 +32,25 @@ import kotlin.math.roundToInt
 
 /** Known artworks around the user, the ones in front of the camera first. */
 @Composable
-fun NearbyScreen(
+fun NearbyList(
     state: NearbyState,
     photos: PhotoUiState,
     onPermission: () -> Unit,
     onRefresh: () -> Unit,
     onLastPhoto: () -> Unit,
-    onProfile: () -> Unit,
-) = Scaffold(
-    topBar = {
-        ScreenTitle(stringResource(R.string.app_name)) {
-            IconButton(onProfile) { Icon(painterResource(R.drawable.person), stringResource(R.string.profile_title)) }
-        }
-    },
-) { insets ->
-    LazyColumn(Modifier.fillMaxSize().padding(insets), contentPadding = PaddingValues(16.dp)) {
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
-            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (photos.broken) Text(stringResource(R.string.app_not_complete), color = MaterialTheme.colorScheme.error)
-                if (photos.analyzing || photos.results.isNotEmpty()) ActionButton(stringResource(R.string.photo_last), onLastPhoto)
-                Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleLarge)
-                Notice(state, enabled = state.canChangeCatalog(photos.analyzing), onPermission, onRefresh)
+            Row(Modifier.padding(bottom = 6.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (photos.broken) Text(stringResource(R.string.app_not_complete), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.nearby_title), style = MaterialTheme.typography.titleMedium)
+                    Notice(state, enabled = state.canChangeCatalog(photos.analyzing), onPermission, onRefresh)
+                }
+                if (photos.analyzing || photos.results.isNotEmpty()) {
+                    TextButton(onLastPhoto) { Text(stringResource(R.string.photo_last)) }
+                }
             }
         }
         items(state.artworks.orEmpty(), key = { it.card.artworkId }) { ArtworkRow(it, Modifier.animateItem()) }
@@ -102,21 +98,19 @@ private fun DirectionHint(status: CompassStatus) {
 @Composable
 private fun ArtworkRow(artwork: NearbyArtwork, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
     HorizontalDivider()
-    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(artwork.card.name, style = MaterialTheme.typography.titleMedium)
-        Text(
-            "${stringResource(typeLabel(artwork.card.type))}, ${whereText(artwork)}",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    // With a large text the place goes under the name.
+    FlowRow(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(artwork.card.name, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
+        Text(whereText(artwork), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** Such as "107 m, in front of you". Without a direction only the distance is left. */
+/** Such as "in front, 107 m". Without a direction only the distance is left. */
 @Composable
 private fun whereText(artwork: NearbyArtwork): String {
     if (artwork.bearingDeg == null) return stringResource(R.string.nearby_here)
     val distance = distanceText(artwork.distanceM, LocalConfiguration.current.locales[0])
-    return artwork.side?.let { "$distance, ${stringResource(it.label())}" } ?: distance
+    return artwork.side?.let { "${stringResource(it.label())}, $distance" } ?: distance
 }
 
 internal fun distanceText(meters: Double, locale: Locale): String =

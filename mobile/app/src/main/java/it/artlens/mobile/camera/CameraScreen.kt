@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.CompactText
 import it.artlens.mobile.R
 import it.artlens.mobile.location.CameraDirection
 import it.artlens.mobile.openAppSettings
@@ -171,18 +172,19 @@ private fun CameraContent(
     val rotation by camera.rotation.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClose) { Icon(painterResource(R.drawable.close), stringResource(R.string.cancel), tint = Color.White) }
+            // Here it takes no space from the preview.
+            Text(
+                stringResource(error ?: if (live) R.string.camera_live_on else R.string.camera_live_off),
+                Modifier.weight(1f),
+                color = Color.White,
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Upright(rotation, Modifier.size(80.dp)) { LiveSwitch(live) { live = it } }
         }
         Viewfinder(surfaceRequest, Modifier.weight(1f).fillMaxWidth())
-        Text(
-            stringResource(error ?: if (live) R.string.camera_live_on else R.string.camera_live_off),
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-        )
         Row(Modifier.fillMaxWidth()) {
             val third = Modifier.weight(1f).aspectRatio(1f)
             Upright(rotation, third) { GalleryButton(onGallery, enabled = ready && !taking) }
@@ -255,7 +257,8 @@ private fun LiveSwitch(live: Boolean, onChange: (Boolean) -> Unit) = Column(
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Switch(live, onCheckedChange = null)
-    ButtonText(stringResource(R.string.camera_live))
+    // The switch leaves little room under it.
+    CompactText { ButtonText(stringResource(R.string.camera_live)) }
 }
 
 /** Always on one line, also with the large text of the phone settings. */

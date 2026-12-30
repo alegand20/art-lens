@@ -1,5 +1,6 @@
 package it.artlens.mobile
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
@@ -33,8 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.history.HistoryScreen
-import it.artlens.mobile.nearby.NearbyScreen
+import it.artlens.mobile.map.MapScreen
 import it.artlens.mobile.nearby.NearbyState
 import it.artlens.mobile.nodes.isMockCloud
 import it.artlens.mobile.photo.PhotoViewModel
@@ -81,7 +84,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
             val below = if (hasBar) WindowInsets.navigationBars else NO_INSETS
             Box(Modifier.weight(1f).consumeWindowInsets(above).consumeWindowInsets(below)) {
                 when (screen) {
-                    Screen.NEARBY -> NearbyScreen(
+                    Screen.MAP -> MapScreen(
                         nearby,
                         photos,
                         onPermission = viewModel::startFollowing,
@@ -145,7 +148,7 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
             enabled = enabled,
             label = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
-    Item(R.drawable.place, R.string.nearby_title, screen == Screen.NEARBY) { onTab(Screen.NEARBY) }
+    Item(R.drawable.place, R.string.map_title, screen == Screen.MAP) { onTab(Screen.MAP) }
     Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
     Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
 }
@@ -153,33 +156,29 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
 /** Invented positions, data and accounts must be recognizable on every screen, also during the demo. */
 @Composable
 private fun testWarnings(nearby: NearbyState): List<String> = buildList {
-    val place = nearby.testPlace
-    if (place != null) {
-        add(stringResource(R.string.warning_fake_position, stringResource(place.label)))
+    if (nearby.testPlace != null) {
+        add(stringResource(R.string.warning_fake_position))
     } else if (nearby.area?.simulated == true) {
         add(stringResource(R.string.warning_simulated_position))
     }
     if (nearby.catalog?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud) add(stringResource(R.string.warning_mock_data))
-    if (BuildConfig.SIMULATED_ACCOUNTS) add(stringResource(R.string.login_simulated))
+    if (BuildConfig.SIMULATED_ACCOUNTS) add(stringResource(R.string.warning_simulated_accounts))
 }
 
+/** All on one line: it is on every screen, and must leave the space to the app. */
 @Composable
 private fun TestWarnings(warnings: List<String>) = Surface(color = WARNING_RED, contentColor = Color.White) {
-    val style = MaterialTheme.typography.labelMedium
-    Column(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // One line each: with a large text they would take the space of the screen below.
-        warnings.forEach {
-            Text(
-                it,
-                maxLines = 1,
-                softWrap = false,
-                style = style,
-                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-            )
-        }
+    CompactText {
+        val style = MaterialTheme.typography.labelMedium
+        Text(
+            stringResource(R.string.warning, warnings.joinToString()),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 2.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            style = style,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
     }
 }
 
@@ -205,6 +204,9 @@ fun ScreenTitle(text: String, onBack: (() -> Unit)? = null, action: @Composable 
     Text(text, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
     action()
 }
+
+@Composable
+fun isLandscape() = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
 /** The same in both themes. */
 private val WARNING_RED = Color(0xFFA32D2D)

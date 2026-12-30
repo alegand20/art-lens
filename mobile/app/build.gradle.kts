@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.room.ktx)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.maplibre)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

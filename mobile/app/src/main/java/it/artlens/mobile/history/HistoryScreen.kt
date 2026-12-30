@@ -33,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import it.artlens.mobile.CompactText
 import it.artlens.mobile.R
 import it.artlens.mobile.ScreenTitle
 import java.time.LocalDate
@@ -151,15 +151,16 @@ private fun TopBar(canRefresh: Boolean, onRefresh: () -> Unit, canRemove: Boolea
     }
 }
 
-/** The text grows less than elsewhere, so that the three filters fit in a narrow phone. If they do not, the row scrolls. */
+/** The three filters fit in a narrow phone also with a large text. If they do not, the row scrolls. */
 @Composable
-private fun Filters(chosen: HistoryFilter, onChoose: (HistoryFilter) -> Unit) = Row(
-    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    val size = MaterialTheme.typography.labelLarge.fontSize * minOf(1f, MAX_FILTER_SCALE / LocalDensity.current.fontScale)
-    HistoryFilter.entries.forEach {
-        FilterChip(it == chosen, { onChoose(it) }, label = { Text(stringResource(it.label), fontSize = size) })
+private fun Filters(chosen: HistoryFilter, onChoose: (HistoryFilter) -> Unit) = CompactText {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HistoryFilter.entries.forEach {
+            FilterChip(it == chosen, { onChoose(it) }, label = { Text(stringResource(it.label)) })
+        }
     }
 }
 
@@ -189,5 +190,3 @@ private fun RemoveDialog(question: String, explanation: String, action: String, 
         dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-private const val MAX_FILTER_SCALE = 1.2f

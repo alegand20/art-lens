@@ -31,7 +31,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 | Screen | Content |
 |---|---|
-| Near you | Known artworks around the user, with distance and direction. The map will be here |
+| Map | The streets around the user and, below, "Near you": the known artworks with distance and direction |
 | Take photo | Camera, "Live" switch and one photo of the gallery, then who is searching, then the result |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account and test tools |
@@ -44,22 +44,55 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - While waiting, the app shows only what it knows. The edge usually asks the cloud by itself, so "Cloud" appears only
   when the app itself asks the cloud. There are no percentages.
 - Title and buttons of every case are in `photo/ResultCase.kt`, without any drawing, so that they can be tested.
-- A fake position, invented data and simulated accounts are declared in red **on every screen**.
+- A fake position, invented data and simulated accounts are declared in red **on every screen**, all on one line.
+- "Ultima foto", next to "Vicino a te", goes back to the last photo, also while it is still being searched. It is there only
+  after a photo, until the app is closed.
+- The text follows the size chosen in the phone settings. Only the red line, the credits of the map, the filters of the
+  history and the name of the "Dal vivo" switch grow at most 1.2 times (`CompactText.kt`): with a larger text they would
+  be cut.
+- In the camera the words about "Dal vivo" are next to the switch: under the preview they made it smaller.
 - The texts are in Italian when the phone is in Italian, otherwise in English. This file uses the Italian ones. The
   descriptions of the artworks are in English. The theme is light or dark, as in the phone settings.
 - The open screens are a short list in `Screens.kt`: they are few, so there is no navigation library.
-- The direction is updated every second: "davanti a te" means less than 45 degrees from the camera. The quarters are
+- The direction is updated every second: "davanti" means less than 45 degrees from the camera. The quarters are
   wide because near a monument the compass can be very wrong.
+
+## How the map works
+
+The streets come from [OpenFreeMap](https://openfreemap.org), with the data of OpenStreetMap, and are drawn by
+[MapLibre](https://github.com/maplibre/maplibre-native) 13.8.1. Both are free and need no key. The artworks are not on
+the map yet.
+
+| Case | What the app does |
+|---|---|
+| Position known | The blue dot is the user. The map follows it, about 300 m on each side |
+| Direction of the camera known | A cone of 90 degrees, as wide as "davanti" in the list |
+| Direction not reliable, or phone held flat | No cone |
+| Map moved by hand | It stops following. The button with the target goes back to the user |
+| Position not known | A wide map of Europe. The list says what is missing |
+| Map not loaded after 5 seconds | "Mappa non disponibile". The list still works, and the map appears when the network is back |
+| Phone turned | Map and list side by side |
+
+- The app gives its own position to MapLibre, which never reads the one of the phone: the fake position of the tests works
+  here too.
+- OpenFreeMap sees which area is on the screen. It never receives photos, account or history. MapLibre keeps the areas
+  already seen in `mbgl-offline.db`, only on the phone.
+- The credits on the map are wanted by the licences of OpenMapTiles and OpenStreetMap. They are always visible.
+- The styles are `positron` and, in the dark theme, `fiord`: in the one called `dark` the streets are hard to see.
+- The package is `android-sdk-opengl`. The default one uses Vulkan, and its last versions still fix problems of single
+  phones. MapLibre asks for OkHttp 4 and runs here with the 5.5.1 of the app.
+- MapLibre adds about 12 MB to the debug app. On an Oppo CPH2067 with Android 11 the start of the debug app takes 3.9
+  seconds instead of 3.7, medians of 5 starts.
 
 ## Try the app with the mocks
 
 The app asks the cloud which edges exist, then it calls the edges. `tools/mock_cloud.py` is a **mock** of the cloud: it
 gives the addresses of the mock edges, answers to the photos with invented artworks and spends no credits. The app shows
-"DATI FINTI" when the cloud is on the computer.
+"dati finti" when the cloud is on the computer.
 
 `tools/mock_edge.py` is a **mock** too: it answers like the API contract, with the vectors of 20 real artworks in Rome,
 but it never looks at the photos. It logs whether a token is there, without checking it. Its answers to the photos are
-invented ("Opera inventata 1"). The app shows "DATI FINTI" when it uses it, the test tools say which part is a mock. For
+invented ("Opera inventata 1"). The app shows "dati finti" when it uses it, the test tools say which part is a mock. For
 the real edge see "Try the app with the real edge".
 
 1. Start the two mocks on the computer, each in its own terminal:
@@ -368,7 +401,7 @@ adb reverse tcp:9099 tcp:9099
 ./gradlew :app:installDebug -PsimulatedAccounts
 ```
 
-The app shows "ACCOUNT SIMULATI". Uninstall it before going back to the normal version. If the simulator is stopped, the
+The app shows "account simulati". Uninstall it before going back to the normal version. If the simulator is stopped, the
 app says "Something went wrong" instead of "No connection": this happens only with the simulator.
 
 ## How the position works
@@ -482,6 +515,7 @@ never logged.
 | `CompassTest` | Direction of the camera in every position, order of the artworks, unreliable sensors | Computer |
 | `NearbyArtworksTest`, `TestPlaceTest` | Side and distance of the artworks, fake positions | Computer |
 | `NearbyStateTest`, `PhotoUiStateTest` | What the first screen says, when photos and downloads are possible | Computer |
+| `UserLayersTest` | Position and direction given to the map | Computer |
 | `ScreensTest` | Which screen is open after "back", after a photo and from the bar | Computer |
 | `TextsTest` | Every text is in both languages, with the same placeholders | Computer |
 | `SearchAreaTest`, `PositionTrackerTest` | Distances, radius, old or missing position | Computer |
@@ -526,7 +560,8 @@ Times measured on the emulator are not results.
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone and nearby artworks. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
-| `app/src/main/.../nearby` | Catalogue around the user and first screen. It stays in the final app |
+| `app/src/main/.../map` | First screen, with the map and the user on it. It stays in the final app |
+| `app/src/main/.../nearby` | Catalogue around the user and its list. It stays in the final app |
 | `app/src/main/.../photo` | Comparison and search of the photos, screen of the result. It stays in the final app |
 | `app/src/main/.../profile` | Account. It stays in the final app |
 | `app/src/main/.../testtools` | Fake position and technical data, for tests, measures and demo. It stays in the final app |
