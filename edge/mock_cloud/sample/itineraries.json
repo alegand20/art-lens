@@ -1,0 +1,75 @@
+[
+  {
+    "itinerary_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "title": "Sample monuments",
+    "area_name": "Roma",
+    "revision": 1,
+    "stops": [
+      {
+        "stop_id": "sample-arena",
+        "name": "Sample arena (Rome)",
+        "location": {
+          "lat": 41.8902,
+          "lon": 12.4922
+        },
+        "artworks": [
+          "art:11111111-1111-4111-8111-111111111111"
+        ]
+      },
+      {
+        "stop_id": "sample-fountain",
+        "name": "Sample fountain (Rome)",
+        "location": {
+          "lat": 41.8911,
+          "lon": 12.4935
+        },
+        "artworks": [
+          "art:22222222-2222-4222-8222-222222222222"
+        ]
+      },
+      {
+        "stop_id": "sample-temple",
+        "name": "Sample temple (Rome)",
+        "location": {
+          "lat": 41.8986,
+          "lon": 12.4769
+        },
+        "artworks": [
+          "art:33333333-3333-4333-8333-333333333333"
+        ]
+      }
+    ]
+  },
+  {
+    "itinerary_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "title": "Sample paintings",
+    "area_name": "Roma",
+    "revision": 1,
+    "stops": [
+      {
+        "stop_id": "sample-museum",
+        "name": "Sample museum (Rome)",
+        "location": {
+          "lat": 41.9003,
+          "lon": 12.4829
+        },
+        "artworks": [
+          "art:55555555-5555-4555-8555-555555555555",
+          "art:66666666-6666-4666-8666-666666666666",
+          "art:77777777-7777-4777-8777-777777777777"
+        ]
+      },
+      {
+        "stop_id": "sample-fountain",
+        "name": "Sample fountain (Rome)",
+        "location": {
+          "lat": 41.8911,
+          "lon": 12.4935
+        },
+        "artworks": [
+          "art:22222222-2222-4222-8222-222222222222"
+        ]
+      }
+    ]
+  }
+]

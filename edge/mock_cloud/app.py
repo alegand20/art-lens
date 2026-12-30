@@ -82,6 +82,13 @@ def create_app(cloud: MockCloud) -> FastAPI:
             raise HTTPException(404, "Unknown node")
         return cloud.sync(node_id, body.applied_version)
 
+    @app.post("/v1/nodes/{node_id}/itineraries/sync", dependencies=[_any_token])
+    async def sync_node_itineraries(node_id: str, body: SyncRequest) -> dict[str, Any]:
+        await simulate(cloud.faults.itineraries_status)
+        if node_id not in cloud.nodes:
+            raise HTTPException(404, "Unknown node")
+        return cloud.sync_itineraries(node_id, body.applied_version)
+
     @app.get("/v1/assets/{image_id}", dependencies=[_any_token])
     async def get_asset(image_id: str) -> Response:
         await simulate(cloud.faults.asset_status)
@@ -145,6 +152,9 @@ def create_app(cloud: MockCloud) -> FastAPI:
                     "applied_version": node.applied_version,
                     "last_seen": node.last_seen,
                     "artworks": len(node.cards),
+                    "itineraries_version": node.itineraries_version,
+                    "applied_itineraries_version": node.applied_itineraries_version,
+                    "itineraries": [itinerary["title"] for itinerary in node.itineraries],
                 }
                 for node_id, node in cloud.nodes.items()
             },

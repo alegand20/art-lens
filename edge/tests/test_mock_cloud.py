@@ -5,8 +5,9 @@ import json
 from hashlib import sha256
 
 import pytest
-from contract import CONTRACTS, check_error, check_response
+from contract import CONTRACTS, check_error, check_response, check_schema
 from fastapi.testclient import TestClient
+from jsonschema import ValidationError
 from mock_server import SAMPLE
 
 from mock_cloud.app import create_app
@@ -16,6 +17,7 @@ ARENA = "art:11111111-1111-4111-8111-111111111111"
 ROME = {"center": {"lat": 41.8902, "lon": 12.4922}, "radius_m": 10000, "base_url": "https://a.example.org", "compute_level": 1}
 ENTRY = json.loads((CONTRACTS / "fixtures/history_entry.json").read_text(encoding="utf-8"))
 NODES, NODE, SYNC, ASSET = "/v1/nodes", "/v1/nodes/{node_id}", "/v1/nodes/{node_id}/sync", "/v1/assets/{image_id}"
+ITINERARIES = "/v1/nodes/{node_id}/itineraries/sync"
 
 
 @pytest.fixture
@@ -67,6 +69,71 @@ def test_the_version_grows_only_when_the_node_is_affected(cloud):
     assert len(sync(cloud, version=2).json()["artworks"]) == 3
     assert sync(cloud, "ocean").json()["catalog_version"] == 0
     check_error(cloud.delete("/mock/artworks/unknown"), 404, "not_found")
+
+
+def sync_itineraries(cloud, node_id="rome", version=None):
+    response = cloud.post(f"/v1/nodes/{node_id}/itineraries/sync", json={"applied_version": version})
+    check_response("post", ITINERARIES, response)
+    return response
+
+
+def test_the_itineraries_of_a_node(cloud):
+    check_error(sync_itineraries(cloud), 404, "not_found")
+    cloud.put("/v1/nodes/rome", json=ROME)
+    answer = sync_itineraries(cloud).json()
+    assert (answer["itineraries_version"], answer["unchanged"]) == (1, False)
+    monuments, paintings = answer["itineraries"]
+    assert [len(stop["artworks"]) for stop in monuments["stops"] + paintings["stops"]] == [1, 1, 1, 3, 1]
+    museum = paintings["stops"][0]
+    # One of the paintings has no position of its own.
+    assert all(card["location"] == museum["location"] and card["node_id"] == "rome" for card in museum["artworks"])
+    # Without images they are not in the catalogue of the node.
+    assert not {card["artwork_id"] for card in museum["artworks"]} & {
+        card["artwork_id"] for card in sync(cloud).json()["artworks"]
+    }
+
+    same = sync_itineraries(cloud, version=1).json()
+    assert (same["itineraries_version"], same["unchanged"], same["itineraries"]) == (1, True, [])
+    assert sync_itineraries(cloud).json() == answer  # `null` always asks for everything.
+
+
+def test_the_version_of_the_itineraries_follows_their_artworks(cloud):
+    cloud.put("/v1/nodes/rome", json=ROME)
+    # Only one of the two itineraries has all its stops in this area.
+    cloud.put("/v1/nodes/centre", json=ROME | {"radius_m": 1450})
+    cloud.put("/v1/nodes/ocean", json=ROME | {"center": {"lat": 0, "lon": 0}})
+    for node_id, titles in {"rome": ["Sample monuments", "Sample paintings"], "centre": ["Sample paintings"]}.items():
+        itineraries = sync_itineraries(cloud, node_id).json()["itineraries"]
+        assert [itinerary["title"] for itinerary in itineraries] == titles
+    empty = sync_itineraries(cloud, "ocean").json()
+    assert (empty["itineraries_version"], empty["unchanged"], empty["itineraries"]) == (0, False, [])
+
+    cloud.delete(f"/mock/artworks/{ARENA}")
+    changed = sync_itineraries(cloud, version=1).json()
+    assert (changed["itineraries_version"], len(changed["itineraries"][0]["stops"])) == (2, 2)
+    assert sync_itineraries(cloud, "centre", 1).json()["unchanged"]
+
+
+def test_problems_of_the_itineraries(cloud, tmp_path):
+    cloud.put("/v1/nodes/rome", json=ROME)
+    for status, code in ((404, "not_found"), (503, "unavailable")):
+        cloud.put("/mock/faults", json={"itineraries_status": status})
+        check_error(sync_itineraries(cloud), status, code)
+        assert sync(cloud).status_code == 200
+    cloud.put("/mock/faults", json={"invalid_itinerary": True})
+    broken = cloud.post("/v1/nodes/rome/itineraries/sync", json={"applied_version": 1}).json()
+    assert (broken["unchanged"], len(broken["itineraries"])) == (False, 3)
+    with pytest.raises(ValidationError):
+        check_schema("ItinerarySyncResponse", broken)
+    cloud.put("/mock/faults", json={})
+    assert sync_itineraries(cloud, version=1).json()["unchanged"]
+    check_error(TestClient(cloud.app).post("/v1/nodes/rome/itineraries/sync", json={}), 401, "unauthorized")
+
+    # A folder with only the artworks.
+    (tmp_path / "artworks.json").write_text("[]")
+    other = TestClient(create_app(MockCloud(tmp_path)), headers={"Authorization": "Bearer node-secret"})
+    other.put("/v1/nodes/rome", json=ROME)
+    assert sync_itineraries(other).json()["itineraries"] == []
 
 
 def test_two_nodes_in_the_same_area_get_the_same_artworks(cloud):
