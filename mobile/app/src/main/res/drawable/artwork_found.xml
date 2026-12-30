@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artwork that the user has found: also a tick, for who does not tell the colours apart. On the map it is pin_found.xml. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M12,12m-11,0a11,11 0 1,1 22,0a11,11 0 1,1 -22,0" />
+    <path android:fillColor="#0B6E55" android:pathData="M12,12m-9,0a9,9 0 1,1 18,0a9,9 0 1,1 -18,0" />
+    <path
+        android:pathData="M8,12.5L11,15.5L16.5,9"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

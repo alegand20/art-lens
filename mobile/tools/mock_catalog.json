@@ -1,0 +1,945 @@
+{
+ "embedding_version": "dinov2s-224-v1",
+ "artworks": [
+  {
+   "artwork_id": "wd:Q10285",
+   "name": "Colosseo",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "monument",
+   "location": {
+    "lat": 41.890278,
+    "lon": 12.492222
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q10285",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Colosseo_2020.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+    "author": "FeaturedPics",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q10285-48c2b842",
+     "revision": 1,
+     "sha256": "b2b3b15d35d817e3dfad13ced80ca95277e542ba7d2ed2763b95d6a9eb159826",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg",
+     "author": "FeaturedPics",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "G9yEvJEDkL1E2DA84XyPvVvSj707Cpy8oJ4GPYFairwVQ3g99t28uyt1IbyMucE9JPCHvC7V4rw+CIk9S5V9vIByK73bypU9rIjfvF6iMb3MZo49LBsXPPw20LtGN7u8d/eEPEJulzwEWAC+4ZmRPGInwDw8E4G7GUN2vdPOKL1CuVI9Q8OIvR8GHj0VkBO8InvwvfyJc72Ni0W9YyoCO+NH+rwgzLk8gMT7O2pqj727ask8nKgXPU1dWD2WYre88mW5vXluKD3ZdVY8M0S9vU0w07uMYxm9pOotu0qJdT2v0K09kYRDPS63XD3CFsg8T0kzvDkrOTzZLiy9rmh2PaVUojwLpxM9Dx+dOjcPoDyyIso8B2d6vfwN/zqHKYq9FusvPSqRoT3tCuG90CkMPJRd2r1HmcW5giqmPLZmUjy0Kmk9sF/WPB2zNz3nUgo9Dj+jOn/WyboTSv86ztg8PQ5Qwj18zwU9pSGLPIn0kr2aeL68OS0RO8cbTD2On40805N6PNMjh71tqMk8uUunPLsl1D1vaV89i3gIPnkDOD0rQsE9EA7/Pd/Ktryid0O8ftLSPEFxuL1GYi29FrxmvVj+Aj3IKK27dHYoPLoh17zhOgO9Wd0ou2lv/T1IkJQ8XSyMvI6PWT2/WR+9aaTVvcpZj71DBjc64q+dvLCfW722n7E9wkjGvfKoL73sb7S8moc3vN1YWryC5rY9x9FJPVnJyzzk5N08bqIavfZBSb1sX8a82eefvO03Bz2OPJA9QhE0Pf5Mm73PJLI20WyOPXCSJDw8LQC8IfGfPZxl5LzJGPq8sQ5+PTBRD72Tn6m99i9qvEooxT0Af0A96700vTD9TD0YSdM8n1yqO8bT/L3+ZEY9a0EbPQa+cz2FeIa7ZLXaPIEilbyhdXi7jkG/O0riy7vRy4K8tE/APQ6CVT1Uy1A83KiYvHx12DxrA4G91vaRvZD/YLzNF8u8Cb6suwsqsL06Mse8+FunvHXdgj2xb3G9uUNIvYJCd72W6vs7GAtcPEbNrT0lLI+8IxKJPB8uALv8fo28qo6KvBdkQDvQjA08h2cwvb7Irr3uLuW8UhywvbNigD3clyw9Y8J4vftl0b0gdfI7MC++PEf/rTf148i5eJSiPQcc6Dwkx/k8+AL4PRXIOb0GfXY8MF4ePWgI3b0q59g73widO+gxo7yjda49132EPYB7ED12mAg9wQDsva0TvL1mvlO9al+ivbc6ITvKW+i8nanGPdUX1zxkiFs97ddHvJfcnzvI+Cg99v7RvGW01jwkAHy9VACcPBr/pb3Sxv685CumvZpHHD3FL4+9XkbBu/HSgDx9DO08iogSPVMxj7xolIC9KP6MvfdFvTwUMFk8NLE8PeNtbbwlwkm9RR3tvdrvLL1s5gy8ai52POIFubqghaK9s8yBPNn6NT1baAU9DNtBPf0JaDsPEy28wH+ova8zFT3vox49kr0hPEEw97yNDj688lnDvQZEYD3SV3w8Wc3uOzbS1jx4IrI8RXKLPFLLobwFNtM8PN4MvS5C+72C6vC8FxrhPPw/AT0sM+M9oJQevAhesbxv+5W9I1RqPdMPI70B4yI9SJwovet+cz3Vqyq9W/gOPeMciDxU+FG8jRarvcAG3zxnV6G9plLNPPkE1zzheC+9oSrPvfK0njwgIxQ8uLJDPQR4gr1LQJc71PxfPOJsLj3ye5+8gCmlPSXNhD1sXj27AsvrPI9ZhD0FzDG+jp/hPBZuBj2nlTq9ivSmvcQX4rwlJcm72r37PJXuijxiVVs90CS/vRnWlDrzvaa8RvKNPIgFWDwH5QI94Kq2vUZE7DyFoIE9la6fvEfRPrws4ua8eIhnPV79gb2GuI88uxpCvOBoWL3NWWw8Fbt1PYlwEr2FcLW8MzFCPFlBoLy15mO9QywKvRjlpb3MPyG8LdyHPOZ7Sr0YXtk7RxtCvL+XP72kwh09WREEveTiXDvXxJ89CZhbPA2c5T3dyRY9m+jmO/Vx0T0TDsK9SanxPNlF57u9MCA9u2WpPL0VWblZ/Ua7",
+     "thumbnail_path": "/v1/references/Q10285-48c2b842/thumbnail"
+    },
+    {
+     "image_id": "Q10285-6267ecb4",
+     "revision": 1,
+     "sha256": "d54b16a342b13745cbaca80f0c7c67180c66f205695ecf6212f19e18dab20749",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Panoramic_photograph_of_interior_of_Colosseum.jpg",
+     "author": "ThePhotografer",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q10285-6267ecb4/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q12512",
+   "name": "Basilica di San Pietro",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.902222,
+    "lon": 12.453417
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q12512",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Saint_Peter%27s_Basilica_facade,_Rome,_Italy.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Saint_Peter%27s_Basilica_facade,_Rome,_Italy.jpg",
+    "author": "Jebulon",
+    "license": "CC0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q12512-2266b9dc",
+     "revision": 1,
+     "sha256": "8ee2b2c81be9b1a5abbd09d502d2eaa1c9e44e243bbfcca7c3cc16ababe309d6",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Saint_Peter%27s_Basilica_facade,_Rome,_Italy.jpg",
+     "author": "Jebulon",
+     "license": "CC0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q12512-2266b9dc/thumbnail"
+    },
+    {
+     "image_id": "Q12512-29446d5b",
+     "revision": 1,
+     "sha256": "c4f0a9f9d2fd4634f4303122db3a94a3f7a4ba5b41fb0c61e7520aeba91ced90",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_San_Pietro_in_Vaticano_September_2015-1a.jpg",
+     "author": "Alvesgaspar",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q12512-29446d5b/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q185382",
+   "name": "Fontana di Trevi",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "fountain",
+   "location": {
+    "lat": 41.900932,
+    "lon": 12.483313
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q185382",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Rome_(IT),_Trevi-Brunnen_--_2013_--_3600.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rome_(IT),_Trevi-Brunnen_--_2013_--_3600.jpg",
+    "author": "Dietmar Rabich",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q185382-6a1e695f",
+     "revision": 1,
+     "sha256": "16510d078154979f7f24ffd95546cb154a422a4739b79813046c86d36ce5a44d",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Rome_(IT),_Trevi-Brunnen_--_2013_--_3600.jpg",
+     "author": "Dietmar Rabich",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q185382-6a1e695f/thumbnail"
+    },
+    {
+     "image_id": "Q185382-ab9b982a",
+     "revision": 1,
+     "sha256": "b63dca6940b0a448178e4a5fefcb8a1f9a0ad2d2af470c0f2e32e9f306502768",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Trevi_Fountain_-_Roma.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q185382-ab9b982a/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q192784",
+   "name": "Colonna Traiana",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "monument",
+   "location": {
+    "lat": 41.895833,
+    "lon": 12.484167
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q192784",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Trajan%27s_Column_HD.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trajan%27s_Column_HD.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q192784-a135b02e",
+     "revision": 1,
+     "sha256": "df73a614735aee632845d7d12271f9c08eb601b621b4376ee2065c2b03e63e63",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Trajan%27s_Column_HD.jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q192784-a135b02e/thumbnail"
+    },
+    {
+     "image_id": "Q192784-a1c1a9bd",
+     "revision": 1,
+     "sha256": "c5d3da314e52719eca1c715714603c22097e8771571e5df89994806888f12472",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Trajan_column_(Rome)_September_2015-2.jpg",
+     "author": "Alvesgaspar",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q192784-a1c1a9bd/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q486382",
+   "name": "Castel Sant'Angelo",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.903044,
+    "lon": 12.466307
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q486382",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Castel_Sant%27Angelo_(_Mausoleo_di_Andriano).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Castel_Sant%27Angelo_(_Mausoleo_di_Andriano).jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q486382-0465577e",
+     "revision": 1,
+     "sha256": "71cd373117b6978475d7d1cbd7b9b3e00d283ae661bf73da25da58e5cbff2bf9",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Castel_Sant%27Angelo_(_Mausoleo_di_Andriano).jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q486382-0465577e/thumbnail"
+    },
+    {
+     "image_id": "Q486382-57720622",
+     "revision": 1,
+     "sha256": "e2ebc118e0f218b8faa2fbca0986a9713fcabe60a3ac34cf9892fd02c401bd5a",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Castel_Sant%27Angelo_at_Night.jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q486382-57720622/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q506234",
+   "name": "Vittoriano",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "monument",
+   "location": {
+    "lat": 41.894722,
+    "lon": 12.483056
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q506234",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Vittoriano_Altare_della_Patria_2013-09-16.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Vittoriano_Altare_della_Patria_2013-09-16.jpg",
+    "author": "Max_Ryazanov",
+    "license": "CC BY-SA 3.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q506234-0cdfbad1",
+     "revision": 1,
+     "sha256": "5d63bbda2fe8eedba8d1a39fd98bad3ddcde4064b9d2989be1af93eceb0f9ff4",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Vittoriano_Altare_della_Patria_2013-09-16.jpg",
+     "author": "Max_Ryazanov",
+     "license": "CC BY-SA 3.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q506234-0cdfbad1/thumbnail"
+    },
+    {
+     "image_id": "Q506234-2a49f0d6",
+     "revision": 1,
+     "sha256": "f58d8170355425927c7b66a4501cb12570ac92d42e9a6151a9dff772a1a4a201",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Altar_della_Patria_September_2015-1.jpg",
+     "author": "Alvesgaspar",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q506234-2a49f0d6/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q5786",
+   "name": "Arco di Costantino",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "monument",
+   "location": {
+    "lat": 41.889828,
+    "lon": 12.490605
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q5786",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Arch_of_Constantine_at_Night_(Rome).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Arch_of_Constantine_at_Night_(Rome).jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q5786-95341c0f",
+     "revision": 1,
+     "sha256": "ebccdf288e63edcd4521547d766282f7a07a5a46630c4efefb51fbffed9ea228",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Arch_of_Constantine_at_Night_(Rome).jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q5786-95341c0f/thumbnail"
+    },
+    {
+     "image_id": "Q5786-459a70f4",
+     "revision": 1,
+     "sha256": "2a6090656b45d906a65eb6166f92d99fce4ea6096bc4800c5ef1620d59bb46dd",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Arch_of_Constantine_(Rome)_-_South_side,_from_Via_triumphalis.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q5786-459a70f4/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q655470",
+   "name": "fontana dei Quattro Fiumi",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "fountain",
+   "location": {
+    "lat": 41.898953,
+    "lon": 12.473075
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q655470",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Danube_fontana_dei_Quattro_Fiumi_Rome.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Danube_fontana_dei_Quattro_Fiumi_Rome.jpg",
+    "author": "Jastrow",
+    "license": "Public domain"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q655470-8212fa10",
+     "revision": 1,
+     "sha256": "5805c2af40a925c51e599f0d37d783fc4d3299cdf45e7c7d8794f49a04063f0a",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Danube_fontana_dei_Quattro_Fiumi_Rome.jpg",
+     "author": "Jastrow",
+     "license": "Public domain",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q655470-8212fa10/thumbnail"
+    },
+    {
+     "image_id": "Q655470-2d064ab8",
+     "revision": 1,
+     "sha256": "31ad8801ba79484a801e17bd2bba3bef12a6607265ea4cf254320374357e1cc2",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Fiumi_Fountain_%E5%9B%9B%E6%B2%B3%E5%99%B4%E6%B3%89_-_panoramio.jpg",
+     "author": "lienyuan lee",
+     "license": "CC BY 3.0",
+     "embedding_b64": "f6FfvQy1arwJ6nU8zhvpPELMGTxwcC09uj6OPQQDKb0ZteU9xbtsPaChB72irDM9FA/vPHw80DtEuwE901OYPdsUZb3UTN28CluePCGAhL0VNSg9AcXavIT0tDx/FSo9qYVKPXcLsD370Q69xASMPRlbiz10nE29GlcDO1wF0bzPf4093V8pPRXBEb0KvNe9+RZZvMICs7v2y0E8DD1fPaSCNj2r0FU8RCeXvMwYmD1V9jE9YCWzvf/PfzwqkBW9aaywPE1kp72fa9k6ataSPVII+TyVuZu9YN22vBKbBD3Gm7W9OtHxO2XQuL3FN4s81UHePEeT6LtXmWO9nOz/PM13rrtSil08L8XXvG+6kbqswnk9zZLjPdReEL2LkGy51+CwvevfIb3lu0M9BTutPC88nr0Ki3A8aqqKvAy1RrznNxs9IlvbPeEyzLxLkps8n5SgvQ4Zt7ycKH28Wh/LPOxOTDwWgtc7fPMLPQKQPr1HJFg83QRfve00Ij2XYXQ9/AiKPCetYr20Mlq9w1G0vZ6YED2k1vg9H42CPZpwoL1i9Yi8lGRsPdZyjDosk6A8GPQmvIw3ir1XIYQ8f4VZO+r5vT2l2rW8vsyvvHXiAjwkirc73zU5PfqpAb2NM7o6jbuMvaGtjz1CQhK9fsHCvOmRjr1aesO8pUUAPrH/T70jG6G8dgiXveZqWr0GRiQ8y1bGvWkCGj0LSQA9ykW6PWyqGT1iDD68q0o7vagLObzrD++8cLMJu+HIIb2zxZS9wu+uu5oFUzwt/l+8eXFuPauWQD3VGKI7IRg4vabhSL1Dobc8aA1Mvck/pL1xGhW8FDt5vXLabDxa8U49JArqvMK6m71/OOk8p0xGvUFDoT03P109JxYivDznFz2v9Im9iVqavVicuTugQIK96GqTvSSmU7zU+v28K0WFOz7YrT13gvo88J+ePMtPrb2htlK9j38CPAkZoDuLGky8Bl+vPKbSlDxehKA7AdBgPVFNXj1JN549z4jRPEawDrsqX5K9iwC1vHmmobw9Fgg+JMn5O5W4nrzyXDC+eLpNPJpfnrwZLNk81gknO6odiLzm9py8qVsTPeHgiDw86ws9XT2DPPmpIT7HBw+8SEgkPclBN71gwhM99iw0PEqexD1C63I9Cc9VvCsYXD0SSGI7ZY4CPLZS0LqC3Ue9GikZvl9kaL25kSO8FcdXPDTUBr7EYUQ8kLS0PbVQ97yrJL69kA08vYd9cruYLM+7VGGOPYxwxTvTPEc9tD9nvXIAHb1nO5A9Z+sZvXOF7Lz118e8snAAPYoJlb2JPgY94wVJvcNsF70LU6k9RYuZvGYIQzzqGqQ7c5KUPRbpnjjaHSC9jPuKvdE+OLz2rH89/lTLvKCIXzzS2CS9uV5HvbmNtLzLUGu82MnIPKdKab22ESA9UhndOv1jbr1gkS29dxNIvEcSYjzJ+SK8SRVoPftwrz12PhE9PRu4OiRFCj6UYZ28a2jGO625+zyFj7s8JzTsPKEenL0JIzE8wYIfviRtW73oR1C9uvwUO4iSvjzNM3I8fSg5PRj987wMJnc91wQUPucIBL1u9ac9dfQPPRjWtb2XCWy9T2l7PROdVL0tMTe9jzwAPQlDRD1dSF490nIhvHSpaD2tXiA9+8uWvZK1Yj3Hot89JL1RvL7VnD28Tna9eYtgPb6Nwj0oC7y96AaiPYS6wLvhr6m9pJDwvBidpLwpuio79lNDvZEGPD0ve0O4JdfwPG7V3jyWAa48+pDbvGd/PL25I1k9JxjUvD0Kz7wnGhs9JGrZu18hqjxAjIQ5VaYYPa4Piz0U2YQ9iJ50vN2HvDzEtIk96yhePZCVSTwS0Ck9/pobPfduzrw7tQi8RSkmPTnDpDpMEau7uhuKPGTa2jwU3By9toGSvTRmAjy64IU8hJpsvMBuPr0HlmG84suUPR0ZzjzyIzS8KgZOve4ax707KQQ8O9oPvVRhKz208Tw9k1ZCvSyGgDwmKvK8DrPEvOk2Pb3BszG9cbslPcxRTzx1/Ie9VbHjPOUk6DzmHZM9",
+     "thumbnail_path": "/v1/references/Q655470-2d064ab8/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q725404",
+   "name": "piramide Cestia",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "monument",
+   "location": {
+    "lat": 41.876389,
+    "lon": 12.480833
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q725404",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Piramide_Cestia.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Piramide_Cestia.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q725404-905d39fc",
+     "revision": 1,
+     "sha256": "dde3cc7c8fe10f90674b71f32b5486685adea41544f454696ae877aa51ba5e59",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Piramide_Cestia.jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q725404-905d39fc/thumbnail"
+    },
+    {
+     "image_id": "Q725404-337c2bbf",
+     "revision": 1,
+     "sha256": "17cecbed46fcf91ce29853bc87cc56aa5ab3b3a68096a15e3d917a2892157267",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Pyramide_Caio_Cestio_-_Rome_(IT62)_-_2021-08-29_-_3.jpg",
+     "author": "Chabe01",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q725404-337c2bbf/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q99309",
+   "name": "Pantheon",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.898611,
+    "lon": 12.476944
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q99309",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Pantheon_Rom_1_cropped.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Pantheon_Rom_1_cropped.jpg",
+    "author": "Rabax63",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q99309-af24ed9f",
+     "revision": 1,
+     "sha256": "e9ea15d7ca186649e0a129d02d5b5a5458ad6e60162695377079d9bf54db6e1c",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Pantheon_Rom_1_cropped.jpg",
+     "author": "Rabax63",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q99309-af24ed9f/thumbnail"
+    },
+    {
+     "image_id": "Q99309-1b78eb2c",
+     "revision": 1,
+     "sha256": "3cf5b4805717fb3c9f42738d3584975cd3cf06c615069fdc0b010846e9003a10",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Pantheon_(Rome)_-_Right_side_and_front.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q99309-1b78eb2c/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q186282",
+   "name": "basilica di Santa Maria Maggiore",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.8975,
+    "lon": 12.498611
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q186282",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Rome_-_Basilique_Sainte-Marie_Majeure.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Rome_-_Basilique_Sainte-Marie_Majeure.jpg",
+    "author": "Jean-Pol GRANDMONT",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q186282-2cba6a19",
+     "revision": 1,
+     "sha256": "08a097c6f275daee1863c3ac5cf8a4b4e3d6b86b39260d178c1db93db90b9d88",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Rome_-_Basilique_Sainte-Marie_Majeure.jpg",
+     "author": "Jean-Pol GRANDMONT",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q186282-2cba6a19/thumbnail"
+    },
+    {
+     "image_id": "Q186282-ecc21090",
+     "revision": 1,
+     "sha256": "f8f0e2253217d305bceb574e60e8a95535c92bc607d14b6dfb2f99a46944000a",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Santa_Maria_Maggiore_-_Roma.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "Zozfu4VKC72zZWi9ey7lO1FEaTosiRE9CMOSvN0wmbxq/q89rQxlvHOvbb1A1ZY9DavlvJW9+DsXejY8VRPDve2E1L00JWI7HRVNvZnm0zkIQ5w8PtgQPW1kKb3vDEs9heS/PUIFgzwPIXM6YBQlvXk5aD36ynO9D1wnPc2oMz1D7Ko9lhqgu9GVpzzY4sK9Gp8LPX2rHT3j6OA8y/sPPXi7UTw5A1q9XSxau6aWoT1jDEQ9ew6aPG5IGzxWCAe9lccSPu3ge73oq4G9aZTPvdL+Nzx+8wW91tp7vfG4Zr0PJaw83OTLuuyY0zzUvBU8IMblvAStAb3tQUY8vfPMvCpZQbuLCqS7O086PWKXbj14IRY9YnwTPQ8D+LzBlEc9DojBvXHX7jxpNhE95J2hPCL0mTz0joO9AOOPPB3fdDxZDKY7Cpv0PWEBdjzpcdQ8qUQFvQcSA7ztlC68atncPb1Fir0pBUA9eOCJPRR3nj0VjqG9wbAlPO4CwD3L9oM93mhmPQR3Jz3izi48shWGPKExgTwnZWY9vtlcvOHRBT38P4Y8raXXO62b7D2Vbwq8H+Uquym1y7zQone9RA8wPEGPbj1oivm8zeXHvco4Cz0BjhM91knDPUuIZTuoWok9TdKrPMI0yz36taO82ggAO2Qjoz19VII8vnqYPSTjWr2j13c90J8WvU29DLxenvk8gngUvYuSlz0hn/86iqJuO72Toz1aSkQ9Nv6ZPAupe7xMwb29q666vfE4S72Bw/U8xqxRPeuAdD1UwpI8ydhKvUB0QrukvoQ8LvBTvZtk7706hlq9A0M+vffcRr3o0oI8OygcvXuzJLzMEJG9N1d+vGz2a72auIu9y/uuPVrhy7x6BsK83DSFvVBp0Dwokso8IWBtO8jOCr2wppG84qmevSToM71Jhay9TISHvB2ky7yyPwM9qKCxvEEbjT2CTKm9cMcsvc9x2Dx5C5o9rc3OvSdWjDy138W83H01PAsvpjtUjcY9OLY2PcfYNr0MoSM8nzNTPJEnn72UpLe7FFkuvcnSijymj8Q8/DZHPAXR57tYvpQ8WxqFva0piL1wu9o85GhSPJpPqzyTuZw8HTUCvSFotrvyaGM9zp1ivaPlM72LlWo9LLxbPcXScj3EnX89dbTdPbrYRD1Zs+c82U2lPUzeFD3wrPs9FWAtvecy2jspCqC80CvGu4AMubzHUVw7YLyQPMnSSL3xkeg8Q6eHPapYSz2sjFs8L7TavN5Q6Lzs2BM9JnE3vRBZEL2qBJI72moePfaUTLxF3hu9gamHvcVZwL2Jzro8Qy2UPIRAZT1mccW8LvGPvUQpy7x8iUo8ABe5O1aMUL2/T4O984atvKUfG72THQo9ybjdvGGrrbtuh8a9Ogf3vWK2AL1bewy9Vu6FvO0THD0qj1M9Zf8jvr7JRLzlnU47TddfPcx19Tzgo3G8pfcPvTITEj0kWYw9+hAxPH3K0T2G6s+8wJC3vYQdlrwNcd08KpQ2vf1ytL0xEWi9LDZ4PI/ngD2bD3g9WHrqvOmKSr27MyE9c+o3PdcQcb0yJhs9aDcVvXwiAj0H9Fi9L8hivLUWYb3cNOg8Zx8EvVHVmb1rSs671JzjPCTpaT1bMTS9k9IhPHilQDyGzwc+G95dPQnF9DyXM5Y7AFSYPEuEnD3+XSO9+DHYPUXu4bu2/WW9vAchPGo/rT01ibK9NFHqu4Egxjvq9iQ99go1vddQnTyz/bW9yf1mPalloT1Pvzg8y7h5Pco3Db2s0pk9BfcXvSRmQj1EXOC8PmhsvVnDQLt6wRo9YqhjPZAvFT3A9QK9pT+NPLODQLwOntK8OTuBPccdYT2HHoe9Jg7AuwDRWr3CTCE6p/5GvOuh/bxWL1C9bijhvOV4n73heGs9Bq3/PGzwib2fmiA9eXzePAoTGDyRNcq5UDbRPaxTob3GuIE7b5JovUax9b0xALG8PaulvTfOkj1yzok88NbpvH094jzut8M8bUdxvZv8BD1h7AO9cCFSPRUW/j3hv9U8NSGsvFe2O72Uki09",
+     "thumbnail_path": "/v1/references/Q186282-ecc21090/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q542070",
+   "name": "basilica di San Pietro in Vincoli",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.893872,
+    "lon": 12.493069
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q542070",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/San_Pietro_in_Vincoli.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:San_Pietro_in_Vincoli.JPG",
+    "author": "Gobbler",
+    "license": "CC BY-SA 1.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q542070-381271dd",
+     "revision": 1,
+     "sha256": "488d19bb4a5d41c98c157878f856a1cc48801491b291367eaf225dc927026a18",
+     "source_url": "https://commons.wikimedia.org/wiki/File:San_Pietro_in_Vincoli.JPG",
+     "author": "Gobbler",
+     "license": "CC BY-SA 1.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q542070-381271dd/thumbnail"
+    },
+    {
+     "image_id": "Q542070-28831cb7",
+     "revision": 1,
+     "sha256": "3535078c06df88f899990b70fa9169434c3cea7de116b15cdbbdcd1b9472d0cc",
+     "source_url": "https://commons.wikimedia.org/wiki/File:San_Pietro_in_Vincoli_-_Roma,_facciata.jpg",
+     "author": "Luciano Tronati",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q542070-28831cb7/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1333433",
+   "name": "Estasi di santa Teresa d'Avila",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "statue",
+   "location": {
+    "lat": 41.904722,
+    "lon": 12.494167
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1333433",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Ecstasy_of_St._Teresa_HDR.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ecstasy_of_St._Teresa_HDR.jpg",
+    "author": "Livioandronico2013",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1333433-1aae060f",
+     "revision": 1,
+     "sha256": "c0dedf08e0366b7d8521d5d101b4bb72bf0b7ccacfb79f12a0405a10158d0a32",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Ecstasy_of_St._Teresa_HDR.jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1333433-1aae060f/thumbnail"
+    },
+    {
+     "image_id": "Q1333433-4303e11f",
+     "revision": 1,
+     "sha256": "bb6e932fa60dc6ff29c87c314ab791277ed2e6797376a0577c41e36727df2d5d",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Cornaro_chapel_in_Santa_Maria_della_Vittoria_in_Rome_HDR.jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1333433-4303e11f/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1136614",
+   "name": "Palazzo Barberini",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.903324,
+    "lon": 12.489856
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1136614",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/PalaisBarberini-Facade_avant_du_palais.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:PalaisBarberini-Facade_avant_du_palais.JPG",
+    "author": "Mallowtek",
+    "license": "CC BY-SA 3.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1136614-061c4c25",
+     "revision": 1,
+     "sha256": "1a8ca830a1b2c6d1b52afac7de5f5f4abf7e3c84397fdf335ce6d2f14442a29b",
+     "source_url": "https://commons.wikimedia.org/wiki/File:PalaisBarberini-Facade_avant_du_palais.JPG",
+     "author": "Mallowtek",
+     "license": "CC BY-SA 3.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1136614-061c4c25/thumbnail"
+    },
+    {
+     "image_id": "Q1136614-cc962493",
+     "revision": 1,
+     "sha256": "77b2a04956e423c659d024497d35402b09a992554058ed1a77c78487ba5a7a1e",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Palazzo_Barberini_-_esterno.jpg",
+     "author": "PubblicUsername",
+     "license": "CC BY 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1136614-cc962493/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1989744",
+   "name": "Mosè",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "statue",
+   "location": {
+    "lat": 41.893772,
+    "lon": 12.493306
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1989744",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Mos%C3%A9_(2475015425).jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Mos%C3%A9_(2475015425).jpg",
+    "author": "Dino Quinzani from Brescia, Italy",
+    "license": "CC BY-SA 2.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1989744-320805a3",
+     "revision": 1,
+     "sha256": "a67802f1108758ca2bfb0692d1c8bcee994c4ad3bfa45afcac162957c01d0650",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Mos%C3%A9_(2475015425).jpg",
+     "author": "Dino Quinzani from Brescia, Italy",
+     "license": "CC BY-SA 2.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1989744-320805a3/thumbnail"
+    },
+    {
+     "image_id": "Q1989744-ad60fdca",
+     "revision": 1,
+     "sha256": "7992fe21a20f8b21d77834f5e569eb9e3108b0fd67d6cfa8c760cc357133f4a0",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Michelangelo%27s_Moses_(Rome).jpg",
+     "author": "Livioandronico2013",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "nC3AvEG3lb2+q5u9a1eyvCTiA72+G6o8G0yUPSuYG72EHcU9bNyFPXfwwr2rW868RKWkvQulZT2ksxY9EsnEPdme5b1dj727BCgDPF0hI7zT8oc8n4IsvRRAA7zFNxI8m093vLN69Dz6iZ49lD8wPatmjj2xkm29Xl2tPdgbCzyHGgY8FBPjPASCJb0JCEI99p6oPRbiZj3Gcx29su+iPdSqLj0CRwU9W98WvcSVpzxT5308yzF2u6KDrDzXw6M9gC4CPM5QNrzvW/a87yorPX/36jj0PCE9MXXevQDDAb35ox091FU4PdKMi73HRG88eBd3vYYoh7wPOom7Bp75u4cB1LwwtWQ9WtQcvfgptrzythc91oInPeukqL2AD8C7K6TtvOBN/rzuxNE8u/QpPOiYVT0skOu8RuGHvaaBkjsF0hW7Q8g6POZJHrs4L7m9MU6EvahTsT0OjkW7u+bEPOQJyz0DtYI8pD9oPZ2Xrz1nBA89Q3U2vtvXH701/vC8bawEPYFHjTt0dHQ8MPhiu5jdVDy6iGA9RvE/vWVCa7x19aq9TKSEPeBIeD2SB2g9/ZxbPJo7UDyQNr09f2frvAZA4rzwEQ+9o4qtPGfyXjuwhOy7AsugukeJMjxj4Tk9RS+OvY9kAz3kQDk9J5YxPdbePD0651U7ZSBNPc1WDD1Du1i8smIHPgcJwry6Oho76TPZvd0d0zwSNcQ9kAaHvezgcj01ozO91+lPPNNYKLy18Ye7HxgvPHBHDTzjG0q89/hpvdc2/DywRDA9CJQrPTzndL05AqU9lbSGvTRYsLzgbn49RL8rO9nU+b05Rlu9QueqvasSILySd4u8A35jvRJ09TzFfKs91xSEvN0Kj7w4nx485YD6PJ31Srz6e4m9KTPhvetszTzUUEi9FQhivXaQnrq7uFO9bFF/PR9Ucr3L5sO8wFxXPLMcdL10d569tiiRPGgIID10NXs8zojpPOYjW7zShKQ8K8YpPXEe4bypGEE9c28SPaX1GD0HrJu9+VJhPFOVSD1U/Kk9ftK1PLFUYL2TP569bBlnvbTTirrML349ZtYVvfQBJ702/6894WAQPV5sLrxxt3e8EDEdvPu6Ej2g2Bu8J3ZWvF+nn7ybGR68/XqavLjQbL2tZUm8UFzevPxkMT0JSxA9PCn4u6RO+ryshBo9ZblYvfYYqzy2oc08zqOivUk5bT3+wZY9c45WPPxRUbxZxty9JlL/vEZTMr0QGuU7FYKnPFR5kTzos5U9fbyZvRWYCz1vyTm8YlKivIwGhbwmWK88NffIuea1orzbokE96WuNvRQh/zt5YU47DdSiPe9i8LzJp9w8Z9Y5vCK3/r1E54c9O822vQM1HT3GeAE+mqUWPHwtIT2iw0q9szLmvBudIL1C4Iu7i1ukO/Cys7p005Q9r2P8u9G0Azy3NxQ99EEPPDhDVT1YHMu89AGavJgSRT0kbzU9R9KAO8WDKD1xMO68T3mTvORKmL3TQS29HPEAPhR27zx2KHI9+GTevMOWlLxHvIe8FCSaPbRiyLs9HHK9+6hlPWuS57zwPwA9qS+wvLn2SjsK8Oo8GGjlvXixaz3PZTU8j/eJvGCsObvAcrq9dDZMPYAokryMXIa9iCMfvpLEWDqffks9wTsQPfMarD3cEdA9b+bSPXYxpL11Inu9fE9vPLgarz0+45K8g9UcvPdQkD3ubgO+Kmatvb2q2LxsCLw7QKsUvY8ssz05qqO9jzQ7Pe9bf7tarhQ9oqhXPd+hkDy85EI95WY1PRfuA72Byni9T214u9WiUr1hslc9KobXPMeu/DxPw7o9cjBAPcCknb1hZUu6HDgfvc7JSb0hBgG9NvU9PA7YnLwnxgK9Mb5sPaFZNT3ZB768V3u/vSl+ML1oaU49s3XhO8nqKjt89Yk8gUG8vXB9Yb1s8HO9KLSFPW9RdTxKPfU8a9kdvVzW1L2DayE9GdJUvVHSs70MKUk9OUJhvUsF97yBVTy6Py0EvRaLCz0aeiy9eT6CvA9q8zwWUCY9pQwfPbFj77tmB0M8",
+     "thumbnail_path": "/v1/references/Q1989744-ad60fdca/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q569253",
+   "name": "basilica di Santa Maria degli Angeli e dei Martiri",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.903056,
+    "lon": 12.496944
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q569253",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Basilica_di_Santa_Maria_degli_Angeli_e_dei_Martiri_-_22-11-2019.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Santa_Maria_degli_Angeli_e_dei_Martiri_-_22-11-2019.jpg",
+    "author": "Gustavo La Pizza",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q569253-ffb71d4f",
+     "revision": 1,
+     "sha256": "fd77c7d68a7a5f8bcb0ebed8f62c9ed294329155ac7f23149ecc1ff26d9bf875",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Santa_Maria_degli_Angeli_e_dei_Martiri_-_22-11-2019.jpg",
+     "author": "Gustavo La Pizza",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q569253-ffb71d4f/thumbnail"
+    },
+    {
+     "image_id": "Q569253-065ff32e",
+     "revision": 1,
+     "sha256": "8c0dc18626c65b6f94e6913ddbc9e1c55181b019b8d258a832c39e37aadb428f",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Santa_Maria_degli_Angeli_(Rome)_-_Facade.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q569253-065ff32e/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1050350",
+   "name": "Teatro dell'Opera di Roma",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.900833,
+    "lon": 12.495556
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1050350",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Teatro_Costanzi_-_palchi.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Teatro_Costanzi_-_palchi.jpg",
+    "author": "Udine2812",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1050350-c5ec9169",
+     "revision": 1,
+     "sha256": "da96cc10dc6c7b9b82fe462e92a0c3eae084ea994e1f4f78eb351209d07a82a1",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Teatro_Costanzi_-_palchi.jpg",
+     "author": "Udine2812",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1050350-c5ec9169/thumbnail"
+    },
+    {
+     "image_id": "Q1050350-e0feee8b",
+     "revision": 1,
+     "sha256": "ba2650de866a87f2de0db32a46d460cc5c3d4152866e6e96cb25dde779928b9d",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Teatro_de_la_%C3%93pera,_Roma,_Italia,_2022-09-16,_DD_29.jpg",
+     "author": "Diego Delso",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1050350-e0feee8b/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q733890",
+   "name": "basilica di Santa Prassede",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.896111,
+    "lon": 12.498611
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q733890",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Santa_Prassede_Fa%C3%A7ade.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Santa_Prassede_Fa%C3%A7ade.jpg",
+    "author": "Mari27454",
+    "license": "CC BY-SA 3.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q733890-8fed9c6b",
+     "revision": 1,
+     "sha256": "bd9580313123f0f0ae87f38a8d418783a306c9118923123ec522d44e64bb8399",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Santa_Prassede_Fa%C3%A7ade.jpg",
+     "author": "Mari27454",
+     "license": "CC BY-SA 3.0",
+     "embedding_b64": "DEk1vZveEb3SW4E9VeRrubZ/Yzz6vIC8UE/kOoiPhb0Qrpq9fHa8PWFGgDwZIwA846yYPYftJryQMTS9V7g+vF031b0HMNE8uhwDPrFXDj2JGR097XX6vAQC5Tw9jRG6EmJ2PPJ6I70tdoS9XHoYPS9udTxwW7S99FyaO+RV5DuBppA8zAVHvcyGj7z1JSq92BgnPWFSjT1bS5C8FCWrPBBESLyp6Gw8aMhlvRHGhD06tTu9xlc+PQlr4T05Pqq8ZU3DPc1gzD3+JTU6JExHvfh5Db0wI/y8FzFVva6S171adYU8OtvbvLxti7xSXn+9X2QnvVhQU73aOAK9mc3dPSykU7zj06M9P1ywvMAKCj04kQU9nATDO3BEh70xmvE6dqbAPN0G3LyjBkI9G9FZPN5eMb16bBw9icLvPHpkxrzK8NI7IBxYPR9p4DtS3O8810bPu735/bvJnQk9wm4jPXws2rxv8568NFmOPC7euTzY3Ty8KAK8PAVe/zzn1pu8I2TvPFRS/rwegl89FDwCPZ8SqLyIgym8hlVhurcSpz32NLI7M25cPf2EGr1UJcC8zG+HvZq+eD1Lt9c64pzvu31BpzxVkH88X5VYPVVwfrtO+oo8VWXsvN/ZJLzcryc9b54APgMyNb2sjJ68+loEvSpuAjzfegC92XWWPTtJSrt0Exs8VG8SPS7aGrwGV569g+imva3OS7z+I3+9+pzEvM+a/DpVa5w798btuiXLqTuPRb69TVfovJT8dTycqIw9ZwCXvCQQ+TxAEGY9Ia6OOx2qa7waHIq8KF3EuYKoVr3fZuY8CASDPccbC71ScrG7iaC7PEFLDL0AHSe9At2evBuQkb2wfam8OC2iPSYDo7z7DIq7NyMUvgtVkD2/8yM9YQqivSBOhrzVgXu9zxOdvftLmj21Tpy87s3DPSS93zyc7Ia7WQewPepha7y7K1O8MgKoPcix9Dx29oY98jOrvWIqEDxppiw9vx8CPiiDej3ajxE9jkwtPS50kDy7yg68OyMBPlmC4L3Hdpa8tsVkPBFD/Lx9F1S7XSpzvfSufT1s4b89ijwGvZanRDzwbdK8KcZYPbFYRz1E+7W9DRCgPb24+ToHmQK9XAATvTIWs736dlS9R+WdveTsij3IiFc9w9TCPWp3bD2VOs48cATRPaKg8zvnGZo8cdupvRV3Qr2dhWK9TnsrvSeJAj0kpFA8v7m6PXeZd70eOcU716rePMAHEj2S9Ia8G82BPG2cQr22PS09x6igvKDvmr2r9vu8ol+muwKe0r2cfoc9D4s0PbAZjbyoneE9VRKSve5DdD1ycUI8H/dyvX92RD3FLQE8oembvRvNx7yFT0u9WpFhPE/uq7twNwE9yVo2vWo9cryqk4o8UPSmvHDJdL10ooQ74OIJvom2ur3OsB49VSMuPXfL/7zWja68ShDgvA9evDwl84E9CtmqPbrgk70QYOo9aE24PEu3v7zKvzg8I9+cvBIog7ttAdK8xkkfvRB9+jvGxGC9RP3EvcrsFb2HNS897MKSvBcIpryUNY+9RE9jPRufKD1o67Q9y/tHPKxAGD2GdOa8nvObvGAGjjwaEtO8VBQZvSt6EDxG+no91ETdPeJ5DLuUJBi9HE7NPIh9bD3bLHy7b54rPex6C70PBuy8K05APAu+Ar3QjC87RaISPf5YQz3nvuW8oTuPu/jdpTx+1LS8QROvPBYIC72I2Nu5fU3pvDW0bL3xD4O866iPPWK7Lzy/A4E9GA1gvDvWBL3tPo08BOrMPdSYO7zUhBQ+zsWKvczQM72TB0y7NqjGPAQ2yTx7qQ+9xPhJPbE1jr0fqk+9e487PSbujb1Sl9G6T8y/vD1BGb7Rd4C8nLEoveghCr1UzwQ+jKAavdkxw7wLkzW9g7BMvBbFQb3lgJ+8I/jkPGvXvr04dtG9cLslPc9Bjb3IMkO9dUOQPE/DDb4MVQY7eoY8vZBrNz1JUKW9XhI6vcec6D2CdYQ8hVKovEO4+zo563Q8YGy1vIZj3DvfTOY8VRowPd/lc710Zw68",
+     "thumbnail_path": "/v1/references/Q733890-8fed9c6b/thumbnail"
+    },
+    {
+     "image_id": "Q733890-cc1713f2",
+     "revision": 1,
+     "sha256": "622b46c0ffc738e7f0aa7ca0c6d474e2e6779cf6a2b9555df40eb03e9dd3af08",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Santa_Prassede_-_esterno.jpg",
+     "author": "Rione I Monti",
+     "license": "CC BY 4.0",
+     "embedding_b64": "1S4APZCKqDgJDN88Up5wvE3Uy73zZIM66gK5PJeLzjzA6ym98VsKPV9zqrz1r/a8iyqrvd5q4bwp8bK9kD1bPPY6AL5grdg8JTM6PY/Hur24oJw8hlggvUc8FDw2u8k8w1f5PPdy+7s04G69vLQNPCAAGD3/ykC8PpqEvI7zED0sy3s93ZYnvD4WRThe+SY9vY1sPfdtNT3mTj09qs8Pva6Awjw8TZw85u6evaZup7f09jW9sgAHPYMSsLzSxC08kP0rPaLJ5j02GO28t9g1vfeu6rwIUqK9DLa4vDpKAb2ceC09kuUNPXxc3TsrVcq9Zs4DvRAuNbwF0W892W/JPbPNBD3dF0M9ypWYPXyVSjud8Sq9e2UnvY+oeL1oiCk9ztZRvRy0w7yzgg491f56PA5M37rrLIA9jfInO35pOr3B+VS9rK8sPNI9iDth6ye9dnVgvBIK3jtNbDs8GvHKPNnlyb02AFW8cH/tPb2EGjxtvG29m07ovQ77uL3Ngao93dYPPbLiCj3Owis9QSOiPFBogTgCaZW9YPFhPaDFKj1Qwsc8pp+iPVy4kD1mWoq9jQa4vdm4Jz2pzfC8IVxCuQ5W0Dy62Qu9nU6sOIYOVL0l2qW8Rbc2vfNnEDyzX5Y7NVbnPcGSUj0pAYk8Ws+jvE0cvr2Kk888HzrZPdXfvj1eTYQ9kLq3PWHqEr15SKe9aoWIvSgTxTu4bra9OS5+vUnrPD2b0DI9d4hvvQcRsLyKTAu9Fp/5vOaPjj19zx89/2UMvbm0qD2CmDc8nyuave2KZD24yYQ8Qnk9vUM7/LxuXRO9TOc5PLdXpjup5Zk772QxvXDYQb1RlFu984/4vKADtL0vLZi9r1zYPW1IGrtrkF09OPWmvWUCGT0ZtQg9fsUAvSYeYz2OTeW8T6PkvBVAKD2WkFM8diPiPG6qBz2Tv7o8gNWqPLjHzrtsTRk95eGMPQcrwzx654o9tJTDOyd6NrzsESC9VXDYPbdArry6kow9nHFXPXnwlTy2Ej88njIBvdfghr16WbY8+SM5PbOxRL2ugZ670htOPNNJxzvfItc8cz9SvRD40jst8uc62VHmPPtiILnLaj29WlDBPW4aYbtw0US9wl1KvYPhKL01XBO9fOt8u1HNKz37G249NioVPZRu4TyqnSM9PXKGPR296buwh567xmG/vRuvAr3HB5K9uDwOPKkLTDvBkmk9UBktPeXFOb00yV89IUmrPVfEMT11z2K9XwffPMSM+b2JB8g8iJ5CvWwIgL29dEI8Wnc+vRl4gbzO8Ww9r13ZO8GOmTwffwM+FZIcvbd2gj3AjnY8ngi5O5MEhD2PXFe9JXtmvEaIMb1VpOy863/lPByttjxexgU+dSQAveLED70OCga8motHPav0AL2OKlC8lj6yve/UkL2oX649S9XSvRfJmDwPUSC9pp1OPDzibT1T69o9LlziPWm6mr0B20M9IhGCPKEW0D3mPFS8RJ1hvHhRtblcl4W8KH8nvO4EbjqOo4m8WAGmvfNEmLxKIfq8JRW1O9uDhz0qeUO9KZTVPGv4mz309bg9sATnvIygbD1MNBg9t66QvKO7mbxQlW48mpSTvRpbIb2bON26hhGbPUrLq7yUpNi8wJAtPVGWCz2/fQI9G3LYPH2CAz280WQ8+V7TvJl4Krwnbgg9fnCauhb0sD0Clwa83vcjPOYEgLyxMR6961EpPJ2wabsWoFa9Zi/8vRmjwzwsypK8Nh9+PJE/YL0vkTC5hhgTvPzZHT1oMD89kMiEPTiGkb2/LnM9hKyuvHqz5rwjv908eearPcCKljz4WRO98rruPQssJ73pwek7ZIg9PWqiH7zQqcM7E9uSu+hJv73Ehp09mb0OvYMHAD2fKIs90TqjvXog3DvoMJ48+8OIPT7rIr23qbS6lstvvckdgb3b3B++tPjNPenz27ehVta8NPZrPan3Ab5P0lO92fTevEgk6TzKeOC7csojvKH1AT7xDMQ8O+3fvLxwA7zNHGG93t5Bvb+n0bzZkR29uLgnPdN+i7x7ySg8",
+     "thumbnail_path": "/v1/references/Q733890-cc1713f2/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1568136",
+   "name": "chiesa di San Bernardo alle Terme",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.903611,
+    "lon": 12.494444
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1568136",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/San_Bernardo_alle_Terme_(Rome)_-_Front.jpg?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:San_Bernardo_alle_Terme_(Rome)_-_Front.jpg",
+    "author": "Architas",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1568136-cf22f3b2",
+     "revision": 1,
+     "sha256": "a37e697d57cee1005f11d543cefcf3b25873566b139ca8ae6554c36e6c1d31a6",
+     "source_url": "https://commons.wikimedia.org/wiki/File:San_Bernardo_alle_Terme_(Rome)_-_Front.jpg",
+     "author": "Architas",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "Rxu5vKH8hb16iPK8mdCiPQdh4LzmIDO9QU+BO/5Aprx5EGk7M84TPRIOZ71w57q8eonGu9E18Txb+WG8fTCOPFphzb1NKUk9tc4LPGsPI735HmQ9qOu4POKOfTzYAem73pxRPRg1irueiFa9HjcSvahGtDwsV5S8Qp9CvKU2zru6f2g9xkcMvOfDQz0dTAe9YBMFPmRDpj362JQ9sbCfvUTMn70/2Ha8ZNlAvVQrjj0qxxe9RSYEPb6Zkj1I+w89E+u1PennLzxQH/47NmyXvFLWYz3ZnQu9Vv2vvT4zRz2sBl89lCvTPOD9ajyvkw69Km7XvdXcDL1MYAU9nuB+Pa3Gjz2WpRg9ZeEpvVoeX71yMJw9gpMHPb87UDwSVTc9DcNlvfiyODxlPSe9LOcpu+aaib0SfK48JQGgvCPA1rvkpMG8OeVRPa8an7v0mUg9p/ZHvQl1mz2I0289QDumPWewh7u8uEo7J7ipPUS2tT2zjjM8ubG1vS1FO72ySZM9aW4gPRwYF7x6UlE8fI6RPHELjDzdDQc6q3s7Pbbpmj34Bks9P3X4PDBlNT3xx6u8gPgqvdpEGT0DnIe9QIOCvP1CVL2eMvW8sFn2vJHULzwE1vo8EtKKvdP7xDwUsTs8eis+PRzqV7uJ0849YPs1vWRrqb1WADC8nLiSPYenlj0AkBA9Ba4WPCeQHb3xvdU8xi2mvS/Wy7sooE68jAUNva2j87xNZqQ93uumvQh5xb3ajK+9lT4vPKyPGb0zVbA9aO1OPbLbgj0JylS64li8OyBXi70SGmW8yzrFu/qseDwTBDU9mr5lvcrhn7zZ9zy9vadrvEqVrrx99so89XBCvYHrnr10tMg8zT7CO3pFgD3J1rO9PxfPveyc0T1V+VQ9mprTvF/Yqzx9W1y9Fz0JvW8GxDytYAq+HAOUPWd/uT10s1W9RKi0u39nlb1mpLW8HFUoPe+knjk2MHk9RZdWPPvex72JV+u7pJUEPmg2a7sKaYE8jwcJPX5cLb1NbpO8gA9hPZve7LyxNa68FviMPPX5ab24uJC8YgMGPTXdkzvK0Ry9BLm0vbHFBD3jKUo78oS+PdxtpT1/SLg7rqtpPdteBDzAw3s8vVj9uqPbm71u4KG9HIWmvYRu6zx22wQ9pCthPT/3Nz1SRyM9w6mFPWqg2byvR8O8eRERvug1T7321Ga78+jcPdwG+LzuFSs9GUksPWZQhL04NWY9jWLoPPYGc7wBDuM8/yLBPdUF67yPl049MgoBvbyAeL167ng9AidnvHtUUD2+mIs8uYrku+bKA72I4tU8jWJAvZH15jvnO0o9YqYQPVYSzD3inga7tpcRvYOuz72p+Cc9W6awOVYVs7zlIAM+yfs5PIu2tbwQ9dm9CYmavQ2murz1ZaC87vZ9vfR7kL0cMnS7f/RMPLrwjL0Khp69sTtPvQ61fr1BIo892HCWPBVLHr09nHM9DhH5PKjnej0CCcc7M/yZvSqtAr3Htxo9rg/uPPex+zxF6VO8sSvYvYjfqLwbKpm95DahPP2zBz3rvZq7BIwRPX+aPj1WO4Q9Vpm6vflmaTz2EbI8RClVPAuZF714DcA7YPZpvSnPkjxG9Ii9VdCSPRwB5DuxcCe8SuUlvdoQUj1goSi7yOwdPNX+5Dwhfpi977YIvSVLBj1AVJ68tS+0PBDW9Dy3doK9gkizPGR6iD0zlY89d6z6vBKgBT32Zaq9Tqqmuf3/qzvwUwm9mf29PPDcnLo2RJQ9uYBtPCy4lTxvuh47tr+6POZF4r05XII9Q5mfvYTBi71a+km89cWfPDPYo7tUy4y8QoTFOxPMnru+vzk92sxgPV7xSz3TN9s8/DkxvO+Y+LwSe4+9WvvOvPvuS719ahK6nXsBPZ5si7xzBIG8U/afvDKpAL0RoCu81u9YvUYJqL34U8q9Ona6Pa+seb2xdIe9yOwJvf7sSL5Eap88hmELvUQsAD20q4C8sDOevFnCpztBKCS8vInhvBwhMT0ToTu9zdOtvEgl8bzHiZE9zS7mO3C9vLzjOlk9",
+     "thumbnail_path": "/v1/references/Q1568136-cf22f3b2/thumbnail"
+    },
+    {
+     "image_id": "Q1568136-23928f98",
+     "revision": 1,
+     "sha256": "016ec0ebbd83afd1e290751802b426486bf0eb3cb30832932beda09ce57d68bf",
+     "source_url": "https://commons.wikimedia.org/wiki/File:San_Bernardo_alle_Terme_(Roma)_-_Front.jpg",
+     "author": "NikonZ7II",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1568136-23928f98/thumbnail"
+    }
+   ]
+  },
+  {
+   "artwork_id": "wd:Q1785642",
+   "name": "chiesa di Sant'Eusebio",
+   "description": "MOCK: scheda di prova, non è una descrizione verificata.",
+   "type": "building",
+   "location": {
+    "lat": 41.896272,
+    "lon": 12.503719
+   },
+   "verification_status": "verified",
+   "sources": [
+    {
+     "url": "https://www.wikidata.org/wiki/Q1785642",
+     "title": "Wikidata"
+    }
+   ],
+   "image": {
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Chiesa_di_Sant%27Eusebio.JPG?width=960",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Sant%27Eusebio.JPG",
+    "author": "LPLT",
+    "license": "CC BY-SA 4.0"
+   },
+   "node_id": "mock-rome",
+   "revision": 1,
+   "references": [
+    {
+     "image_id": "Q1785642-365aaca3",
+     "revision": 1,
+     "sha256": "2e63ec438d6fd6be8084b1cee7b096abd271211eb0be03b23861117a82f8c351",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Sant%27Eusebio.JPG",
+     "author": "LPLT",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1785642-365aaca3/thumbnail"
+    },
+    {
+     "image_id": "Q1785642-8b7ca3d8",
+     "revision": 1,
+     "sha256": "64a4b5a2ef1cf1e7ac64b69fe9cc28b0da92e93cdd4dbcf4737ce2d9e5e74a07",
+     "source_url": "https://commons.wikimedia.org/wiki/File:Sant%27Eusebio_all%27Esquilino_dopo_il_restauro_del_2021_(dritta).jpg",
+     "author": "Udine2812",
+     "license": "CC BY-SA 4.0",
+     "embedding_b64": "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",
+     "thumbnail_path": "/v1/references/Q1785642-8b7ca3d8/thumbnail"
+    }
+   ]
+  }
+ ]
+}

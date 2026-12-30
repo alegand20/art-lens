@@ -1,0 +1,6 @@
+# Reference photos downloaded by tools/download_references.py
+app/src/androidTest/assets/reference_photos/
+# Model made by tools/export_dinov2.py, 23 MB
+app/src/main/assets/models/
+# Photos taken for the tests
+test-photos/

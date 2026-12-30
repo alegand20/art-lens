@@ -1,0 +1,217 @@
+photo;method;first;first_score;second;second_score;accepted;open_ms;features_ms;compare_ms
+arco_costantino;orb_500;Vittoriano;6.000;Colosseo;5.000;false;18.2;32.1;297.3
+arco_costantino;orb_1500;Pantheon;6.000;Colosseo;5.000;false;12.3;37.0;924.3
+arco_costantino;sift_1500;Basilica di San Pietro;6.000;Colosseo;5.000;false;13.1;222.6;1847.7
+arco_costantino;dinov2_small;Arco di Costantino;0.852;Fontana di Trevi;0.498;true;42.9;269.4;1.1
+basilica_san_pietro_in_vincoli;orb_500;Vittoriano;6.000;Fontana di Trevi;5.000;false;78.2;33.2;268.7
+basilica_san_pietro_in_vincoli;orb_1500;basilica di San Pietro in Vincoli;8.000;Vittoriano;6.000;false;77.2;38.5;915.3
+basilica_san_pietro_in_vincoli;sift_1500;Colosseo;6.000;Fontana di Trevi;6.000;false;79.6;234.6;2235.4
+basilica_san_pietro_in_vincoli;dinov2_small;basilica di San Pietro in Vincoli;0.804;chiesa di Sant'Eusebio;0.496;true;106.6;268.5;0.4
+basilica_sant_eustachio;orb_500;Colosseo;5.000;Basilica di San Pietro;5.000;false;1298.8;44.4;244.9
+basilica_sant_eustachio;orb_1500;chiesa di Sant'Eusebio;6.000;Colosseo;5.000;false;919.5;72.0;944.6
+basilica_sant_eustachio;sift_1500;Colonna Traiana;7.000;Basilica di San Pietro;6.000;false;1114.5;261.9;2314.4
+basilica_sant_eustachio;dinov2_small;chiesa di Sant'Eusebio;0.633;chiesa di San Bernardo alle Terme;0.548;false;513.5;273.4;0.4
+basilica_santa_maria_maggiore;orb_500;Fontana di Trevi;5.000;Colonna Traiana;5.000;false;137.1;33.8;245.6
+basilica_santa_maria_maggiore;orb_1500;Colosseo;6.000;piramide Cestia;6.000;false;127.3;37.4;927.3
+basilica_santa_maria_maggiore;sift_1500;Pantheon;8.000;Vittoriano;7.000;false;132.6;216.0;2192.2
+basilica_santa_maria_maggiore;dinov2_small;Colonna Traiana;0.431;Basilica di San Pietro;0.422;false;158.7;269.4;0.5
+campo_dei_fiori;orb_500;Mosè;7.000;fontana dei Quattro Fiumi;5.000;false;816.7;41.1;243.8
+campo_dei_fiori;orb_1500;Colosseo;6.000;Arco di Costantino;6.000;false;824.3;57.3;912.2
+campo_dei_fiori;sift_1500;Vittoriano;7.000;Pantheon;7.000;false;860.8;212.4;2215.2
+campo_dei_fiori;dinov2_small;fontana dei Quattro Fiumi;0.439;basilica di San Pietro in Vincoli;0.411;false;464.0;268.7;0.4
+castel_sant_angelo;orb_500;Colonna Traiana;5.000;Pantheon;5.000;false;797.4;33.4;283.9
+castel_sant_angelo;orb_1500;Colonna Traiana;6.000;Colosseo;5.000;false;773.7;38.2;910.3
+castel_sant_angelo;sift_1500;Basilica di San Pietro;6.000;Fontana di Trevi;6.000;false;791.8;211.6;2171.9
+castel_sant_angelo;dinov2_small;Arco di Costantino;0.299;Castel Sant'Angelo;0.249;false;428.6;278.0;1.1
+chiesa_sant_ivo_alla_sapienza;orb_500;Vittoriano;5.000;fontana dei Quattro Fiumi;5.000;false;798.2;39.9;275.5
+chiesa_sant_ivo_alla_sapienza;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;768.3;45.9;941.5
+chiesa_sant_ivo_alla_sapienza;sift_1500;Basilica di San Pietro;6.000;Colonna Traiana;6.000;false;794.1;177.8;2331.4
+chiesa_sant_ivo_alla_sapienza;dinov2_small;Basilica di San Pietro;0.541;chiesa di Sant'Eusebio;0.487;false;403.4;269.3;0.5
+chiesa_santa_prassede;orb_500;basilica di Santa Prassede;18.000;Mosè;6.000;true;153.1;35.7;255.0
+chiesa_santa_prassede;orb_1500;basilica di Santa Prassede;66.000;Colosseo;6.000;true;153.6;39.8;910.9
+chiesa_santa_prassede;sift_1500;basilica di Santa Prassede;69.000;basilica di San Pietro in Vincoli;8.000;true;154.4;200.4;2188.9
+chiesa_santa_prassede;dinov2_small;basilica di Santa Prassede;0.768;chiesa di San Bernardo alle Terme;0.396;true;184.6;276.2;0.4
+circo_massimo;orb_500;Colonna Traiana;6.000;Mosè;6.000;false;1195.0;32.2;241.7
+circo_massimo;orb_1500;Colosseo;6.000;Basilica di San Pietro;6.000;false;1251.5;37.0;903.1
+circo_massimo;sift_1500;Basilica di San Pietro;6.000;Fontana di Trevi;6.000;false;1252.2;173.5;2237.0
+circo_massimo;dinov2_small;Colosseo;0.371;basilica di Santa Maria degli Angeli e dei Martiri;0.306;false;497.4;268.1;0.3
+colonna_traiana;orb_500;Vittoriano;6.000;Colosseo;5.000;false;1225.5;34.7;240.2
+colonna_traiana;orb_1500;chiesa di San Bernardo alle Terme;6.000;Colosseo;5.000;false;1132.0;40.9;900.9
+colonna_traiana;sift_1500;basilica di Santa Maria Maggiore;7.000;basilica di Santa Maria degli Angeli e dei Martiri;7.000;false;1214.6;168.4;2276.2
+colonna_traiana;dinov2_small;Colonna Traiana;0.720;Pantheon;0.414;true;511.6;272.3;0.3
+colosseo;orb_500;Estasi di santa Teresa d'Avila;5.000;Teatro dell'Opera di Roma;5.000;false;474.6;38.5;241.4
+colosseo;orb_1500;Basilica di San Pietro;5.000;Fontana di Trevi;5.000;false;447.6;46.6;902.4
+colosseo;sift_1500;Colosseo;7.000;Colonna Traiana;6.000;false;430.6;181.7;2180.8
+colosseo;dinov2_small;Colosseo;0.841;Castel Sant'Angelo;0.536;true;430.2;268.3;0.4
+colosseo2;orb_500;piramide Cestia;5.000;Pantheon;5.000;false;1243.8;39.2;240.6
+colosseo2;orb_1500;basilica di Santa Prassede;6.000;Colosseo;5.000;false;1379.0;44.1;939.4
+colosseo2;sift_1500;Basilica di San Pietro;6.000;Castel Sant'Angelo;6.000;false;1217.2;186.0;2227.1
+colosseo2;dinov2_small;Colosseo;0.818;Castel Sant'Angelo;0.597;true;547.0;271.6;0.3
+colosseo3;orb_500;basilica di San Pietro in Vincoli;5.000;Mosè;5.000;false;797.6;34.6;242.2
+colosseo3;orb_1500;fontana dei Quattro Fiumi;6.000;Mosè;6.000;false;748.8;41.9;933.7
+colosseo3;sift_1500;Vittoriano;7.000;basilica di Santa Maria Maggiore;7.000;false;776.1;173.2;2195.9
+colosseo3;dinov2_small;Colosseo;0.800;Arco di Costantino;0.450;true;438.9;275.8;0.4
+colosseo4;orb_500;Colosseo;5.000;Basilica di San Pietro;5.000;false;1220.5;37.3;238.1
+colosseo4;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;1167.8;42.6;898.3
+colosseo4;sift_1500;fontana dei Quattro Fiumi;8.000;basilica di Santa Prassede;7.000;false;1240.2;172.9;2191.4
+colosseo4;dinov2_small;Castel Sant'Angelo;0.453;basilica di San Pietro in Vincoli;0.433;false;513.6;267.9;0.3
+colosseo5;orb_500;Fontana di Trevi;5.000;Castel Sant'Angelo;5.000;false;43.9;38.1;281.0
+colosseo5;orb_1500;Colonna Traiana;6.000;Mosè;6.000;false;46.7;41.3;911.3
+colosseo5;sift_1500;Mosè;6.000;basilica di Santa Prassede;6.000;false;42.5;182.0;2185.5
+colosseo5;dinov2_small;Colosseo;0.810;Castel Sant'Angelo;0.480;true;99.8;269.8;0.2
+colosseo6;orb_500;Basilica di San Pietro;5.000;Colonna Traiana;5.000;false;816.3;34.7;239.7
+colosseo6;orb_1500;Colosseo;6.000;Colonna Traiana;6.000;false;737.6;39.6;915.0
+colosseo6;sift_1500;fontana dei Quattro Fiumi;7.000;Pantheon;6.000;false;774.1;173.2;2181.9
+colosseo6;dinov2_small;Colosseo;0.716;Castel Sant'Angelo;0.579;true;431.9;269.9;0.2
+colosseo_quadrato;orb_500;Colonna Traiana;5.000;chiesa di San Bernardo alle Terme;5.000;false;471.6;37.7;236.1
+colosseo_quadrato;orb_1500;Castel Sant'Angelo;6.000;Colosseo;5.000;false;498.5;55.5;927.4
+colosseo_quadrato;sift_1500;Mosè;6.000;basilica di Santa Prassede;6.000;false;489.5;184.3;2198.0
+colosseo_quadrato;dinov2_small;Colosseo;0.453;basilica di San Pietro in Vincoli;0.395;false;428.6;268.8;0.2
+fontana_di_trevi;orb_500;Fontana di Trevi;6.000;Colosseo;5.000;false;795.6;44.1;238.6
+fontana_di_trevi;orb_1500;Fontana di Trevi;13.000;Colonna Traiana;6.000;false;762.9;47.5;915.4
+fontana_di_trevi;sift_1500;Fontana di Trevi;25.000;Colosseo;6.000;true;770.6;178.7;2211.2
+fontana_di_trevi;dinov2_small;Fontana di Trevi;0.640;Basilica di San Pietro;0.520;false;446.5;268.9;0.3
+fontana_di_trevi2;orb_500;Colosseo;5.000;fontana dei Quattro Fiumi;5.000;false;769.9;44.2;240.4
+fontana_di_trevi2;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;758.9;65.2;903.3
+fontana_di_trevi2;sift_1500;Castel Sant'Angelo;6.000;Mosè;6.000;false;813.9;186.9;2191.6
+fontana_di_trevi2;dinov2_small;Fontana di Trevi;0.696;Arco di Costantino;0.543;true;432.7;267.9;0.1
+fontana_di_trevi3;orb_500;Colosseo;5.000;fontana dei Quattro Fiumi;5.000;false;759.8;41.8;238.2
+fontana_di_trevi3;orb_1500;piramide Cestia;6.000;basilica di San Pietro in Vincoli;6.000;false;812.8;49.7;995.3
+fontana_di_trevi3;sift_1500;Colonna Traiana;7.000;fontana dei Quattro Fiumi;7.000;false;868.1;185.0;2180.0
+fontana_di_trevi3;dinov2_small;Fontana di Trevi;0.691;Arco di Costantino;0.424;true;420.4;267.3;0.1
+fontana_quattro_fumi;orb_500;fontana dei Quattro Fiumi;9.000;Colosseo;5.000;false;807.1;43.9;238.2
+fontana_quattro_fumi;orb_1500;fontana dei Quattro Fiumi;53.000;Arco di Costantino;6.000;true;810.1;50.2;946.8
+fontana_quattro_fumi;sift_1500;fontana dei Quattro Fiumi;112.000;chiesa di Sant'Eusebio;7.000;true;789.9;182.6;2201.8
+fontana_quattro_fumi;dinov2_small;fontana dei Quattro Fiumi;0.670;Colonna Traiana;0.434;true;435.1;268.3;0.2
+fontana_quattro_fumi3;orb_500;Palazzo Barberini;5.000;Colosseo;4.000;false;823.2;44.3;238.4
+fontana_quattro_fumi3;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;744.1;48.8;912.6
+fontana_quattro_fumi3;sift_1500;piramide Cestia;6.000;basilica di Santa Prassede;6.000;false;778.1;186.6;2718.0
+fontana_quattro_fumi3;dinov2_small;fontana dei Quattro Fiumi;0.503;Colonna Traiana;0.399;false;407.8;270.1;0.1
+foto_parco;orb_500;Colonna Traiana;6.000;Vittoriano;5.000;false;1301.8;50.3;237.6
+foto_parco;orb_1500;Colosseo;6.000;fontana dei Quattro Fiumi;6.000;false;1355.6;76.7;899.3
+foto_parco;sift_1500;Arco di Costantino;7.000;Colonna Traiana;6.000;false;1267.3;173.3;2180.8
+foto_parco;dinov2_small;fontana dei Quattro Fiumi;0.219;basilica di Santa Prassede;0.173;false;514.2;268.9;0.1
+foto_parco2;orb_500;basilica di Santa Prassede;6.000;Basilica di San Pietro;5.000;false;811.7;41.2;236.6
+foto_parco2;orb_1500;Arco di Costantino;6.000;Mosè;6.000;false;761.4;45.9;916.4
+foto_parco2;sift_1500;Vittoriano;6.000;piramide Cestia;6.000;false;771.8;194.8;2195.5
+foto_parco2;dinov2_small;fontana dei Quattro Fiumi;0.210;Arco di Costantino;0.190;false;429.8;267.2;0.1
+foto_parco3;orb_500;Colonna Traiana;6.000;Colosseo;5.000;false;815.4;41.8;239.3
+foto_parco3;orb_1500;chiesa di Sant'Eusebio;7.000;Colonna Traiana;6.000;false;774.5;57.0;910.0
+foto_parco3;sift_1500;Fontana di Trevi;7.000;Basilica di San Pietro;6.000;false;794.6;178.3;2273.1
+foto_parco3;dinov2_small;basilica di Santa Maria Maggiore;0.351;fontana dei Quattro Fiumi;0.345;false;418.2;270.9;0.1
+foto_ponte;orb_500;Colonna Traiana;5.000;Castel Sant'Angelo;5.000;false;1200.6;33.4;236.5
+foto_ponte;orb_1500;piramide Cestia;6.000;basilica di San Pietro in Vincoli;6.000;false;1245.2;39.2;899.0
+foto_ponte;sift_1500;Colonna Traiana;6.000;fontana dei Quattro Fiumi;6.000;false;1230.6;156.4;1617.4
+foto_ponte;dinov2_small;piramide Cestia;0.133;Colosseo;0.129;false;506.0;275.3;0.1
+foto_strada;orb_500;Basilica di San Pietro;5.000;chiesa di San Bernardo alle Terme;5.000;false;1263.3;38.7;236.3
+foto_strada;orb_1500;basilica di Santa Maria Maggiore;6.000;basilica di Santa Maria degli Angeli e dei Martiri;6.000;false;1220.3;44.6;894.5
+foto_strada;sift_1500;Fontana di Trevi;6.000;Arco di Costantino;6.000;false;1267.2;177.4;2298.8
+foto_strada;dinov2_small;basilica di San Pietro in Vincoli;0.416;chiesa di Sant'Eusebio;0.411;false;519.7;273.2;0.2
+foto_strada2;orb_500;Colosseo;5.000;Fontana di Trevi;5.000;false;1220.1;43.7;238.6
+foto_strada2;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;1163.5;51.0;903.5
+foto_strada2;sift_1500;Palazzo Barberini;7.000;basilica di Santa Maria degli Angeli e dei Martiri;7.000;false;1234.1;172.7;2184.2
+foto_strada2;dinov2_small;chiesa di Sant'Eusebio;0.448;fontana dei Quattro Fiumi;0.350;false;503.9;269.1;0.1
+foto_strada3;orb_500;Fontana di Trevi;5.000;fontana dei Quattro Fiumi;5.000;false;1203.0;28.2;232.5
+foto_strada3;orb_1500;Colosseo;6.000;Estasi di santa Teresa d'Avila;6.000;false;1113.7;33.1;885.2
+foto_strada3;sift_1500;basilica di San Pietro in Vincoli;7.000;Colosseo;6.000;false;1223.3;159.9;1073.8
+foto_strada3;dinov2_small;Castel Sant'Angelo;0.290;Vittoriano;0.204;false;468.6;271.7;0.1
+galleria_nazionale_arte_moderna;orb_500;Arco di Costantino;6.000;basilica di Santa Maria Maggiore;6.000;false;888.9;42.4;245.2
+galleria_nazionale_arte_moderna;orb_1500;Basilica di San Pietro;6.000;Colonna Traiana;6.000;false;713.9;47.9;918.0
+galleria_nazionale_arte_moderna;sift_1500;Vittoriano;7.000;Arco di Costantino;6.000;false;842.4;224.5;2774.2
+galleria_nazionale_arte_moderna;dinov2_small;Vittoriano;0.585;Fontana di Trevi;0.456;false;443.7;279.2;0.1
+giardini_villa_borghese;orb_500;Colosseo;5.000;Colonna Traiana;5.000;false;885.8;45.6;278.9
+giardini_villa_borghese;orb_1500;basilica di San Pietro in Vincoli;6.000;basilica di Santa Maria degli Angeli e dei Martiri;6.000;false;838.5;50.4;943.9
+giardini_villa_borghese;sift_1500;Palazzo Barberini;7.000;Arco di Costantino;6.000;false;822.7;175.8;2178.1
+giardini_villa_borghese;dinov2_small;Fontana di Trevi;0.373;Vittoriano;0.249;false;445.2;267.2;0.1
+mose;orb_500;Arco di Costantino;5.000;Estasi di santa Teresa d'Avila;5.000;false;131.9;37.2;239.6
+mose;orb_1500;Mosè;7.000;Colonna Traiana;6.000;false;137.3;43.6;1077.6
+mose;sift_1500;Mosè;57.000;Colonna Traiana;6.000;true;131.0;199.3;2219.7
+mose;dinov2_small;Mosè;0.540;Estasi di santa Teresa d'Avila;0.531;false;162.2;268.2;0.1
+palazzo_barberini;orb_500;Fontana di Trevi;5.000;Castel Sant'Angelo;5.000;false;442.5;39.9;251.2
+palazzo_barberini;orb_1500;Palazzo Barberini;8.000;Arco di Costantino;6.000;false;452.4;46.2;904.6
+palazzo_barberini;sift_1500;Palazzo Barberini;9.000;Castel Sant'Angelo;6.000;false;428.0;180.5;2169.3
+palazzo_barberini;dinov2_small;Palazzo Barberini;0.696;basilica di San Pietro in Vincoli;0.570;true;421.8;269.1;0.1
+palazzo_farnese;orb_500;Colonna Traiana;5.000;Castel Sant'Angelo;5.000;false;777.1;35.0;236.1
+palazzo_farnese;orb_1500;Arco di Costantino;7.000;Colosseo;5.000;false;773.5;55.0;904.1
+palazzo_farnese;sift_1500;Pantheon;7.000;basilica di Santa Maria degli Angeli e dei Martiri;7.000;false;783.9;190.0;2198.4
+palazzo_farnese;dinov2_small;basilica di San Pietro in Vincoli;0.480;Castel Sant'Angelo;0.409;false;425.1;271.0;0.1
+pantheon;orb_500;Fontana di Trevi;5.000;Castel Sant'Angelo;5.000;false;787.6;42.0;234.1
+pantheon;orb_1500;Basilica di San Pietro;5.000;Fontana di Trevi;5.000;false;753.0;47.9;915.7
+pantheon;sift_1500;Pantheon;10.000;Fontana di Trevi;7.000;false;767.9;180.2;2199.3
+pantheon;dinov2_small;Pantheon;0.824;Colonna Traiana;0.518;true;438.7;269.9;0.1
+pantheon2;orb_500;Basilica di San Pietro;5.000;Vittoriano;5.000;false;780.0;33.4;238.8
+pantheon2;orb_1500;Basilica di San Pietro;6.000;Arco di Costantino;6.000;false;766.0;57.0;907.9
+pantheon2;sift_1500;Pantheon;47.000;Vittoriano;6.000;true;791.3;174.0;2193.6
+pantheon2;dinov2_small;Pantheon;0.745;Colonna Traiana;0.397;true;424.1;267.6;0.1
+piazza_del_popolo;orb_500;Basilica di San Pietro;5.000;Vittoriano;5.000;false;797.9;29.9;282.7
+piazza_del_popolo;orb_1500;basilica di Santa Maria degli Angeli e dei Martiri;6.000;Colosseo;5.000;false;773.6;35.2;903.8
+piazza_del_popolo;sift_1500;chiesa di San Bernardo alle Terme;7.000;Castel Sant'Angelo;6.000;false;783.1;192.2;1813.0
+piazza_del_popolo;dinov2_small;Basilica di San Pietro;0.376;Palazzo Barberini;0.320;false;430.1;267.0;0.1
+piazza_della_repubblica;orb_500;Vittoriano;5.000;basilica di Santa Maria Maggiore;5.000;false;782.1;45.9;240.4
+piazza_della_repubblica;orb_1500;Basilica di San Pietro;6.000;Palazzo Barberini;6.000;false;769.8;52.9;928.9
+piazza_della_repubblica;sift_1500;Pantheon;6.000;basilica di Santa Maria Maggiore;6.000;false;789.1;186.0;2108.8
+piazza_della_repubblica;dinov2_small;Basilica di San Pietro;0.487;Palazzo Barberini;0.431;false;434.9;294.0;0.1
+piazza_di_spagna;orb_500;Colosseo;5.000;Basilica di San Pietro;5.000;false;801.8;49.5;237.6
+piazza_di_spagna;orb_1500;basilica di Santa Maria degli Angeli e dei Martiri;7.000;Fontana di Trevi;6.000;false;767.7;70.1;903.7
+piazza_di_spagna;sift_1500;Basilica di San Pietro;6.000;Colonna Traiana;6.000;false;840.3;193.1;2234.9
+piazza_di_spagna;dinov2_small;fontana dei Quattro Fiumi;0.514;chiesa di Sant'Eusebio;0.257;false;455.8;268.7;0.1
+piazza_navona;orb_500;basilica di Santa Maria Maggiore;5.000;Palazzo Barberini;5.000;false;766.7;43.8;238.2
+piazza_navona;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;764.8;48.4;916.7
+piazza_navona;sift_1500;fontana dei Quattro Fiumi;7.000;Vittoriano;6.000;false;790.3;178.4;2214.5
+piazza_navona;dinov2_small;fontana dei Quattro Fiumi;0.625;Colonna Traiana;0.338;false;447.5;269.6;0.1
+piramide_cestia;orb_500;Palazzo Barberini;6.000;Colosseo;5.000;false;38.4;26.9;234.6
+piramide_cestia;orb_1500;fontana dei Quattro Fiumi;6.000;piramide Cestia;6.000;false;35.0;30.6;871.7
+piramide_cestia;sift_1500;chiesa di Sant'Eusebio;6.000;Colosseo;5.000;false;37.9;159.2;1134.7
+piramide_cestia;dinov2_small;piramide Cestia;0.862;Castel Sant'Angelo;0.198;true;96.8;270.2;0.1
+pizza_del_popolo2;orb_500;Mosè;6.000;Colonna Traiana;5.000;false;788.3;42.9;237.8
+pizza_del_popolo2;orb_1500;Teatro dell'Opera di Roma;6.000;Colosseo;5.000;false;785.7;47.9;902.6
+pizza_del_popolo2;sift_1500;Fontana di Trevi;6.000;Vittoriano;6.000;false;781.6;178.5;2213.5
+pizza_del_popolo2;dinov2_small;fontana dei Quattro Fiumi;0.370;Castel Sant'Angelo;0.291;false;439.3;267.3;0.1
+san_pietro;orb_500;Colosseo;5.000;Basilica di San Pietro;5.000;false;1262.4;35.4;232.9
+san_pietro;orb_1500;Basilica di San Pietro;6.000;Colosseo;5.000;false;1357.6;41.2;954.7
+san_pietro;sift_1500;fontana dei Quattro Fiumi;7.000;Castel Sant'Angelo;6.000;false;1224.3;175.6;2205.5
+san_pietro;dinov2_small;basilica di San Pietro in Vincoli;0.385;Pantheon;0.347;false;479.4;278.9;0.1
+san_pietro2;orb_500;Basilica di San Pietro;5.000;Fontana di Trevi;5.000;false;1245.4;29.4;239.9
+san_pietro2;orb_1500;Colonna Traiana;6.000;Pantheon;6.000;false;1247.3;33.0;879.8
+san_pietro2;sift_1500;Basilica di San Pietro;7.000;Palazzo Barberini;7.000;false;1224.6;146.2;1022.7
+san_pietro2;dinov2_small;Basilica di San Pietro;0.710;Fontana di Trevi;0.338;true;483.7;269.6;0.1
+san_pietro3;orb_500;chiesa di San Bernardo alle Terme;5.000;Colosseo;4.000;false;1171.2;37.7;231.8
+san_pietro3;orb_1500;Vittoriano;6.000;Colosseo;5.000;false;1177.9;43.6;900.7
+san_pietro3;sift_1500;Palazzo Barberini;7.000;Basilica di San Pietro;6.000;false;1344.4;178.3;2215.9
+san_pietro3;dinov2_small;Basilica di San Pietro;0.668;Pantheon;0.389;true;487.9;269.2;0.1
+san_pietro4;orb_500;Fontana di Trevi;5.000;Colonna Traiana;5.000;false;1190.9;36.6;238.1
+san_pietro4;orb_1500;Colosseo;7.000;basilica di Santa Maria Maggiore;6.000;false;1169.0;42.1;902.1
+san_pietro4;sift_1500;Basilica di San Pietro;8.000;Colosseo;6.000;false;1224.0;166.6;2182.6
+san_pietro4;dinov2_small;Basilica di San Pietro;0.728;Fontana di Trevi;0.489;true;507.6;268.9;0.1
+san_pietro5;orb_500;Colosseo;4.000;Basilica di San Pietro;4.000;false;502.1;55.7;236.9
+san_pietro5;orb_1500;Basilica di San Pietro;6.000;Mosè;6.000;false;442.9;36.4;906.2
+san_pietro5;sift_1500;Colosseo;6.000;piramide Cestia;6.000;false;424.1;165.4;1954.4
+san_pietro5;dinov2_small;Basilica di San Pietro;0.556;Castel Sant'Angelo;0.363;false;393.9;267.9;0.1
+santa_maria_angeli_e_martiri;orb_500;basilica di Santa Maria degli Angeli e dei Martiri;13.000;Vittoriano;5.000;false;795.4;44.4;235.5
+santa_maria_angeli_e_martiri;orb_1500;basilica di Santa Maria degli Angeli e dei Martiri;30.000;Colosseo;5.000;true;812.0;69.1;891.2
+santa_maria_angeli_e_martiri;sift_1500;basilica di Santa Maria degli Angeli e dei Martiri;52.000;Basilica di San Pietro;6.000;true;822.0;179.1;2198.2
+santa_maria_angeli_e_martiri;dinov2_small;basilica di Santa Maria degli Angeli e dei Martiri;0.590;basilica di Santa Prassede;0.318;false;447.5;270.1;0.1
+scalinata_trinità_monti;orb_500;fontana dei Quattro Fiumi;6.000;Teatro dell'Opera di Roma;5.000;false;758.7;39.7;238.7
+scalinata_trinità_monti;orb_1500;Colosseo;5.000;Basilica di San Pietro;5.000;false;773.7;44.8;916.8
+scalinata_trinità_monti;sift_1500;Vittoriano;7.000;Arco di Costantino;7.000;false;776.3;175.6;2174.2
+scalinata_trinità_monti;dinov2_small;basilica di Santa Maria Maggiore;0.476;chiesa di Sant'Eusebio;0.460;false;422.5;269.7;0.1
+tempio_adriano;orb_500;basilica di Santa Prassede;5.000;Colosseo;4.000;false;772.1;47.0;240.0
+tempio_adriano;orb_1500;Castel Sant'Angelo;6.000;Colosseo;5.000;false;819.6;71.5;901.4
+tempio_adriano;sift_1500;Colosseo;6.000;fontana dei Quattro Fiumi;6.000;false;765.2;186.2;2198.6
+tempio_adriano;dinov2_small;Pantheon;0.536;basilica di San Pietro in Vincoli;0.318;false;438.8;268.0;0.1
+vittoriano;orb_500;Vittoriano;6.000;Colonna Traiana;5.000;false;773.2;40.0;236.5
+vittoriano;orb_1500;Vittoriano;6.000;Colosseo;5.000;false;730.6;44.8;915.1
+vittoriano;sift_1500;Vittoriano;7.000;Castel Sant'Angelo;6.000;false;775.8;186.5;2176.0
+vittoriano;dinov2_small;Vittoriano;0.810;Fontana di Trevi;0.461;true;417.7;269.7;0.1
+vittoriano2;orb_500;Vittoriano;5.000;basilica di Santa Maria Maggiore;5.000;false;781.3;39.1;238.9
+vittoriano2;orb_1500;Vittoriano;6.000;Colosseo;5.000;false;801.4;62.5;912.7
+vittoriano2;sift_1500;Colosseo;6.000;Castel Sant'Angelo;6.000;false;809.8;178.6;2172.0
+vittoriano2;dinov2_small;Vittoriano;0.814;Castel Sant'Angelo;0.444;true;420.3;269.9;0.1
+vittoriano3;orb_500;Vittoriano;7.000;Colosseo;5.000;false;1212.0;29.1;236.2
+vittoriano3;orb_1500;Estasi di santa Teresa d'Avila;7.000;basilica di Santa Maria degli Angeli e dei Martiri;7.000;false;1233.0;33.9;889.4
+vittoriano3;sift_1500;Colonna Traiana;6.000;Castel Sant'Angelo;6.000;false;1238.1;168.2;1444.7
+vittoriano3;dinov2_small;Vittoriano;0.577;Fontana di Trevi;0.441;false;494.5;275.7;0.1
+vittoriano4;orb_500;basilica di San Pietro in Vincoli;5.000;Estasi di santa Teresa d'Avila;5.000;false;865.4;34.5;240.5
+vittoriano4;orb_1500;Colosseo;7.000;Pantheon;6.000;false;819.0;41.8;933.2
+vittoriano4;sift_1500;Fontana di Trevi;6.000;basilica di Santa Maria Maggiore;6.000;false;778.7;172.6;2171.4
+vittoriano4;dinov2_small;Vittoriano;0.694;Fontana di Trevi;0.337;true;438.2;268.3;0.1
