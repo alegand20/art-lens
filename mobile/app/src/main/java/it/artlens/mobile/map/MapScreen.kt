@@ -75,7 +75,10 @@ fun MapScreen(
     }
     val shown = shownCard?.let { card -> artworks.find { it.card.artworkId == card.artworkId } }
     val user = state.area?.center
-    fun distance(artwork: MapArtwork) = user?.let { distanceM(it, artwork.location) }
+    // The same artworks of the list, which are saved on the phone.
+    val nearIds = state.artworks.orEmpty().mapTo(HashSet()) { it.card.artworkId }
+    val onRadar = artworks.filter { it.card.artworkId in nearIds || it === shown }
+    val distance = { artwork: MapArtwork -> user?.let { distanceM(it, artwork.location) } }
     var touchedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val touched = touchedIds.mapNotNull { id -> artworks.find { it.card.artworkId == id } }
     BackHandler(enabled = touched.isNotEmpty()) { touchedIds = emptyList() }
@@ -101,13 +104,16 @@ fun MapScreen(
                     val only = artworks.find { artwork -> artwork.card.artworkId == ids.singleOrNull() }
                     if (only != null) openCard(only.card) else touchedIds = ids
                 }
-                StreetMap(user, state.heading, artworks, shown, onTouch, Modifier.fillMaxSize())
+                val radar: (@Composable (Modifier) -> Unit)? = user?.let { center ->
+                    { modifier -> Radar(center, state.heading, onRadar, shown, onTouch, modifier) }
+                }
+                StreetMap(user, state.heading, artworks, shown, onTouch, radar, Modifier.fillMaxSize())
                 if (touched.isNotEmpty()) {
                     // All of it when it is small, because of the card below.
                     val height = if (shown == null) maxHeight / 2 else maxHeight - 16.dp
                     TouchedArtworks(
                         touched,
-                        ::distance,
+                        distance,
                         height,
                         onOpen = { artwork -> openCard(artwork.card) },
                         onClose = { touchedIds = emptyList() },

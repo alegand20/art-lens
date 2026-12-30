@@ -1,17 +1,24 @@
 package it.artlens.mobile.map
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,14 +46,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.artlens.mobile.ActionButton
+import it.artlens.mobile.BadgeColors
 import it.artlens.mobile.CompactText
 import it.artlens.mobile.R
 import it.artlens.mobile.catalog.PointDto
 import it.artlens.mobile.location.Heading
+import it.artlens.mobile.network.hasNetwork
+import it.artlens.mobile.network.networkPresence
 import kotlin.math.max
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.transformLatest
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -66,6 +80,7 @@ import org.maplibre.android.maps.Style
  * @param heading direction of the camera, null when it is not reliable.
  * @param shown the artwork that the user is looking at. The map goes there, then back to where it was.
  * @param onTouch the touched artworks, none when the touch is on something else.
+ * @param radar what is shown when the map cannot be loaded, null when the position is not known.
  */
 @Composable
 fun StreetMap(
@@ -74,6 +89,7 @@ fun StreetMap(
     artworks: List<MapArtwork>,
     shown: MapArtwork?,
     onTouch: (artworkIds: List<String>) -> Unit,
+    radar: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val dark = isSystemInDarkTheme()
@@ -85,8 +101,10 @@ fun StreetMap(
     val currentOnTouch by rememberUpdatedState(onTouch)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
+    var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
+    val offline by remember(context) { context.offlineForLong() }.collectAsStateWithLifecycle(!context.hasNetwork())
     var following by remember { mutableStateOf(true) }
     var centered by remember { mutableStateOf(false) }
     // Where the user had moved the map before looking at an artwork.
@@ -95,6 +113,7 @@ fun StreetMap(
     LaunchedEffect(map, dark, attempt) {
         // The old style cannot be used while another one is loading.
         style = null
+        loading = true
         map?.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) {
             it.useLanguage(language)
             it.addUserLayers(context, artworks = { it.addArtworkLayer(context, dark, fontScale) })
@@ -104,6 +123,7 @@ fun StreetMap(
         // Without network MapLibre says nothing: it waits, and loads the map when the network is back.
         delay(PATIENCE)
         failed = style == null
+        loading = false
     }
     LaunchedEffect(style, user, heading) { style?.showUser(user, heading) }
     LaunchedEffect(style, artworks, shown) { style?.showArtworks(artworks, shown?.card?.artworkId) }
@@ -137,10 +157,17 @@ fun StreetMap(
             },
             onFailure = { failed = true },
         )
-        if (failed) {
-            NotLoaded(Modifier.align(Alignment.Center), onRetry = { failed = false; attempt++ })
+        val withoutMap = offline || failed
+        if (withoutMap) {
+            // Over the map, which stays there: it is the one that knows when it is loaded.
+            val onRetry: () -> Unit = { attempt++ }
+            if (radar != null) {
+                InsteadOfMap(offline, canRetry = !loading, onRetry, radar)
+            } else {
+                NotLoaded(Modifier.align(Alignment.Center), canRetry = !loading, onRetry)
+            }
         }
-        if (user != null && shown == null) {
+        if (user != null && shown == null && !withoutMap) {
             SmallFloatingActionButton(
                 onClick = { following = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 32.dp),
@@ -148,7 +175,7 @@ fun StreetMap(
                 contentColor = MaterialTheme.colorScheme.primary,
             ) { Icon(painterResource(R.drawable.center), stringResource(R.string.map_center)) }
         }
-        Credits(Modifier.align(Alignment.BottomStart))
+        if (!withoutMap || radar == null) Credits(Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -188,12 +215,59 @@ private fun MapLibreView(onReady: (MapLibreMap) -> Unit, onFailure: () -> Unit) 
     }
 }
 
+/**
+ * MapLibre keeps the areas already seen, so without network it would show some streets and leave the others empty, without
+ * saying it. A network that is missing for a moment, as in a tunnel, is not enough to change what the user sees.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun Context.offlineForLong(): Flow<Boolean> = networkPresence().transformLatest { present ->
+    if (!present) delay(PATIENCE)
+    emit(!present)
+}
+
+/** When there is little room, over the card of an artwork or on a turned phone, the radar is worth more than the words. */
 @Composable
-private fun NotLoaded(modifier: Modifier, onRetry: () -> Unit) =
+private fun InsteadOfMap(offline: Boolean, canRetry: Boolean, onRetry: () -> Unit, radar: @Composable (Modifier) -> Unit) =
+    Surface(Modifier.fillMaxSize()) {
+        BoxWithConstraints {
+            val roomy = maxHeight > 300.dp
+            Column {
+                if (roomy) WhyNoMap(offline, canRetry, onRetry)
+                radar(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+            }
+            if (!roomy) {
+                val colors = BadgeColors.uncertain
+                Surface(Modifier.padding(8.dp), CircleShape, colors.container, colors.content) {
+                    val reason = stringResource(if (offline) R.string.radar_offline else R.string.radar_no_map)
+                    Icon(painterResource(R.drawable.no_network), reason, Modifier.padding(8.dp))
+                }
+            }
+        }
+    }
+
+/** The network comes back by itself. A map that does not arrive can also be asked again. */
+@Composable
+private fun WhyNoMap(offline: Boolean, canRetry: Boolean, onRetry: () -> Unit) {
+    val colors = BadgeColors.uncertain
+    Surface(Modifier.fillMaxWidth(), color = colors.container, contentColor = colors.content) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = if (offline) 8.dp else 0.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            if (offline) Icon(painterResource(R.drawable.no_network), contentDescription = null)
+            Text(stringResource(if (offline) R.string.radar_offline else R.string.radar_no_map), Modifier.weight(1f))
+            if (!offline) TextButton(onRetry, enabled = canRetry) { Text(stringResource(R.string.retry)) }
+        }
+    }
+}
+
+@Composable
+private fun NotLoaded(modifier: Modifier, canRetry: Boolean, onRetry: () -> Unit) =
     Surface(modifier.padding(16.dp), shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.map_not_loaded))
-            ActionButton(stringResource(R.string.retry), onRetry, Modifier.padding(top = 8.dp))
+            ActionButton(stringResource(R.string.retry), onRetry, Modifier.padding(top = 8.dp), enabled = canRetry)
         }
     }
 

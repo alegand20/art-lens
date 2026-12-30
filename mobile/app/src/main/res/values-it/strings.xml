@@ -90,6 +90,10 @@
     <string name="map_title">Mappa</string>
     <string name="map_center">Torna alla tua posizione</string>
     <string name="map_not_loaded">Mappa non disponibile. Controlla la connessione.</string>
+    <string name="radar_offline">Sei senza rete: uso le opere salvate</string>
+    <string name="radar_no_map">Mappa non disponibile</string>
+    <string name="radar_north">N</string>
+    <string name="radar_description">Radar delle opere vicino a te</string>
     <string name="artwork_found">trovata</string>
     <string name="artwork_to_find">da scoprire</string>
     <string name="artwork_title">Opera</string>

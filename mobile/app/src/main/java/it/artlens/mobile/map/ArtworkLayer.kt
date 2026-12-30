@@ -83,7 +83,7 @@ internal fun artworkFeature(order: Int, artwork: MapArtwork, shown: Boolean): Fe
     properties.addProperty(NAME, artwork.card.name)
     properties.addProperty(SIGN, if (artwork.found) FOUND else TO_FIND)
     properties.addProperty(ORDER, order)
-    properties.addProperty(SIZE, if (shown) 1.4f else 1f)
+    properties.addProperty(SIZE, if (shown) SHOWN_SCALE else 1f)
     return Feature.fromGeometry(Point.fromLngLat(artwork.location.lon, artwork.location.lat), properties)
 }
 
@@ -125,10 +125,13 @@ internal const val ORDER = "order"
 internal const val SIZE = "size"
 
 /** Half of the 48 dp that a finger needs. */
-private const val TOUCH_REACH_DP = 24f
+internal const val TOUCH_REACH_DP = 24f
 
 /** Height of the pin above its place, up to the middle. */
 private const val PIN_MIDDLE_DP = 18f
 
 /** A bit bigger than the names of the streets. */
-private const val NAME_SIZE = 13f
+internal const val NAME_SIZE = 13f
+
+/** The sign of the artwork that the user is looking at is bigger. */
+internal const val SHOWN_SCALE = 1.4f

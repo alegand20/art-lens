@@ -68,7 +68,7 @@ private fun coneBitmap(): Bitmap {
     val bitmap = createBitmap((2 * radius).toInt(), (2 * radius).toInt())
     bitmap.density = screen.densityDpi
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.shader = RadialGradient(radius, radius, radius, BLUE and 0x99FFFFFF.toInt(), BLUE and 0x00FFFFFF, Shader.TileMode.CLAMP)
+    paint.shader = RadialGradient(radius, radius, radius, USER_BLUE and 0x99FFFFFF.toInt(), USER_BLUE and 0x00FFFFFF, Shader.TileMode.CLAMP)
     Canvas(bitmap).drawArc(0f, 0f, 2 * radius, 2 * radius, -90f - CONE_DEG / 2, CONE_DEG, true, paint)
     return bitmap
 }
@@ -79,8 +79,8 @@ private const val CONE = "cone"
 private const val DOT = "dot"
 
 /** The same in both themes. */
-private const val BLUE = 0xFF2F80DC.toInt()
+internal const val USER_BLUE = 0xFF2F80DC.toInt()
 private const val CONE_LENGTH_DP = 72f
 
 /** What is in the cone is "in front of you" in the list, see [it.artlens.mobile.nearby.Side]. The compass is not more precise. */
-private const val CONE_DEG = 90f
+internal const val CONE_DEG = 90f

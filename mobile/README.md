@@ -71,7 +71,7 @@ The streets come from [OpenFreeMap](https://openfreemap.org), with the data of O
 | Direction not reliable, or phone held flat | No cone |
 | Map moved by hand | It stops following. The button with the target goes back to the user |
 | Position not known | A wide map of Europe. The list says what is missing |
-| Map not loaded after 5 seconds | "Mappa non disponibile". The list still works, and the map appears when the network is back |
+| No network, or map not loaded after 5 seconds | The radar takes its place, see below. Without the position there is only "Mappa non disponibile" |
 | Phone turned | Map and list side by side |
 | Touch on an artwork, or on its name | Its card opens and the map goes there |
 | Artworks almost in the same place, such as San Pietro in Vincoli and the Mosè | The touch shows all of them, then the user chooses one |
@@ -85,6 +85,21 @@ any other, also when it is of another artwork.
 - "Indicazioni" opens the map app of the phone with a `geo:` address. That app receives the place and the name of the
   artwork, not the position of the user. Without a map app, a message says so.
 - Without the position of the user the card has no distance.
+
+**Radar.** Without network the map cannot be trusted: MapLibre keeps the areas already seen, so it would show some streets
+and leave the others empty. The radar needs only the position and the catalogue saved on the phone. It is drawn with the
+`Canvas` of Compose, without other libraries.
+
+- The user is in the middle. What is in front of the camera is up, or the north when the direction is not known.
+- It has the same artworks of the list below, within 300 m, with the same pins, names and touch of the map. It is wider
+  only with the fake position "Tutta Roma".
+- With a card open it arrives just beyond that artwork, also when it is far away.
+- A name without room is not written. The artwork is still in the list.
+- "No network" means that Android has no active network, as in airplane mode. If the network is lost while the app is open,
+  the radar waits 5 seconds: a short tunnel must not change the screen. The map comes back by itself.
+- With a network that does not give the map, such as a Wi-Fi without Internet, the reason is another one and there is
+  "Riprova".
+- Taking photos does not change: without network the phone still recognizes the saved artworks.
 
 **Which artworks.** The ones that the edge knows within 2 km (PROVISIONAL), at most the closest 50, and the ones that the
 user has found, also far away. If the edge has more than 50, the end of the list says so. They are asked again after a walk
@@ -577,6 +592,7 @@ never logged.
 | `NearbyStateTest`, `PhotoUiStateTest` | What the first screen says, when photos and downloads are possible | Computer |
 | `UserLayersTest`, `ArtworkLayerTest` | What the map receives, and which artworks a finger touches | Computer |
 | `MapArtworkTest` | Which artworks are on the map and which ones are found | Computer |
+| `RadarLayoutTest` | Places, range, north and names on the radar | Computer |
 | `MapCatalogTest` | When the artworks of the map are asked, and to which edge | Computer |
 | `DirectionsTest` | Address for the map app, also with the Italian numbers and strange names | Computer |
 | `CreditsTest` | Every library of the app has its credit, and the texts of the licences are there | Computer |

@@ -91,6 +91,10 @@
     <string name="map_title">Map</string>
     <string name="map_center">Back to your position</string>
     <string name="map_not_loaded">Map not available. Check the connection.</string>
+    <string name="radar_offline">No network: these are the saved artworks</string>
+    <string name="radar_no_map">Map not available</string>
+    <string name="radar_north">N</string>
+    <string name="radar_description">Radar of the artworks near you</string>
     <string name="artwork_found">found</string>
     <string name="artwork_to_find">to discover</string>
     <string name="artwork_title">Artwork</string>

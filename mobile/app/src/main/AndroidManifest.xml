@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To show the radar when there is no network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Only while the app is open. Android wants both to offer the precise position. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
