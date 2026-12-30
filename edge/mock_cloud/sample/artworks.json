@@ -1,0 +1,170 @@
+[
+  {
+    "artwork_id": "art:11111111-1111-4111-8111-111111111111",
+    "name": "Sample arena (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "monument",
+    "location": {
+      "lat": 41.8902,
+      "lon": 12.4922
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/arena",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/arena.jpg",
+      "source_url": "https://example.org/synthetic/arena",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": [
+      {
+        "image_id": "arena-01",
+        "revision": 1,
+        "file": "arena-01.jpg",
+        "source_url": "https://example.org/synthetic/arena-01",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      },
+      {
+        "image_id": "arena-02",
+        "revision": 1,
+        "file": "arena-02.jpg",
+        "source_url": "https://example.org/synthetic/arena-02",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      }
+    ]
+  },
+  {
+    "artwork_id": "art:22222222-2222-4222-8222-222222222222",
+    "name": "Sample fountain (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "fountain",
+    "location": {
+      "lat": 41.8911,
+      "lon": 12.4935
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/fountain",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/fountain.jpg",
+      "source_url": "https://example.org/synthetic/fountain",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": [
+      {
+        "image_id": "fountain-01",
+        "revision": 1,
+        "file": "fountain-01.jpg",
+        "source_url": "https://example.org/synthetic/fountain-01",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      },
+      {
+        "image_id": "fountain-02",
+        "revision": 1,
+        "file": "fountain-02.jpg",
+        "source_url": "https://example.org/synthetic/fountain-02",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      }
+    ]
+  },
+  {
+    "artwork_id": "art:33333333-3333-4333-8333-333333333333",
+    "name": "Sample temple (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "building",
+    "location": {
+      "lat": 41.8986,
+      "lon": 12.4769
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/temple",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/temple.jpg",
+      "source_url": "https://example.org/synthetic/temple",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": [
+      {
+        "image_id": "temple-01",
+        "revision": 1,
+        "file": "temple-01.jpg",
+        "source_url": "https://example.org/synthetic/temple-01",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      },
+      {
+        "image_id": "temple-02",
+        "revision": 1,
+        "file": "temple-02.jpg",
+        "source_url": "https://example.org/synthetic/temple-02",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      }
+    ]
+  },
+  {
+    "artwork_id": "art:44444444-4444-4444-8444-444444444444",
+    "name": "Sample tower (Paris)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "monument",
+    "location": {
+      "lat": 48.8584,
+      "lon": 2.2945
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/tower",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/tower.jpg",
+      "source_url": "https://example.org/synthetic/tower",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": [
+      {
+        "image_id": "tower-01",
+        "revision": 1,
+        "file": "tower-01.jpg",
+        "source_url": "https://example.org/synthetic/tower-01",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      },
+      {
+        "image_id": "tower-02",
+        "revision": 1,
+        "file": "tower-02.jpg",
+        "source_url": "https://example.org/synthetic/tower-02",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      }
+    ]
+  }
+]

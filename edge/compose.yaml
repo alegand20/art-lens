@@ -1,0 +1,89 @@
+# Every node has its own containers and its own catalogue, also on the same computer.
+name: artlens-${NODE_ID:-edge}
+
+services:
+  edge:
+    build: { context: ., target: runtime }
+    image: artlens-edge
+    init: true
+    env_file:
+      # Without the file the node starts anyway and lists the missing values.
+      - { path: .env, required: false }
+    environment:
+      # What can change between nodes on the same computer: a second file can replace these values of `.env`.
+      - NODE_ID
+      - NODE_LAT
+      - NODE_LON
+      - NODE_RADIUS_M
+      - NODE_BASE_URL
+      - NODE_TOKEN
+      - CLOUD_URL
+      - DEVICE
+      - SIMULATED_DELAY_MS
+      # The key of Tailscale is not for the node.
+      - TS_AUTHKEY=
+    ports:
+      # Only this computer can reach the node, unless EDGE_BIND says otherwise.
+      - "${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8000}:8000"
+    volumes:
+      # Local catalogue. It survives restarts; `docker compose down --volumes` deletes it.
+      - data:/data
+      - ./models:/models:ro
+
+  # The private address of the node, https://artlens-NODE_ID.NAME.ts.net. Off by default, see README.md.
+  # It does not touch the network of the computer or a Tailscale that is already there.
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:v1.104.7
+    environment:
+      TS_HOSTNAME: artlens-${NODE_ID:-edge}
+      # Needed only the first time: then the identity of the node is in the volume.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      # HTTPS for the devices of the private network only, never for the whole Internet. 443 is the node, 8443 the
+      # mock cloud, if it runs here.
+      TS_SERVE_CONFIG: /config/serve.json
+      # The way out for a node that uses the mock cloud of another computer, see HTTPS_PROXY in .env.example.
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: ":1055"
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
+
+  # docker compose run --rm --build get-models
+  get-models:
+    profiles: [setup]
+    build: { context: ., target: base }
+    image: artlens-edge-base
+    command: python -m artlens_edge.vision.weights /models
+    volumes:
+      - ./models:/models
+
+  # docker compose --profile mock up --build
+  mock-cloud:
+    profiles: [mock]
+    build: { context: ., target: mock-cloud }
+    image: artlens-mock-cloud
+    init: true
+    ports:
+      - "127.0.0.1:${MOCK_CLOUD_PORT:-9000}:9000"
+    volumes:
+      - "${MOCK_CATALOG:-./mock_cloud/sample}:/catalog:ro"
+    environment:
+      MOCK_CATALOG_DIR: /catalog
+
+  # docker compose run --rm --build test
+  test:
+    profiles: [test]
+    build: { context: ., target: test }
+    image: artlens-edge-test
+    network_mode: none
+    volumes:
+      - ../contracts:/contracts:ro
+      - ./models:/models:ro
+    environment:
+      CONTRACTS_DIR: /contracts
+
+volumes:
+  data:
+  tailscale:

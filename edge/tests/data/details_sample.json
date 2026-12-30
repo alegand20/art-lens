@@ -1,0 +1,14 @@
+{
+  "lightglue": {
+    "same": 1024,
+    "from the side, darker": 805,
+    "a part, turned": 509,
+    "mirrored": 159
+  },
+  "sift": {
+    "same": 2000,
+    "from the side, darker": 1083,
+    "a part, turned": 461,
+    "mirrored": 8
+  }
+}
