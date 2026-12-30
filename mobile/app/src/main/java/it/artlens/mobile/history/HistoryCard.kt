@@ -1,18 +1,13 @@
 package it.artlens.mobile.history
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -23,19 +18,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import it.artlens.mobile.ActionButton
 import it.artlens.mobile.ArtworkImage
 import it.artlens.mobile.ArtworkText
-import it.artlens.mobile.IMAGE_SHAPE
 import it.artlens.mobile.InventedNote
 import it.artlens.mobile.R
-import it.artlens.mobile.WebPicture
-import it.artlens.mobile.catalog.WebImageDto
+import it.artlens.mobile.Thumbnail
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -60,17 +51,6 @@ fun HistoryCard(item: HistoryItem, refreshes: Int, onShowOnMap: () -> Unit, onRe
         }
         if (open) Details(item, refreshes, onShowOnMap, onRemove)
     }
-}
-
-/** Without author and license because of its size: they are under the large image. */
-@Composable
-private fun Thumbnail(image: WebImageDto?, refreshes: Int) = Box(
-    Modifier.size(72.dp).clip(IMAGE_SHAPE).background(MaterialTheme.colorScheme.surfaceVariant),
-    contentAlignment = Alignment.Center,
-) {
-    // It remains visible when there is no image, or when it does not arrive.
-    Icon(painterResource(R.drawable.gallery), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    image?.let { WebPicture(it.url, refreshes, Modifier.fillMaxSize()) }
 }
 
 @Composable

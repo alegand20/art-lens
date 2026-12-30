@@ -42,4 +42,7 @@ data class StopDto(
     val name: String,
     val location: PointDto,
     val artworks: List<ArtworkCardDto>,
-)
+) {
+    /** Then the names of the stop and of the artwork are the same. */
+    val isOneArtwork: Boolean get() = artworks.singleOrNull()?.artworkId == stopId
+}

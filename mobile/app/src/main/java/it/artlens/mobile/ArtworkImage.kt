@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -100,6 +103,17 @@ fun WebPicture(url: String, refreshes: Int, modifier: Modifier = Modifier, onFai
             contentScale = ContentScale.Crop,
         )
     }
+}
+
+/** Without author and license because of its size: they must be under the large image, see [ArtworkImage]. */
+@Composable
+fun Thumbnail(image: WebImageDto?, refreshes: Int) = Box(
+    Modifier.size(72.dp).clip(IMAGE_SHAPE).background(MaterialTheme.colorScheme.surfaceVariant),
+    contentAlignment = Alignment.Center,
+) {
+    // It remains visible when there is no image, or when it does not arrive.
+    Icon(painterResource(R.drawable.gallery), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    image?.let { WebPicture(it.url, refreshes, Modifier.fillMaxSize()) }
 }
 
 /** With a large text the image is lower, to leave space for the name of the artwork. */

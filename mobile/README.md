@@ -34,14 +34,16 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Map | The streets and the artworks around the user, or a radar without network. Below, "Vicino a te": the closest ones with distance and direction |
 | Artwork | Opened from the map or from the list: image, description and sources of one artwork, with "Fotografala" and "Indicazioni" |
 | Take photo | Camera, "Dal vivo" switch and one photo of the gallery, then who is searching, then the result |
+| Itineraries | Sets of artworks to visit, with the number of stops and the distance. In development, see below |
+| Itinerary | The stops with their artworks, the closest ones first. The user can leave out the ones that do not interest them |
 | History | Artworks found by the user, day by day, with three filters |
 | Profile, on the top right | Account, sources and licences, test tools |
 | Sources and licences | Who made the map, the models, the data of the artworks and the libraries, with the texts of the licences |
 | Test tools | Fake position, direction, edges, address of an edge by hand, catalogue, more photos of the gallery, numbers of the last photo |
 
-- The first three are in the bar at the bottom, which is hidden only by the camera. The normal screens have no technical
-  data: similarities, times and nodes are only in the test tools. The numbers of a photo are also under "Dettagli
-  tecnici", in the menu of the result.
+- Map, Take photo, Itineraries and History are in the bar at the bottom, which is hidden only by the camera. The normal
+  screens have no technical data: similarities, times and nodes are only in the test tools. The numbers of a photo are
+  also under "Dettagli tecnici", in the menu of the result.
 - The result shows the web image of the artwork with author and license, or the photo of the user when there is none.
 - While waiting, the app shows only what it knows. The edge usually asks the cloud by itself, so "Cloud" appears only
   when the app itself asks the cloud. There are no percentages.
@@ -432,8 +434,9 @@ Tried on the emulator with the mock cloud and with the code of the real cloud ru
 
 ## How the itineraries work
 
-**In development**, on the branch `feature/itinerary`: the app can already read them, but no screen shows them yet. An
-itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is in `itinerary`.
+**In development**, on the branch `feature/itinerary`: the user can already read the itineraries and choose the stops, but
+not start a visit. An itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is
+in `itinerary`.
 
 1. The app asks the edges for the list, in the same order used for the photos. The first list that is not empty is used.
 2. If no edge has itineraries, the app asks the cloud.
@@ -447,6 +450,19 @@ itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has th
 | No edge has itineraries and the cloud does not answer | It is an error, because there may be some |
 | Token refused | Stops: the other servers would refuse it too |
 | Another itinerary, more than 10 stops, the same stop or artwork twice | Refuses the answer as wrong |
+| The list was already there and nobody answers now | Keeps it, and says that it may be old |
+| Nobody has the chosen itinerary any more | "Questo itinerario non è più disponibile", without "Riprova" |
+
+On the screens:
+
+- The list is asked again every time it is opened. The itineraries stay in the order of the server, from the closest one.
+- The stops are sorted by distance when the itinerary opens, and they do not move while the user walks. This is not yet the
+  order of the visit. Without a position they stay as they arrived, and no distance is written.
+- A removed stop stays in its place with "Rimetti", so a wrong touch is easy to undo. One stop must always be left.
+- The app remembers the choice only for the last itinerary opened, until it is closed: nothing is saved before a visit
+  starts.
+- A touch on an artwork shows its large image with author and license, the description and the sources.
+- The titles are only in Italian, as the contract gives them.
 
 The position is sent rounded to about 100 m, only to sort the list. An artwork that the user marks by hand will be in the
 history as "Vista", with `origin: itinerary`: nobody recognized it, so it must be left out of the measures.
@@ -615,6 +631,7 @@ never logged.
 | `EdgeAddressTest` | Addresses written by hand: accepted, corrected, refused | Computer |
 | `MockCloudTest` | Which addresses can only be a mock cloud | Computer |
 | `ItineraryFinderTest` | Who is asked for the itineraries, old servers, wrong answers, invented data | Computer |
+| `ItineraryBrowserTest` | What the screens of the itineraries show, stops removed and put back, old lists, another user | Computer |
 | `NodeDirectoryTest`, `CatalogRefreshTest` | List of the edges, order, saved list, next edge when one fails | Computer |
 | `PhotoSearchTest` | Whole path of a photo: other edges, cloud, waiting for the outcome, when it stops | Computer |
 | `SearchRequestTest`, `RecognizeTest` | Request, answers, errors, timeout and cancelling, with the examples of the contract | Computer |
@@ -668,11 +685,13 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 | Edge and cloud not reachable, real photo of the Arco di Costantino | Emulator | Recognized by the phone, similarity 0.85 |
 | Photo of the Pantheon while near the Colosseo | Emulator | Not recognized, best similarity 0.28 |
 | Camera not allowed, then allowed; "Esci" and new login | Emulator | The app explains and goes on |
+| Itineraries: old, empty, unavailable servers, servers off after the list, no position, app closed by the phone and opened again | Emulator | The expected screen every time |
+| Itineraries in English and dark, with text size 1.6 | Emulator | No text cut |
 | Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
 | Radar without network, tried by hand | Oppo A72 | It works |
 | Map moved for some seconds by commands of `adb`, debug version | Oppo A72 | 247 frames, 3.6% late, 95% within 14 ms. About 300 MB of memory |
 
-Still to try: compass and position outdoors, near a real monument.
+Still to try: compass and position outdoors, near a real monument; the itineraries on a phone and with a real edge.
 
 ## Repeat the benchmark
 
@@ -693,7 +712,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
-| `app/src/main/.../itinerary` | Itineraries from edges and cloud. In development |
+| `app/src/main/.../itinerary` | Itineraries from edges and cloud, their list and their stops. In development |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone, compass and distances. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |

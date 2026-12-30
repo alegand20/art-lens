@@ -14,6 +14,8 @@ import it.artlens.mobile.auth.User
 import it.artlens.mobile.auth.accounts
 import it.artlens.mobile.camera.Shot
 import it.artlens.mobile.history.appHistory
+import it.artlens.mobile.itinerary.ItineraryBrowser
+import it.artlens.mobile.itinerary.ItineraryFinder
 import it.artlens.mobile.location.CameraDirection
 import it.artlens.mobile.location.Heading
 import it.artlens.mobile.location.SearchArea
@@ -84,6 +86,13 @@ class PhotoViewModel(application: Application) : AndroidViewModel(application) {
     /** Position and artworks around the user. No download during an analysis, not to change the measured times. */
     val nearby = NearbyCatalog(application, viewModelScope, cloud, client, token, canDownload = { !_state.value.analyzing })
     private val photoSearch = PhotoSearch(cloud, nearby::edge, nearby::nodeFailed)
+    val itineraries = ItineraryBrowser(
+        viewModelScope,
+        ItineraryFinder(cloud, nearby::edge, nearby::nodeFailed),
+        position = { nearby.state.value.area?.center },
+        nodes = { nearby.nodesFor(nearby.state.value.area) },
+        log = { Log.i("Itineraries", it) },
+    )
     private val history = appHistory(application)
     private var embedder: ImageEmbedder? = null
 
@@ -124,6 +133,7 @@ class PhotoViewModel(application: Application) : AndroidViewModel(application) {
         searches.clear()
         photos = emptyList()
         nearby.userChanged()
+        itineraries.forget()
         _state.update { it.copy(analyzing = false, results = emptyList()) }
     }
 

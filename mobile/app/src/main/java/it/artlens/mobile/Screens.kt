@@ -5,6 +5,10 @@ enum class Screen {
 
     /** One artwork, with the map above. */
     ARTWORK,
+    ITINERARIES,
+
+    /** The stops of one itinerary. */
+    ITINERARY,
     HISTORY,
     CAMERA,
     RESULT,
