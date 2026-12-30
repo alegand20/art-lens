@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Art Lens API
-  version: 1.3.1
+  version: 1.4.0
   description: |
     Shared contract between the mobile app, the edge node and the cloud backend.
 
@@ -15,8 +15,11 @@ info:
     - Photos and tokens are never logged. User photos are deleted after recognition.
     - Clients must ignore unknown fields and must not fail on unknown error codes.
 
-    Tags tell which server implements an operation. `POST /v1/recognize` and `GET /v1/health`
-    are implemented by both, with the same contract.
+    Tags tell which server implements an operation. The operations with both tags have the same
+    contract on edge and cloud.
+
+    An itinerary is a set of artworks to visit, with a title. It is not a route: the app orders the
+    stops for every user, from the position of the user.
 
     Files in `fixtures/` are SYNTHETIC examples for tests and mocks, not real inference results.
 
@@ -117,7 +120,9 @@ paths:
           schema: { type: number, minimum: -180, maximum: 180 }
         - name: radius_m
           in: query
-          description: The app sends 300 m plus the estimated GPS error, up to 100 m extra.
+          description: |
+            For the photos the app sends 300 m plus the estimated GPS error, up to 100 m extra. For the
+            map it makes a second request with 2000 m: those artworks are never compared with a photo.
           schema: { type: number, exclusiveMinimum: 0, default: 300 }
         - name: limit
           in: query
@@ -149,6 +154,7 @@ paths:
             image/jpeg: {}
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/recognize:
     post:
@@ -161,8 +167,8 @@ paths:
         A retry uses the same `request_id` and the same photo. The cloud deduplicates by
         `(user_id, request_id)`. A new attempt with `excluded_ids` uses a new `request_id`.
 
-        When the app finds the artwork first, it closes the connection. The edge must check that the
-        client is still connected before it calls the cloud.
+        When the user cancels, the app closes the connection. The edge must check that the client is
+        still connected before it calls the cloud.
 
         When the edge has no match and no outcome from the cloud, it answers 503 with
         `cloud_unavailable` or `cloud_timeout`, never `unknown`.
@@ -271,6 +277,7 @@ paths:
               schema: { $ref: "#/components/schemas/HistoryPage" }
               examples:
                 one_item: { externalValue: fixtures/history_page.json }
+                photo_and_itinerary: { externalValue: fixtures/history_page_itinerary.json }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -285,6 +292,10 @@ paths:
       description: |
         Always called by the app, whichever tier found the artwork. The user comes from the token.
         The data comes from the client, so it must never change the global catalogue.
+
+        When the user closes an itinerary, the app calls it once for every artwork marked by hand, with
+        `origin: itinerary`. An artwork already recognized with a photo during the same itinerary has
+        its own entry and is not saved again.
       requestBody:
         required: true
         content:
@@ -292,6 +303,7 @@ paths:
             schema: { $ref: "#/components/schemas/HistoryEntry" }
             examples:
               found_on_mobile: { externalValue: fixtures/history_entry.json }
+              marked_in_an_itinerary: { externalValue: fixtures/history_entry_itinerary.json }
       responses:
         "204": { description: Saved. }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -304,6 +316,62 @@ paths:
       responses:
         "204": { description: "Removed, or already missing." }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/itineraries:
+    get:
+      tags: [edge, cloud]
+      operationId: listItineraries
+      summary: Ready itineraries, without their stops.
+      description: |
+        The edge gives the itineraries of its replica, the cloud gives all of them: at most 50. With
+        `lat` and `lon` they are sorted from the closest `center`, otherwise by title.
+
+        The app asks the nodes in the same order used for the photos. It asks the cloud when no node
+        answers, or when the list of the node is empty. A node of version 1.3.1 does not know this
+        operation and answers 404: the app moves to the next one, then to the cloud.
+      parameters:
+        - name: lat
+          in: query
+          description: Send it together with `lon`, or omit both. Three decimals are enough. Never saved.
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: lon
+          in: query
+          description: Send it together with `lat`, or omit both. Three decimals are enough. Never saved.
+          schema: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        "200":
+          description: Known itineraries. An empty list is a valid result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItineraryList" }
+              examples:
+                two_itineraries: { externalValue: fixtures/itineraries.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /v1/itineraries/{itinerary_id}:
+    get:
+      tags: [edge, cloud]
+      operationId: getItinerary
+      summary: One itinerary with all its stops and artworks.
+      description: |
+        The answer has the complete cards, so the app can show the itinerary with one request and keep
+        it for the use without network. After a 404 from a node the app asks the cloud.
+      parameters:
+        - $ref: "#/components/parameters/ItineraryId"
+      responses:
+        "200":
+          description: The itinerary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Itinerary" }
+              examples:
+                monument_and_museum: { externalValue: fixtures/itinerary.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /v1/nodes/{node_id}:
@@ -388,6 +456,56 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
+  /v1/nodes/{node_id}/itineraries/sync:
+    post:
+      tags: [cloud]
+      operationId: syncNodeItineraries
+      summary: Synchronization of the itineraries, called by the edge after every successful catalogue sync.
+      description: |
+        Separate from the catalogue: a new itinerary does not send the artworks of the node again, and
+        a problem here does not stop the catalogue. The node receives only the itineraries whose stops
+        are all inside its area.
+
+        With `applied_version: null` the answer is always `unchanged: false`. Without itineraries for
+        the node, the answer is `itineraries_version: 0` with an empty list.
+
+        The node checks everything before it replaces its replica. If one itinerary is not valid it
+        refuses the whole update, keeps the previous one and tries again at the next sync.
+
+        404 means that the node is not registered, or that the cloud still has version 1.3.1. The node
+        keeps what it has: only the catalogue sync decides when to register again.
+      security:
+        - nodeToken: []
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/NodeId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ItinerarySyncRequest" }
+            examples:
+              first_sync: { externalValue: fixtures/itineraries_sync_request.json }
+      responses:
+        "200":
+          description: |
+            With `unchanged: true` the empty list does NOT mean "delete everything".
+            With `unchanged: false` the list is complete: local itineraries that are not in it must be
+            removed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItinerarySyncResponse" }
+              examples:
+                unchanged: { externalValue: fixtures/itineraries_sync_unchanged.json }
+                changed: { externalValue: fixtures/itineraries_sync_changed.json }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
   /v1/assets/{image_id}:
     get:
       tags: [cloud]
@@ -432,6 +550,11 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/RequestId" }
+    ItineraryId:
+      name: itinerary_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ItineraryId" }
 
   responses:
     BadRequest:
@@ -475,6 +598,11 @@ components:
     ImageId:
       type: string
       pattern: "^[A-Za-z0-9_-]+$"
+    ItineraryId:
+      type: string
+      format: uuid
+      description: Immutable, created by the cloud.
+      examples: ["6f1c2a9e-3b7d-4c58-9e21-7d4e5f6a8b90"]
     NodeId:
       type: string
       pattern: "^[a-z0-9-]+$"
@@ -623,6 +751,102 @@ components:
             node_id: { $ref: "#/components/schemas/NodeId" }
             references: { minItems: 1 }
 
+    # ---- Itineraries
+    ItineraryInfo:
+      type: object
+      description: |
+        Fields that the list and the complete itinerary have in common. An itinerary is the same for
+        everybody: it never says who asked for it.
+      required: [itinerary_id, title, area_name, center, image, revision]
+      properties:
+        itinerary_id: { $ref: "#/components/schemas/ItineraryId" }
+        title:
+          type: string
+          minLength: 1
+          description: Created by the system, in Italian like the names of the artworks. Without the area.
+          examples: [Chiese romaniche]
+        area_name:
+          type: string
+          minLength: 1
+          description: Name to show next to the title. A label, never a filter.
+          examples: [Roma]
+        center:
+          description: Middle of the stops, to sort the itineraries by distance.
+          allOf: [{ $ref: "#/components/schemas/Point" }]
+        image:
+          description: Picture for the list, usually the one of an artwork of the itinerary.
+          anyOf:
+            - $ref: "#/components/schemas/WebImage"
+            - type: "null"
+        revision: { type: integer, minimum: 1, description: It grows when the itinerary changes. }
+    ItinerarySummary:
+      allOf:
+        - $ref: "#/components/schemas/ItineraryInfo"
+        - type: object
+          required: [stop_count, artwork_count]
+          properties:
+            stop_count: { type: integer, minimum: 1, maximum: 10 }
+            artwork_count: { type: integer, minimum: 1, maximum: 50 }
+    ItineraryList:
+      type: object
+      required: [itineraries]
+      properties:
+        itineraries:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/ItinerarySummary" }
+    Itinerary:
+      allOf:
+        - $ref: "#/components/schemas/ItineraryInfo"
+        - type: object
+          required: [stops]
+          properties:
+            stops:
+              type: array
+              minItems: 1
+              maxItems: 10
+              description: |
+                The order has no meaning: the app orders the stops for every user. The same `stop_id` or
+                `artwork_id` never appears twice in an itinerary.
+              items: { $ref: "#/components/schemas/ItineraryStop" }
+    ItineraryStop:
+      type: object
+      description: |
+        Place to visit. For a church or a fountain it is the artwork itself, for paintings it is the
+        museum or the church where they are.
+      required: [stop_id, name, location, artworks]
+      properties:
+        stop_id:
+          type: string
+          pattern: "^[A-Za-z0-9:_-]+$"
+          description: Wikidata ID of the place when known, for example `wd:Q385910`. Clients must not interpret it.
+        name: { type: string, minLength: 1 }
+        location: { $ref: "#/components/schemas/Point" }
+        artworks:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { $ref: "#/components/schemas/ItineraryArtwork" }
+    ItineraryArtwork:
+      description: |
+        Card of an artwork of the global catalogue, as it is now. It can be in an itinerary before its
+        reference images are ready: the nodes do not recognize it yet, but the user can mark it by hand.
+      allOf:
+        - $ref: "#/components/schemas/Artwork"
+        - type: object
+          properties:
+            verification_status: { const: verified }
+            location:
+              description: An artwork without a position of its own has the one of the stop.
+              allOf: [{ $ref: "#/components/schemas/Point" }]
+            references: { maxItems: 0 }
+    ItinerariesVersion:
+      type: integer
+      minimum: 0
+      description: |
+        Increasing number, separate from `catalog_version`. It changes when an itinerary of the node, or
+        an artwork in it, is added, changed or hidden. Versions of different nodes cannot be compared.
+
     # ---- Responses and bodies
     Health:
       type: object
@@ -700,10 +924,15 @@ components:
         normalisation. Output: CLS token after the final layer normalisation; the file already scales
         it to length 1. Any change needs a new version.
 
+        Details of the input: the colours are read as they are, without converting the profile of the
+        photo; the reduced size is rounded to the nearest integer, .5 up; when the border is odd, the
+        extra pixel is at the bottom or on the right.
+
         SHA-256 of the file:
         `6706ddb6700730fb8634b9666e903600a4d223acc4bea90c37e6aba49e494336`.
-        Phone and edge decode JPEG files in slightly different ways: for the same photo the two
-        embeddings must have a similarity of at least 0.99.
+        Different processors compute the 8-bit model in slightly different ways: for the same photo
+        the two embeddings must have a similarity of at least 0.99. It can be a little lower for a
+        photo of 1792 px or more, which the app opens already reduced.
       examples: [dinov2s-224-v1]
     Embedding:
       type: string
@@ -801,11 +1030,33 @@ components:
             properties: { resolved_by: { type: string } }
     HistoryEntry:
       type: object
-      description: Copy of a result. It never contains the user's photo or position.
+      description: |
+        Copy of a result, or artwork that the user marked by hand in an itinerary. It never contains
+        the user's photo or position.
       required: [recognized_at, mode, status, resolved_by, artwork]
       properties:
-        recognized_at: { $ref: "#/components/schemas/Timestamp" }
-        mode: { $ref: "#/components/schemas/Mode" }
+        recognized_at:
+          description: For an artwork marked by hand, when the user marked it.
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+        mode:
+          description: |
+            For an artwork marked by hand: `on_site` if the user was within 300 m of it, plus the
+            estimated GPS error, up to 100 m extra; otherwise, or without a position, `image_only`.
+          allOf: [{ $ref: "#/components/schemas/Mode" }]
+        origin:
+          type: string
+          enum: [photo, itinerary]
+          default: photo
+          description: |
+            `photo`: result of a recognition. `itinerary`: marked by hand, without any recognition. The
+            entries saved before version 1.4.0 do not have it: they are `photo`. Measurements of the
+            recognition must leave out the entries with `itinerary`.
+        itinerary_id:
+          default: null
+          description: Itinerary in which the artwork was marked by hand, null for a photo.
+          anyOf:
+            - $ref: "#/components/schemas/ItineraryId"
+            - type: "null"
         status:
           type: string
           enum: [recognized, uncertain]
@@ -818,6 +1069,15 @@ components:
             - type: object
               properties:
                 references: { maxItems: 0 }
+      if:
+        required: [origin]
+        properties: { origin: { const: itinerary } }
+      then:
+        required: [itinerary_id]
+        properties:
+          status: { const: recognized }
+          resolved_by: { const: mobile }
+          itinerary_id: { type: string }
     HistoryPage:
       type: object
       required: [items, next_cursor]
@@ -862,6 +1122,29 @@ components:
         properties: { unchanged: { const: true } }
       then:
         properties: { artworks: { maxItems: 0 } }
+    ItinerarySyncRequest:
+      type: object
+      required: [applied_version]
+      properties:
+        applied_version:
+          description: Version in use on the node, null before the first sync.
+          anyOf:
+            - $ref: "#/components/schemas/ItinerariesVersion"
+            - type: "null"
+    ItinerarySyncResponse:
+      type: object
+      required: [node_id, itineraries_version, unchanged, itineraries]
+      properties:
+        node_id: { $ref: "#/components/schemas/NodeId" }
+        itineraries_version: { $ref: "#/components/schemas/ItinerariesVersion" }
+        unchanged: { type: boolean }
+        itineraries:
+          type: array
+          items: { $ref: "#/components/schemas/Itinerary" }
+      if:
+        properties: { unchanged: { const: true } }
+      then:
+        properties: { itineraries: { maxItems: 0 } }
     Error:
       type: object
       required: [error]

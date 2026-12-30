@@ -1,0 +1,35 @@
+{
+  "itineraries": [
+    {
+      "itinerary_id": "6f1c2a9e-3b7d-4c58-9e21-7d4e5f6a8b90",
+      "title": "Capolavori di esempio",
+      "area_name": "Roma",
+      "center": {
+        "lat": 41.8944,
+        "lon": 12.48265
+      },
+      "image": {
+        "url": "https://example.org/synthetic/colosseo.jpg",
+        "source_url": "https://example.org/synthetic/colosseo",
+        "author": "Synthetic example",
+        "license": "SYNTHETIC"
+      },
+      "revision": 1,
+      "stop_count": 2,
+      "artwork_count": 3
+    },
+    {
+      "itinerary_id": "b27e90d4-51c6-4f3a-8d0b-9a1c3e5f7082",
+      "title": "Fontane di esempio",
+      "area_name": "Roma",
+      "center": {
+        "lat": 41.9009,
+        "lon": 12.4833
+      },
+      "image": null,
+      "revision": 3,
+      "stop_count": 6,
+      "artwork_count": 6
+    }
+  ]
+}

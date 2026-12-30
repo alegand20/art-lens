@@ -1,0 +1,34 @@
+{
+  "recognized_at": "2026-12-27T11:20:00Z",
+  "mode": "on_site",
+  "status": "recognized",
+  "resolved_by": "mobile",
+  "origin": "itinerary",
+  "itinerary_id": "6f1c2a9e-3b7d-4c58-9e21-7d4e5f6a8b90",
+  "artwork": {
+    "artwork_id": "art:1c5a7e20-6b3d-4f8e-8a11-0d9c2b7e4f61",
+    "name": "Dipinto di esempio 1",
+    "description": "Scheda sintetica per i test, non una descrizione verificata.",
+    "type": "painting",
+    "location": {
+      "lat": 41.8986,
+      "lon": 12.4731
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/dipinto-1",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/dipinto-1.jpg",
+      "source_url": "https://example.org/synthetic/dipinto-1",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "node_id": "rome",
+    "revision": 1,
+    "references": []
+  }
+}
