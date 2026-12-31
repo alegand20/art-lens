@@ -76,7 +76,8 @@ not, or if less than `GPU_MIN_FREE_MB` of its memory is free, it uses the proces
 logs. If only LightGlue does not work, it uses SIFT and writes `lightglue_not_used`. `DEVICE=cpu` or `DEVICE=gpu`
 forces the choice. MegaLoc gives the same result on both, while LightGlue recognizes some more photos than SIFT. On our
 PC an answer takes about 0.2 seconds with an RTX 4070 SUPER and LightGlue, 0.4 with the processor only and SIFT. On a
-Mac with an M4 Pro one photo took 0.7 seconds, and the node used at most 1.9 GB of memory.
+Mac with an M4 Pro one photo took 0.7 seconds, and the node used at most 1.9 GB of memory. The memory of the graphics
+card is needed most while new artworks are prepared: at most 4.5 GB with the RTX 4070 SUPER.
 
 ```sh
 curl -H "Authorization: Bearer test-alice" -F "image=@photo.jpg;type=image/jpeg" \

@@ -94,6 +94,8 @@ class CatalogStore:
                     with db:
                         db.execute("INSERT INTO embeddings VALUES (?, ?, ?)", (recipe, reference.sha256, result))
                     saved.add((recipe, reference.sha256))
+                    # PyTorch keeps memory for every size of picture, and here almost all the sizes are different.
+                    self.models.release_memory()
             query = "SELECT sha256, embedding FROM embeddings WHERE version = ?"
             phone, edge = (
                 dict(db.execute(query, (model.version,))) for model in (self.models.phone, self.models.edge)
