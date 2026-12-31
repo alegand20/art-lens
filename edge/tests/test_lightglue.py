@@ -4,11 +4,14 @@ import json
 import os
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
-from pictures import png, views
+from pictures import SAMPLE, png, views
 
-from artlens_edge.vision.weights import LIGHTGLUE
+from artlens_edge.config import load_settings
+from artlens_edge.vision.models import load_models
+from artlens_edge.vision.weights import LIGHTGLUE, MEGALOC
 
 torch = pytest.importorskip("torch")
 from artlens_edge.vision import lightglue  # noqa: E402
@@ -65,3 +68,26 @@ def test_pictures_with_few_points(check, points, shape):
     assert counts[0] < 20 < counts[1]
     assert check.agreeing(flat, [points["same"]])[0] < 20
     assert check.agreeing(points["same"], []) == []
+
+
+@no_gpu
+@pytest.mark.skipif(not (MODELS / MEGALOC.file).is_file(), reason=f"{MEGALOC.file} is not in models/")
+def test_the_memory_of_the_card_is_given_back(env):
+    """Pictures of many sizes, as in the catalogue: without `release_memory` the memory grows with each of them."""
+    models = load_models(load_settings(env | {"MODELS_DIR": str(MODELS), "DEVICE": "gpu", "DETAILS": "lightglue"}))
+    photo = cv2.imread(str(SAMPLE))
+    pictures = [png(cv2.resize(photo, (1024, side))) for side in range(600, 1000, 80)]
+
+    def work(after_each) -> int:
+        models.release_memory()
+        torch.cuda.reset_peak_memory_stats()
+        for picture in pictures:
+            models.details.points(picture)
+            after_each()
+        return torch.cuda.max_memory_reserved()
+
+    kept, released = work(lambda: None), work(models.release_memory)
+    print(kept, released, torch.cuda.memory_reserved())
+    assert released < 0.8 * kept
+    # Only the networks are left.
+    assert torch.cuda.memory_reserved() < 0.4 * released

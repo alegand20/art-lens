@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -30,6 +31,8 @@ class Models:
     compute_level: int
     # Second look at the artworks proposed by `edge`. None: switched off.
     details: DetailCheck | None = None
+    # Gives back the memory of the graphics card that is not in use. The next image is slower.
+    release_memory: Callable[[], None] = lambda: None
 
 
 def load_models(settings: Settings) -> Models:
@@ -37,6 +40,8 @@ def load_models(settings: Settings) -> Models:
     start = time.perf_counter()
     phone = PhoneModel(settings.models_dir)
     # Imported here because PyTorch is slow to start and the tests with a fake model do not need it.
+    import torch
+
     from . import megaloc
 
     # Another model needs one more line here, one more value for `EDGE_MODEL` and its own thresholds.
@@ -50,7 +55,8 @@ def load_models(settings: Settings) -> Models:
         device="gpu" if on_gpu else "cpu",
         duration_ms=round((time.perf_counter() - start) * 1000),
     )
-    return Models(phone, edge, compute_level=2 if on_gpu else 1, details=details)
+    # On the processor `empty_cache` does nothing.
+    return Models(phone, edge, 2 if on_gpu else 1, details, release_memory=torch.cuda.empty_cache)
 
 
 def _load_details(settings: Settings, on_gpu: bool) -> DetailCheck | None:
