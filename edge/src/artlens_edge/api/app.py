@@ -16,6 +16,7 @@ from ..vision.models import Models, load_models
 from .artworks import router as artworks_router
 from .errors import add_error_handlers
 from .health import router as health_router
+from .itineraries import router as itineraries_router
 from .recognize import router as recognize_router
 from .requests import RequestLog
 
@@ -76,5 +77,6 @@ def create_app(
     app.add_middleware(RequestLog, delay_ms=settings.simulated_delay_ms)
     app.include_router(health_router)
     app.include_router(artworks_router)
+    app.include_router(itineraries_router)
     app.include_router(recognize_router)
     return app

@@ -33,7 +33,8 @@ def test_while_the_models_are_loading(env, auth, monkeypatch):
         app = create_app(load_settings(env | {"CLOUD_URL": cloud.url, "SYNC_INTERVAL_S": "0.05"}))
         with TestClient(app) as client:
             position = {"lat": 41.89, "lon": 12.49}
-            for method, path in (("get", "/v1/health"), ("get", "/v1/artworks"), ("post", "/v1/recognize")):
+            get = [("get", path) for path in ("/v1/health", "/v1/artworks", "/v1/itineraries")]
+            for method, path in (*get, ("post", "/v1/recognize")):
                 response = client.request(method, path, params=position, headers=auth)
                 check_error(response, 503, "unavailable")
                 check_response(method, path, response)

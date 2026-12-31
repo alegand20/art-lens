@@ -5,8 +5,8 @@ The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
 artworks with their embeddings. It recognizes the photos of the artworks in its catalogue and sends the others to the
-cloud, and accepts only the users of the app. It also keeps the itineraries of its area, but does not give them to the
-app yet: they have been tried only with the mock cloud.
+cloud, and accepts only the users of the app. It also gives the phone the itineraries of its area: so far they have been
+tried only with the mock cloud.
 
 ## Start
 
@@ -38,6 +38,8 @@ If a value is missing or wrong, the node stops and says which one.
 | `POST /v1/recognize` | The artwork in a photo |
 | `GET /v1/artworks?lat=..&lon=..` | Nearby artworks from the closest, with the embeddings for the phone |
 | `GET /v1/references/{image_id}/thumbnail` | Small JPEG preview |
+| `GET /v1/itineraries?lat=..&lon=..` | Short list of the [itineraries](#itineraries), 50 at most: from the closest, or by title without `lat` and `lon` |
+| `GET /v1/itineraries/{itinerary_id}` | One itinerary, with all its stops and the cards of its artworks |
 
 ```sh
 curl -H "Authorization: Bearer test-alice" "http://localhost:8000/v1/artworks?lat=41.8902&lon=12.4922"
@@ -107,7 +109,10 @@ inside its area. They are saved next to the catalogue, so they survive a restart
 - A new version replaces the old one all at once. If one itinerary is not valid, the whole update is refused.
 - They are separate from the catalogue: a problem here never stops the artworks, and the recognition does not use them.
   An artwork of an itinerary can be missing from the catalogue, if it has no reference images yet.
-- A cloud that does not know the itineraries answers 404: the node keeps what it has and asks again the next time.
+- A cloud that does not know the itineraries answers 404: the node keeps what it has and asks again the next time. If it
+  never had any, it gives the phone an empty list, and the app asks the cloud.
+- The phone gets them from the copy of the node, also when the cloud is off. The order of the stops has no meaning: the
+  phone computes the tour.
 
 In the logs: `itineraries_applied`, `itineraries_sync_failed`, `itineraries_sync_recovered`. A problem that repeats is
 written only once.
