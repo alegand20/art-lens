@@ -1,4 +1,4 @@
-"""What the mock cloud knows: artworks, images, nodes, history of the users and simulated faults."""
+"""What the mock cloud knows: artworks, images, itineraries, nodes, history of the users and simulated faults."""
 
 import json
 import math
@@ -36,6 +36,9 @@ class Faults(BaseModel, extra="forbid"):
     asset_status: Status | None = None
     corrupt_images: bool = False
     interrupted_images: bool = False
+    # With 404 the mock answers like a cloud that does not know the itineraries yet.
+    itineraries_status: Status | None = None
+    invalid_itinerary: bool = False
     delay_s: float = Field(default=0, ge=0)
     recognize_status: Status | None = None
     recognize_delay_s: float = Field(default=0, ge=0)
@@ -77,6 +80,9 @@ class Node:
     cards: list[dict[str, Any]] = field(default_factory=list)
     applied_version: int | None = None
     last_seen: str | None = None
+    itineraries_version: int = 0
+    itineraries: list[dict[str, Any]] = field(default_factory=list)
+    applied_itineraries_version: int | None = None
 
 
 def distance_m(a: Point, b: Point) -> float:
@@ -90,7 +96,10 @@ def distance_m(a: Point, b: Point) -> float:
 
 class MockCloud:
     def __init__(self, folder: Path) -> None:
-        """Read `artworks.json`: cards like those of the contract, where every reference has a `file`."""
+        """Read `artworks.json`: cards like those of the contract, where every reference has a `file`.
+
+        `itineraries.json` is optional. Its stops contain only the identifiers of the artworks.
+        """
         self.artworks: dict[str, dict[str, Any]] = {}
         self.images: dict[str, bytes] = {}
         self.hidden: set[str] = set()
@@ -110,6 +119,9 @@ class MockCloud:
             for reference in card["references"]:
                 self.images[reference["image_id"]] = (folder / reference.pop("file")).read_bytes()
                 self._describe(reference)
+        self.itineraries: list[dict[str, Any]] = []
+        if (folder / "itineraries.json").is_file():
+            self.itineraries = json.loads((folder / "itineraries.json").read_text(encoding="utf-8"))
 
     def _describe(self, reference: dict[str, Any]) -> None:
         image_id = reference["image_id"]
@@ -153,9 +165,10 @@ class MockCloud:
         node.last_seen = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
         cards = [
-            json.loads(json.dumps(card | {"node_id": self._closest_node(card)}))
+            json.loads(json.dumps(card | {"node_id": self._closest_node(card["location"])}))
             for card in self.artworks.values()
-            if card["artwork_id"] not in self.hidden and self._covers(node, card)
+            # Without a position or without images an artwork can only be in an itinerary.
+            if card["artwork_id"] not in self.hidden and card["references"] and self._covers(node, card["location"])
         ]
         # The version grows only when something has changed for this node. A new empty node stays at 0.
         if cards != node.cards:
@@ -170,6 +183,51 @@ class MockCloud:
             "artworks": [] if unchanged else node.cards,
         }
 
+    def sync_itineraries(self, node_id: str, applied_version: int | None) -> dict[str, Any]:
+        node = self.nodes[node_id]
+        node.applied_itineraries_version = applied_version
+        itineraries = [
+            itinerary
+            for itinerary in map(self._itinerary, self.itineraries)
+            if itinerary and all(self._covers(node, stop["location"]) for stop in itinerary["stops"])
+        ]
+        # The cards are inside, so a new description also makes a new version.
+        if itineraries != node.itineraries:
+            node.itineraries = itineraries
+            node.itineraries_version += 1
+
+        if self.faults.invalid_itinerary:
+            return {
+                "node_id": node_id,
+                "itineraries_version": node.itineraries_version + 1,
+                "unchanged": False,
+                "itineraries": [*itineraries, {"title": "Itinerary without stops"}],
+            }
+        unchanged = node.itineraries_version == applied_version
+        return {
+            "node_id": node_id,
+            "itineraries_version": node.itineraries_version,
+            "unchanged": unchanged,
+            "itineraries": [] if unchanged else itineraries,
+        }
+
+    def _itinerary(self, plan: dict[str, Any]) -> dict[str, Any] | None:
+        """With the cards as they are now. A stop without artworks disappears, and so does an itinerary without stops."""
+        stops = []
+        for stop in plan["stops"]:
+            cards = []
+            for card in (self.artworks[artwork_id] for artwork_id in stop["artworks"] if artwork_id not in self.hidden):
+                place = card["location"] or stop["location"]
+                cards.append(card | {"location": place, "node_id": self._closest_node(place), "references": []})
+            if cards:
+                stops.append(stop | {"artworks": cards})
+        if not stops:
+            return None
+        center = {name: round(sum(stop["location"][name] for stop in stops) / len(stops), 6) for name in ("lat", "lon")}
+        itinerary = plan | {"center": center, "image": stops[0]["artworks"][0]["image"], "stops": stops}
+        # A copy: what happens later to the cards must not change what a node has already received.
+        return json.loads(json.dumps(itinerary))
+
     def recognize(self, request_id: str, excluded_ids: Iterable[str], cloud_ms: float) -> dict[str, Any]:
         """The chosen outcome. A recognized artwork enters the catalogue, so the edges receive it."""
         status, artwork_id = self.outcome.status, self.outcome.artwork_id
@@ -180,7 +238,7 @@ class MockCloud:
         artwork = None
         if status != "unknown" and artwork_id is not None:
             artwork = self.artworks[artwork_id]
-            artwork = artwork | {"node_id": self._closest_node(artwork), "references": []}
+            artwork = artwork | {"node_id": self._closest_node(artwork["location"]), "references": []}
         return {
             "request_id": request_id,
             "status": status,
@@ -199,13 +257,14 @@ class MockCloud:
             "next_cursor": str(end) if end < len(entries) else None,
         }
 
-    def _covers(self, node: Node, card: dict[str, Any]) -> bool:
+    def _covers(self, node: Node, place: dict[str, float] | None) -> bool:
         area = node.registration
-        return distance_m(area.center, Point(**card["location"])) <= area.radius_m
+        return place is not None and distance_m(area.center, Point(**place)) <= area.radius_m
 
-    def _closest_node(self, card: dict[str, Any]) -> str | None:
-        place = Point(**card["location"])
-        covering = [node_id for node_id, node in self.nodes.items() if self._covers(node, card)]
+    def _closest_node(self, place: dict[str, float] | None) -> str | None:
+        covering = [node_id for node_id, node in self.nodes.items() if self._covers(node, place)]
         return min(
-            covering, key=lambda name: (distance_m(self.nodes[name].registration.center, place), name), default=None
+            covering,
+            key=lambda name: (distance_m(self.nodes[name].registration.center, Point(**place)), name),
+            default=None,
         )

@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from ..catalog.models import SyncAnswer
 from ..config import Settings
+from ..itineraries.models import ItinerarySyncAnswer
 
 # Seconds without receiving anything. The cloud may need some to start its container.
 _TIMEOUT = httpx2.Timeout(20, connect=5)
@@ -44,21 +45,34 @@ class CloudClient:
             _expect(response, 204, "registration")
 
     async def sync(self, applied_version: int | None) -> SyncAnswer:
-        path, body = f"/v1/nodes/{self._node_id}/sync", {"applied_version": applied_version}
-        async with self._request("synchronization", "POST", path, json=body) as response:
+        unknown = NodeNotRegistered("the cloud does not know this node")
+        return await self._ask_for_news("catalogue", "sync", applied_version, SyncAnswer, unknown)
+
+    async def sync_itineraries(self, applied_version: int | None) -> ItinerarySyncAnswer:
+        # The catalogue has just been synchronized, so the cloud knows this node.
+        missing = CloudError("the cloud does not have the itineraries yet")
+        path = "itineraries/sync"
+        return await self._ask_for_news("itineraries", path, applied_version, ItinerarySyncAnswer, missing)
+
+    async def _ask_for_news[Answer: (SyncAnswer, ItinerarySyncAnswer)](
+        self, what: str, path: str, applied_version: int | None, model: type[Answer], not_found: CloudError
+    ) -> Answer:
+        body = {"applied_version": applied_version}
+        name = f"synchronization of the {what}"
+        async with self._request(name, "POST", f"/v1/nodes/{self._node_id}/{path}", json=body) as response:
             if response.status_code == 404:
-                raise NodeNotRegistered("the cloud does not know this node")
-            _expect(response, 200, "synchronization")
+                raise not_found
+            _expect(response, 200, name)
             content = await response.aread()
         try:
-            answer = SyncAnswer.model_validate_json(content)
+            answer = model.model_validate_json(content)
         except ValidationError as error:
             first = error.errors(include_input=False, include_url=False, include_context=False)[0]
             place = ".".join(str(part) for part in first["loc"])
-            raise CloudError(f"invalid catalogue, {error.error_count()} problems, first: {place} {first['msg']}") from None
+            raise CloudError(f"invalid {what}, {error.error_count()} problems, first: {place} {first['msg']}") from None
         if answer.node_id != self._node_id:
-            raise CloudError("the catalogue is for another node")
-        if answer.unchanged and answer.catalog_version != applied_version:
+            raise CloudError(f"{name}: the answer is for another node")
+        if answer.unchanged and answer.version != applied_version:
             raise CloudError("the cloud says `unchanged`, but the version is not the one of this node")
         return answer
 

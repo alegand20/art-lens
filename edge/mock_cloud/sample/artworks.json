@@ -166,5 +166,77 @@
         "license": "SYNTHETIC"
       }
     ]
+  },
+  {
+    "artwork_id": "art:55555555-5555-4555-8555-555555555555",
+    "name": "Sample painting 1 (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "painting",
+    "location": {
+      "lat": 41.9003,
+      "lon": 12.4829
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/painting-1",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/painting-1.jpg",
+      "source_url": "https://example.org/synthetic/painting-1",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": []
+  },
+  {
+    "artwork_id": "art:66666666-6666-4666-8666-666666666666",
+    "name": "Sample painting 2 (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "painting",
+    "location": null,
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/painting-2",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/painting-2.jpg",
+      "source_url": "https://example.org/synthetic/painting-2",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": []
+  },
+  {
+    "artwork_id": "art:77777777-7777-4777-8777-777777777777",
+    "name": "Sample painting 3 (Rome)",
+    "description": "Synthetic card for development, not a real artwork.",
+    "type": "painting",
+    "location": {
+      "lat": 41.9003,
+      "lon": 12.4829
+    },
+    "verification_status": "verified",
+    "sources": [
+      {
+        "url": "https://example.org/synthetic/painting-3",
+        "title": "Synthetic example"
+      }
+    ],
+    "image": {
+      "url": "https://example.org/synthetic/painting-3.jpg",
+      "source_url": "https://example.org/synthetic/painting-3",
+      "author": "Synthetic example",
+      "license": "SYNTHETIC"
+    },
+    "revision": 1,
+    "references": []
   }
 ]

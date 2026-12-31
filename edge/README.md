@@ -5,7 +5,8 @@ The API is described in [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 **Status:** the node registers itself in the cloud, keeps its catalogue up to date and gives the phone the nearby
 artworks with their embeddings. It recognizes the photos of the artworks in its catalogue and sends the others to the
-cloud, and accepts only the users of the app. So far it has been tried only with the mock cloud.
+cloud, and accepts only the users of the app. It also gives the phone the itineraries of its area: so far they have been
+tried only with the mock cloud.
 
 ## Start
 
@@ -37,6 +38,8 @@ If a value is missing or wrong, the node stops and says which one.
 | `POST /v1/recognize` | The artwork in a photo |
 | `GET /v1/artworks?lat=..&lon=..` | Nearby artworks from the closest, with the embeddings for the phone |
 | `GET /v1/references/{image_id}/thumbnail` | Small JPEG preview |
+| `GET /v1/itineraries?lat=..&lon=..` | Short list of the [itineraries](#itineraries), 50 at most: from the closest, or by title without `lat` and `lon` |
+| `GET /v1/itineraries/{itinerary_id}` | One itinerary, with all its stops and the cards of its artworks |
 
 ```sh
 curl -H "Authorization: Bearer test-alice" "http://localhost:8000/v1/artworks?lat=41.8902&lon=12.4922"
@@ -76,7 +79,8 @@ not, or if less than `GPU_MIN_FREE_MB` of its memory is free, it uses the proces
 logs. If only LightGlue does not work, it uses SIFT and writes `lightglue_not_used`. `DEVICE=cpu` or `DEVICE=gpu`
 forces the choice. MegaLoc gives the same result on both, while LightGlue recognizes some more photos than SIFT. On our
 PC an answer takes about 0.2 seconds with an RTX 4070 SUPER and LightGlue, 0.4 with the processor only and SIFT. On a
-Mac with an M4 Pro one photo took 0.7 seconds, and the node used at most 1.9 GB of memory.
+Mac with an M4 Pro one photo took 0.7 seconds, and the node used at most 1.9 GB of memory. The memory of the graphics
+card is needed most while new artworks are prepared: at most 4.5 GB with the RTX 4070 SUPER.
 
 ```sh
 curl -H "Authorization: Bearer test-alice" -F "image=@photo.jpg;type=image/jpeg" \
@@ -98,6 +102,22 @@ seconds. The cloud decides which artworks belong to the node: nothing is added b
 
 In the logs: `node_registered`, `catalog_applied`, `sync_failed`, `sync_recovered`.
 
+## Itineraries
+
+After every successful synchronization of the artworks, the node asks the cloud for the itineraries that are completely
+inside its area. They are saved next to the catalogue, so they survive a restart without the cloud.
+
+- A new version replaces the old one all at once. If one itinerary is not valid, the whole update is refused.
+- They are separate from the catalogue: a problem here never stops the artworks, and the recognition does not use them.
+  An artwork of an itinerary can be missing from the catalogue, if it has no reference images yet.
+- A cloud that does not know the itineraries answers 404: the node keeps what it has and asks again the next time. If it
+  never had any, it gives the phone an empty list, and the app asks the cloud.
+- The phone gets them from the copy of the node, also when the cloud is off. The order of the stops has no meaning: the
+  phone computes the tour.
+
+In the logs: `itineraries_applied`, `itineraries_sync_failed`, `itineraries_sync_recovered`. A problem that repeats is
+written only once.
+
 ## Photos for the cloud
 
 When no artwork is similar enough, the node sends the cloud the same photo, the same metadata and the token of the
@@ -117,22 +137,24 @@ Only a 401 of the cloud stays a 401. In the logs: `cloud_answer`, `cloud_unavail
 
 ## Mock cloud
 
-It implements registration, list of the nodes, synchronization, images, recognition and history as in the contract, and
-forgets everything when it restarts. It accepts any token. It does not look at the photos: it gives all of them the chosen
-answer, at the beginning `unknown`. Its page <http://localhost:9000/docs> can be used to try these requests:
+It implements registration, list of the nodes, synchronization of artworks and itineraries, images, recognition and
+history as in the contract, and forgets everything when it restarts. It gives the itineraries only to the nodes. It
+accepts any token. It does not look at the photos: it gives all of them the chosen answer, at the beginning `unknown`.
+Its page <http://localhost:9000/docs> can be used to try these requests:
 
 | Request | Effect |
 |---|---|
-| `GET /mock/state` | Nodes, artworks and faults |
+| `GET /mock/state` | Nodes, with their artworks and itineraries, and faults |
 | `DELETE /mock/artworks/{artwork_id}` | Remove an artwork |
 | `PUT /mock/artworks/{artwork_id}` | Put it back |
 | `PUT /mock/recognition` | Choose the answer for the photos, for example `{"status": "recognized", "artwork_id": "..."}` |
-| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}`, `{"interrupted_images": true}` or `{"recognize_delay_s": 45}`; `{}` removes them |
+| `PUT /mock/faults` | Simulate problems, for example `{"asset_status": 503}`, `{"interrupted_images": true}`, `{"recognize_delay_s": 45}`, `{"itineraries_status": 404}` or `{"invalid_itinerary": true}`; `{}` removes them |
 
 A recognized artwork enters the catalogue: after the next synchronization the edge recognizes it alone.
 
 The artworks come from [`mock_cloud/sample`](mock_cloud/sample): drawings made for the tests, not real works.
-To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images. The mock numbers its
+To use others, set `MOCK_CATALOG` to a folder with a similar `artworks.json` and its images. `itineraries.json` is
+optional: its stops contain the identifiers of the artworks, also of those without reference images. The mock numbers its
 versions from 1 at every start, so give the node an empty catalogue too: `docker compose rm -sf edge`, then
 `docker volume rm artlens-rome_data` with the `NODE_ID` of the node.
 
@@ -278,6 +300,7 @@ It shows together all the nodes of this computer, and needs only Python 3.11 or 
 | `src/artlens_edge/auth/` | User tokens |
 | `src/artlens_edge/recognition/` | Candidates, score, second look and queue |
 | `src/artlens_edge/catalog/` | Cards, storage on disk, synchronization |
+| `src/artlens_edge/itineraries/` | The same for the itineraries |
 | `src/artlens_edge/cloud/` | Requests to the cloud |
 | `src/artlens_edge/vision/` | Images and embeddings |
 | `watch.py` | Live view of the calls, for people |

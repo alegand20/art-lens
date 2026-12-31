@@ -10,11 +10,13 @@ from ..auth import create_verifier
 from ..catalog.sync import Synchronizer
 from ..cloud import CloudClient
 from ..config import Settings
+from ..itineraries.sync import ItinerarySynchronizer
 from ..node import Node, open_node
 from ..vision.models import Models, load_models
 from .artworks import router as artworks_router
 from .errors import add_error_handlers
 from .health import router as health_router
+from .itineraries import router as itineraries_router
 from .recognize import router as recognize_router
 from .requests import RequestLog
 
@@ -48,7 +50,8 @@ async def _run(app: FastAPI) -> None:
     node: Node = app.state.node
     cloud = CloudClient(settings)
     try:
-        await Synchronizer(cloud, node.catalog, settings.sync_interval_s, node.compute_level).run()
+        itineraries = ItinerarySynchronizer(cloud, node.itineraries)
+        await Synchronizer(cloud, node.catalog, itineraries, settings.sync_interval_s, node.compute_level).run()
     finally:
         await cloud.close()
 
@@ -74,5 +77,6 @@ def create_app(
     app.add_middleware(RequestLog, delay_ms=settings.simulated_delay_ms)
     app.include_router(health_router)
     app.include_router(artworks_router)
+    app.include_router(itineraries_router)
     app.include_router(recognize_router)
     return app

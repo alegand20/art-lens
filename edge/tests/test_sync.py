@@ -20,6 +20,8 @@ from artlens_edge.catalog.store import Catalog, CatalogStore
 from artlens_edge.catalog.sync import Synchronizer
 from artlens_edge.cloud import CloudClient, CloudError
 from artlens_edge.config import load_settings
+from artlens_edge.itineraries.store import ItineraryStore
+from artlens_edge.itineraries.sync import ItinerarySynchronizer
 from artlens_edge.logs import setup_logs
 
 pytestmark = pytest.mark.anyio
@@ -58,10 +60,13 @@ class Node:
     async def restart(self) -> None:
         await self.stop()
         self._client = CloudClient(self.settings)
-        self.store = CatalogStore(
-            self.settings.data_dir, self.settings.node_id, self.settings.cloud_url, self.models
+        place = self.settings.data_dir, self.settings.node_id, self.settings.cloud_url
+        self.store = CatalogStore(*place, self.models)
+        self.itineraries = ItineraryStore(*place)
+        itineraries = ItinerarySynchronizer(self._client, self.itineraries)
+        self.synchronizer = Synchronizer(
+            self._client, self.store, itineraries, self._interval_s, self.models.compute_level
         )
-        self.synchronizer = Synchronizer(self._client, self.store, self._interval_s, self.models.compute_level)
 
     async def stop(self) -> None:
         if self._client:
@@ -305,6 +310,18 @@ async def test_only_the_missing_embeddings_are_computed(node, mock):
     await node.restart()
     assert (node.calls, node.version) == ((6, 6), 2)
     node.check_files()
+
+
+async def test_the_memory_is_released_after_every_result(node, server):
+    released = []
+    node.models = fake_models(release_memory=lambda: released.append(node.calls))
+    await node.restart()
+    await node.sync()
+    # Six images: first the model for the phone, then the one of the edge.
+    assert released == [(n - n // 2, n // 2) for n in range(1, 13)]
+    # Nothing to compute, nothing to release.
+    await node.restart()
+    assert len(released) == 12
 
 
 async def test_an_interrupted_preparation_continues_from_where_it_was(node, mock, monkeypatch):
