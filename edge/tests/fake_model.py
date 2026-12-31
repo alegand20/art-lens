@@ -1,5 +1,6 @@
 """Stands in for the neural networks: instant, and different for every image."""
 
+from collections.abc import Callable
 from hashlib import sha256
 
 import numpy as np
@@ -49,7 +50,10 @@ class FakeDetails:
 
 
 def fake_models(
-    phone: FakeModel | None = None, compute_level: int = 1, details: FakeDetails | None = None
+    phone: FakeModel | None = None,
+    compute_level: int = 1,
+    details: FakeDetails | None = None,
+    release_memory: Callable[[], None] = lambda: None,
 ) -> Models:
     """Without `details` the recognition uses only the embeddings."""
-    return Models(phone or FakeModel(), FakeModel("megaloc-322", 8448), compute_level, details)
+    return Models(phone or FakeModel(), FakeModel("megaloc-322", 8448), compute_level, details, release_memory)

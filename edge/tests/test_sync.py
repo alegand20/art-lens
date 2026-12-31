@@ -307,6 +307,18 @@ async def test_only_the_missing_embeddings_are_computed(node, mock):
     node.check_files()
 
 
+async def test_the_memory_is_released_after_every_result(node, server):
+    released = []
+    node.models = fake_models(release_memory=lambda: released.append(node.calls))
+    await node.restart()
+    await node.sync()
+    # Six images: first the model for the phone, then the one of the edge.
+    assert released == [(n - n // 2, n // 2) for n in range(1, 13)]
+    # Nothing to compute, nothing to release.
+    await node.restart()
+    assert len(released) == 12
+
+
 async def test_an_interrupted_preparation_continues_from_where_it_was(node, mock, monkeypatch):
     original = FakeModel.embed
 
