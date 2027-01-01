@@ -39,13 +39,16 @@ android {
     // The model is already compact: compressing it would only make the first start slower.
     androidResources { noCompress += "onnx" }
 
+    // The test of a new version of the tables starts from the old one.
+    sourceSets { getByName("androidTest").assets.srcDir("$projectDir/schemas") }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
 
-// The tables of the history are written in schemas/, to change them later without losing the entries.
+// The tables of the history and of the active itinerary are written in schemas/, to change them later without losing the rows.
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
@@ -79,4 +82,5 @@ dependencies {
     testImplementation(libs.coroutines.test)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.room.testing)
 }

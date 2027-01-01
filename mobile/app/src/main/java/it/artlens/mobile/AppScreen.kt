@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +52,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.HistoryScreen
+import it.artlens.mobile.itinerary.ItinerariesScreen
+import it.artlens.mobile.itinerary.ItineraryScreen
+import it.artlens.mobile.itinerary.VisitScreen
+import it.artlens.mobile.itinerary.VisitViewModel
 import it.artlens.mobile.map.MapScreen
 import it.artlens.mobile.nearby.NearbyState
 import it.artlens.mobile.network.contractJson
@@ -62,11 +67,13 @@ import it.artlens.mobile.profile.ProfileScreen
 import it.artlens.mobile.testtools.TestToolsScreen
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** Everything after the sign in: the open screen, with the warnings of the tests above and the three buttons below. */
+/** Everything after the sign in: the open screen, with the warnings of the tests above and the four buttons below. */
 @Composable
-fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
+fun AppScreen(viewModel: PhotoViewModel = viewModel(), visits: VisitViewModel = viewModel()) {
     val photos by viewModel.state.collectAsStateWithLifecycle()
     val nearby by viewModel.nearby.state.collectAsStateWithLifecycle()
+    val itineraries by viewModel.itineraries.state.collectAsStateWithLifecycle()
+    val visit by visits.state.collectAsStateWithLifecycle()
     val user by viewModel.user.collectAsStateWithLifecycle()
     var screens by rememberSaveable { mutableStateOf(FIRST_SCREEN) }
     val screen = screens.last()
@@ -77,6 +84,7 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
         artwork = card
         open(Screen.ARTWORK)
     }
+    var itineraryId by rememberSaveable { mutableStateOf("") }
     // What the user had opened and scrolled is there again when they come back, until the screen is closed.
     val saved = rememberSaveableStateHolder()
     LaunchedEffect(screens) { (Screen.entries - screens.toSet()).forEach(saved::removeState) }
@@ -89,7 +97,8 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
 
     Surface(Modifier.fillMaxSize()) {
         Column {
-            val mockData = nearby.catalog?.isMock == true || nearby.mapCards?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
+            val mockData = nearby.catalog?.isMock == true || nearby.mapCards?.isMock == true || itineraries.isMock ||
+                visit.active?.mock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
             val warnings = testWarnings(nearby, mockData)
             val hasBar = screen != Screen.CAMERA
             if (warnings.isNotEmpty()) TestWarnings(warnings)
@@ -113,6 +122,47 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                             onRefresh = viewModel.nearby::refreshCatalog,
                             onLastPhoto = { open(Screen.RESULT) },
                             onProfile = { open(Screen.PROFILE) },
+                        )
+                        Screen.ITINERARIES -> ItinerariesScreen(
+                            itineraries,
+                            user = nearby.area?.center,
+                            visit.active,
+                            onRefresh = viewModel.itineraries::refresh,
+                            onContinue = { open(Screen.VISIT) },
+                            onOpen = { chosen ->
+                                itineraryId = chosen.itineraryId
+                                open(Screen.ITINERARY)
+                            },
+                        )
+                        // Another itinerary does not start from where the previous one was scrolled.
+                        Screen.ITINERARY -> key(itineraryId) {
+                            ItineraryScreen(
+                                itineraryId,
+                                itineraries,
+                                user = nearby.area?.center,
+                                visit,
+                                onOpen = { viewModel.itineraries.open(itineraryId) },
+                                onStart = { chosen ->
+                                    visits.start(chosen, nearby.area?.center)
+                                    screens = screens.visitStarted()
+                                },
+                                onContinue = { open(Screen.VISIT) },
+                                onRemove = viewModel.itineraries::remove,
+                                onRestore = viewModel.itineraries::restore,
+                                onBack = back,
+                            )
+                        }
+                        Screen.VISIT -> VisitScreen(
+                            visit.active,
+                            nearby,
+                            mockData,
+                            canTakePhotos = photos.canTakePhotos,
+                            actions = visits,
+                            onPermission = viewModel::startFollowing,
+                            onCamera = { open(Screen.CAMERA) },
+                            onBack = back,
+                            // What was seen is now there.
+                            onClosed = { seen -> screens = openTab(if (seen) Screen.HISTORY else Screen.ITINERARIES) },
                         )
                         Screen.HISTORY -> HistoryScreen(onShowOnMap = showArtwork)
                         Screen.CAMERA -> CameraScreen(
@@ -180,6 +230,8 @@ private fun MainBar(screen: Screen, canTakePhotos: Boolean, onCamera: () -> Unit
         )
     Item(R.drawable.place, R.string.map_title, screen == Screen.MAP || screen == Screen.ARTWORK) { onTab(Screen.MAP) }
     Item(R.drawable.camera, R.string.camera_open, screen == Screen.RESULT, canTakePhotos, onCamera)
+    val itineraries = screen in setOf(Screen.ITINERARIES, Screen.ITINERARY, Screen.VISIT)
+    Item(R.drawable.itinerary, R.string.itineraries_title, itineraries) { onTab(Screen.ITINERARIES) }
     Item(R.drawable.clock, R.string.history_title, screen == Screen.HISTORY) { onTab(Screen.HISTORY) }
 }
 

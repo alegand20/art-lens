@@ -3,10 +3,13 @@ package it.artlens.mobile
 import it.artlens.mobile.Screen.ARTWORK
 import it.artlens.mobile.Screen.CAMERA
 import it.artlens.mobile.Screen.HISTORY
+import it.artlens.mobile.Screen.ITINERARIES
+import it.artlens.mobile.Screen.ITINERARY
 import it.artlens.mobile.Screen.MAP
 import it.artlens.mobile.Screen.PROFILE
 import it.artlens.mobile.Screen.RESULT
 import it.artlens.mobile.Screen.TEST_TOOLS
+import it.artlens.mobile.Screen.VISIT
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -41,6 +44,13 @@ class ScreensTest {
         val photographed = FIRST_SCREEN.open(ARTWORK).open(CAMERA).photoTaken()
         assertEquals("the photo was taken from the artwork", listOf(MAP, ARTWORK), photographed.back())
         assertEquals("another artwork takes the place of the first", listOf(MAP, ARTWORK), photographed.open(ARTWORK))
+    }
+
+    @Test
+    fun `after the start of an itinerary back goes to the list`() {
+        val started = openTab(ITINERARIES).open(ITINERARY).visitStarted()
+        assertEquals(listOf(MAP, ITINERARIES, VISIT), started)
+        assertEquals("a photo of a stop goes back to the stops", started, started.open(CAMERA).photoTaken().back())
     }
 
     @Test

@@ -8,6 +8,7 @@ INVENTED: they are the mock edges of tools/mock_edge.py on this computer, and th
 - `POST /v1/recognize`: it checks the request but never looks at the photo. The artworks in the answer are INVENTED.
 - `GET /v1/recognitions/{request_id}`: outcome of a photo already received. As in the real cloud, the same request is never
   searched twice, also when the app closes the connection.
+- `GET /v1/itineraries` and `GET /v1/itineraries/{itinerary_id}`: the invented itineraries of tools/mock_itineraries.py.
 - `/v1/history`: history of each user, only in memory. The user is read from the token, which is NOT verified.
 
     python3 tools/mock_cloud.py                                    one node in Rome, http://localhost:8000
@@ -19,6 +20,8 @@ INVENTED: they are the mock edges of tools/mock_edge.py on this computer, and th
     python3 tools/mock_cloud.py --photo-delay 60                   it needs 60 seconds for every photo
     python3 tools/mock_cloud.py --busy 2                           429 to the first 2 photos
     python3 tools/mock_cloud.py --history 503                      the history does not work, 400 refuses the entries
+    python3 tools/mock_cloud.py --itineraries old                  as version 1.3.1: no itineraries, and the history forgets
+                                                                   `origin`. Also none, list-only and unavailable
     python3 tools/mock_cloud.py --edge-photos 10                   as if the edge had sent it the photos: it finishes
                                                                    10 seconds after the first question
 
@@ -28,17 +31,17 @@ Then, with the phone connected: adb reverse tcp:8100 tcp:8100
 import argparse
 import base64
 import json
-import math
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from mock_edge import MAX_PHOTO_BYTES, check_photo_request, invented_artwork, read_form
+from mock_itineraries import CASES, answer_itineraries, distance_m
 
 ERRORS = {400: "invalid_request", 401: "unauthorized", 404: "not_found", 429: "busy", 503: "unavailable"}
-EARTH_RADIUS_M = 6_371_000
 ROME, NEW_YORK = {"lat": 41.8967, "lon": 12.4822}, {"lat": 40.758, "lon": -73.9855}
 
 # Name: centre, port on this computer, compute_level (2 = with a graphics card).
@@ -57,12 +60,6 @@ PHOTO_ERRORS = {
     "unavailable": (503, "unavailable"),
 }
 PHOTO_CASES = ["recognized", "uncertain", "unknown", *PHOTO_ERRORS]
-
-
-def distance_m(lat: float, lon: float, point: dict) -> float:
-    a, b = math.radians(lat), math.radians(point["lat"])
-    half = math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b) * math.sin(math.radians(point["lon"] - lon) / 2) ** 2
-    return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(half))
 
 
 def nodes_for(names: list[str], query: dict[str, list[str]]) -> dict:
@@ -108,7 +105,8 @@ def user_of(authorization: str) -> str | None:
 
 def check_history_entry(entry: dict) -> dict:
     """The main rules of the contract. Raises KeyError or ValueError."""
-    if set(entry) != {"recognized_at", "mode", "status", "resolved_by", "artwork"}:
+    required = {"recognized_at", "mode", "status", "resolved_by", "artwork"}
+    if not required <= set(entry) <= required | {"origin", "itinerary_id"}:
         raise ValueError("wrong fields")
     if entry["mode"] not in ("on_site", "image_only") or entry["resolved_by"] not in ("mobile", "edge", "cloud"):
         raise ValueError("wrong mode or resolved_by")
@@ -116,6 +114,13 @@ def check_history_entry(entry: dict) -> dict:
         raise ValueError("wrong status, or references not empty")
     if entry["status"] == "recognized" and entry["artwork"]["verification_status"] != "verified":
         raise ValueError("recognized without a verified card")
+    origin, itinerary_id = entry.get("origin", "photo"), entry.get("itinerary_id")
+    if origin not in ("photo", "itinerary") or (origin == "itinerary") != (itinerary_id is not None):
+        raise ValueError("wrong origin, or itinerary_id without it")
+    if origin == "itinerary":
+        uuid.UUID(itinerary_id)
+        if entry["status"] != "recognized" or entry["resolved_by"] != "mobile":
+            raise ValueError("marked by hand, but with another status or resolved_by")
     return entry
 
 
@@ -134,6 +139,7 @@ class Handler(BaseHTTPRequestHandler):
     nodes = ["mock-rome"]
     history_status = 200
     page = 50
+    itineraries = "all"
     photo_case = "recognized"
     photo_delay = 0.0
     busy = 0
@@ -169,6 +175,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.fail(404)
         elif url.path == "/v1/history":
             self.history(lambda entries: self.answer(200, history_page(entries, parse_qs(url.query), self.page)))
+        elif url.path.startswith("/v1/itineraries"):
+            body = answer_itineraries(url.path, parse_qs(url.query), self.itineraries)
+            self.fail(body) if isinstance(body, int) else self.answer(200, body)
         else:
             self.fail(404)
 
@@ -176,7 +185,10 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
 
         def save(entries: dict[str, dict]) -> None:
-            entries[self.path.rsplit("/", 1)[1]] = check_history_entry(json.loads(body))
+            entry = check_history_entry(json.loads(body))
+            if self.itineraries == "old":
+                entry = {key: value for key, value in entry.items() if key not in ("origin", "itinerary_id")}
+            entries[self.path.rsplit("/", 1)[1]] = entry
             self.answer(204, None)
 
         self.history(save)
@@ -299,11 +311,13 @@ def main() -> None:
     parser.add_argument("--edge-photos", type=float, metavar="SECONDS", help="act as if the edge had sent the photos")
     parser.add_argument("--history", type=int, choices=[400, 401, 503], help="answer to the history with this error")
     parser.add_argument("--history-page", type=int, default=50, metavar="N", help="entries in a page of the history")
+    parser.add_argument("--itineraries", choices=CASES, default="all", help="; ".join(f"{k}: {v}" for k, v in CASES.items()))
     args = parser.parse_args()
     Handler.history_status, Handler.page = args.history or 200, args.history_page
     Handler.status, Handler.delay, Handler.nodes = args.status or 200, args.delay, args.nodes
     Handler.photo_case, Handler.photo_delay = args.photo, args.photo_delay
     Handler.busy, Handler.edge_photos = args.busy, args.edge_photos
+    Handler.itineraries = args.itineraries
     print(f"MOCK CLOUD on http://localhost:{args.port}, nodes: {', '.join(args.nodes) or 'none'}. Ctrl+C to stop.", flush=True)
     print(f"MOCK CLOUD answers to the photos: {args.photo}, invented, after {args.photo_delay:g} s", flush=True)
     try:

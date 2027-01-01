@@ -4,6 +4,9 @@ import java.io.IOException
 
 /** Why an edge or the cloud did not give a usable answer. The messages never contain the position or the token. */
 sealed class ApiException(message: String, cause: Throwable? = null) : IOException(message, cause) {
+    /** Every other server would refuse the same user. */
+    val isAboutUser: Boolean get() = this is NoToken || this is Unauthorized
+
     class Unreachable(cause: IOException) : ApiException("Server not reachable", cause)
 
     /** Connected, but no answer within the limit. */

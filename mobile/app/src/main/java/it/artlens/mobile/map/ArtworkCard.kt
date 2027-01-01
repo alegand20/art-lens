@@ -1,10 +1,10 @@
 package it.artlens.mobile.map
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -22,9 +22,9 @@ import it.artlens.mobile.ActionButton
 import it.artlens.mobile.ArtworkImage
 import it.artlens.mobile.ArtworkText
 import it.artlens.mobile.R
-import it.artlens.mobile.catalog.PointDto
+import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.typeLabel
-import it.artlens.mobile.nearby.ArtworkSign
+import it.artlens.mobile.nearby.PlaceSign
 import it.artlens.mobile.nearby.distanceOrHere
 
 /**
@@ -34,39 +34,56 @@ import it.artlens.mobile.nearby.distanceOrHere
  * @param distanceM null when the position of the user is not known.
  */
 @Composable
-fun ArtworkCard(
-    artwork: MapArtwork,
-    distanceM: Double?,
+fun ArtworkCard(artwork: MapArtwork, distanceM: Double?, canTakePhotos: Boolean, onCamera: () -> Unit, modifier: Modifier = Modifier) =
+    PlaceCard(artwork.place, artworkState(artwork.found, distanceM), canTakePhotos, onCamera, modifier) { ArtworkDetails(artwork.card) }
+
+/**
+ * Card of something that is on the map, under the map itself.
+ *
+ * @param state written next to its sign.
+ * @param photo words of the button that opens the camera.
+ */
+@Composable
+fun PlaceCard(
+    place: MapPlace,
+    state: String,
     canTakePhotos: Boolean,
     onCamera: () -> Unit,
     modifier: Modifier = Modifier,
+    @StringRes photo: Int = R.string.artwork_photograph,
+    content: @Composable () -> Unit,
 ) = Column(modifier) {
-    val card = artwork.card
-    // Another artwork starts from the top.
-    key(card.artworkId) {
+    // Another place starts from the top.
+    key(place.id) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(card.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ArtworkSign(artwork.found, Modifier.size(18.dp))
-                Text(artworkState(artwork.found, distanceM))
+                PlaceSign(place.found, place.number)
+                Text(state)
             }
-            card.image?.let { ArtworkImage(it, refreshes = 0) }
-            Text(stringResource(typeLabel(card.type)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ArtworkText(card)
+            content()
         }
     }
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
         val context = LocalContext.current
-        ActionButton(stringResource(R.string.artwork_photograph), onCamera, Modifier.weight(1f), main = true, enabled = canTakePhotos)
+        ActionButton(stringResource(photo), onCamera, Modifier.weight(1f), main = true, enabled = canTakePhotos)
         ActionButton(
             stringResource(R.string.artwork_directions),
-            onClick = { context.openDirections(artwork.location, card.name) },
+            onClick = { context.openDirections(place.location, place.name) },
             Modifier.weight(1f),
         )
     }
+}
+
+/** Image with its author and license, type, description and sources. */
+@Composable
+fun ArtworkDetails(card: ArtworkCardDto) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    card.image?.let { ArtworkImage(it, refreshes = 0) }
+    Text(stringResource(typeLabel(card.type)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ArtworkText(card)
 }
 
 /** Such as "found, 107 m". */

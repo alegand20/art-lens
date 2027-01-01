@@ -56,6 +56,7 @@ import it.artlens.mobile.location.Heading
 import it.artlens.mobile.network.hasNetwork
 import it.artlens.mobile.network.networkPresence
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -65,6 +66,7 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -78,17 +80,19 @@ import org.maplibre.android.maps.Style
  *
  * @param user null when the position is not known.
  * @param heading direction of the camera, null when it is not reliable.
- * @param shown the artwork that the user is looking at. The map goes there, then back to where it was.
- * @param onTouch the touched artworks, none when the touch is on something else.
+ * @param shown the place that the user is looking at. The map goes there, then back to where it was.
+ * @param overview true to show all the places at the beginning, also far from the user, who is not followed.
+ * @param onTouch the touched places, none when the touch is on something else.
  * @param radar what is shown when the map cannot be loaded, null when the position is not known.
  */
 @Composable
 fun StreetMap(
     user: PointDto?,
     heading: Heading?,
-    artworks: List<MapArtwork>,
-    shown: MapArtwork?,
-    onTouch: (artworkIds: List<String>) -> Unit,
+    places: List<MapPlace>,
+    shown: MapPlace?,
+    overview: Boolean,
+    onTouch: (ids: List<String>) -> Unit,
     radar: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -97,7 +101,7 @@ fun StreetMap(
     val fontScale = LocalDensity.current.fontScale
     val language = LocalConfiguration.current.locales[0].language
     val density = LocalDensity.current.density
-    val currentArtworks by rememberUpdatedState(artworks)
+    val currentPlaces by rememberUpdatedState(places)
     val currentOnTouch by rememberUpdatedState(onTouch)
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -105,7 +109,8 @@ fun StreetMap(
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     val offline by remember(context) { context.offlineForLong() }.collectAsStateWithLifecycle(!context.hasNetwork())
-    var following by remember { mutableStateOf(true) }
+    var following by remember { mutableStateOf(!overview) }
+    var toShowAll by remember { mutableStateOf(overview) }
     var centered by remember { mutableStateOf(false) }
     // Where the user had moved the map before looking at an artwork.
     var before by remember { mutableStateOf<CameraPosition?>(null) }
@@ -126,19 +131,21 @@ fun StreetMap(
         loading = false
     }
     LaunchedEffect(style, user, heading) { style?.showUser(user, heading) }
-    LaunchedEffect(style, artworks, shown) { style?.showArtworks(artworks, shown?.card?.artworkId) }
+    LaunchedEffect(style, places, shown) { style?.showPlaces(places, shown?.id) }
     val place = shown?.location
     // While an artwork is shown the user can still move the map: it must not go back there by itself.
     LaunchedEffect(map, place, user.takeIf { place == null }, following || place != null) {
         val ready = map ?: return@LaunchedEffect
         val update = when {
             place != null -> {
-                if (!following && before == null) before = ready.cameraPosition
+                if (!following && !toShowAll && before == null) before = ready.cameraPosition
                 CameraUpdateFactory.newLatLngZoom(LatLng(place.lat, place.lon), max(ready.cameraPosition.zoom, USER_ZOOM))
             }
             following && user != null -> CameraUpdateFactory.newLatLngZoom(LatLng(user.lat, user.lon), USER_ZOOM)
+            toShowAll -> ready.viewOf(places, density)?.let(CameraUpdateFactory::newCameraPosition)
             else -> before?.let(CameraUpdateFactory::newCameraPosition)
         }
+        if (place == null) toShowAll = false
         if (place == null) before = null
         if (update == null) return@LaunchedEffect
         if (centered) ready.animateCamera(update) else ready.moveCamera(update)
@@ -150,7 +157,7 @@ fun StreetMap(
             onReady = {
                 it.addOnCameraMoveStartedListener { reason -> if (reason == REASON_API_GESTURE) following = false }
                 it.addOnMapClickListener { finger ->
-                    currentOnTouch(it.artworksAt(finger, currentArtworks, density))
+                    currentOnTouch(it.placesAt(finger, currentPlaces, density))
                     true
                 }
                 map = it
@@ -177,6 +184,16 @@ fun StreetMap(
         }
         if (!withoutMap || radar == null) Credits(Modifier.align(Alignment.BottomStart))
     }
+}
+
+/** Null when there is nothing to show. */
+private fun MapLibreMap.viewOf(places: List<MapPlace>, density: Float): CameraPosition? {
+    if (places.isEmpty()) return null
+    // At least two points are wanted.
+    val points = (places + places).map { LatLng(it.location.lat, it.location.lon) }
+    val margin = (ALL_MARGIN_DP * density).toInt()
+    val view = getCameraForLatLngBounds(LatLngBounds.Builder().includes(points).build(), IntArray(4) { margin }) ?: return null
+    return CameraPosition.Builder(view).zoom(min(view.zoom, USER_ZOOM)).build()
 }
 
 /** The view of MapLibre, which must be told when the screen appears and disappears. */
@@ -305,6 +322,9 @@ private val PATIENCE = 5.seconds
 
 /** A phone shows about 300 m on each side of the user, as the list of the nearby artworks. */
 private const val USER_ZOOM = 15.0
+
+/** Room for the pins, which are above their place. */
+private const val ALL_MARGIN_DP = 48
 
 /** Until the position is known. */
 private val EUROPE = LatLng(45.0, 10.0)

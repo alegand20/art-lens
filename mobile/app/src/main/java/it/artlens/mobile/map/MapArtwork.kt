@@ -7,8 +7,19 @@ import it.artlens.mobile.history.HistoryItem
 import it.artlens.mobile.history.confirmed
 import it.artlens.mobile.history.seenLive
 
+/**
+ * A sign on the map and on the radar.
+ *
+ * @property id of the artwork, or of the stop of an itinerary.
+ * @property found false for something still to discover.
+ * @property number place in the order of an itinerary, null when there is no order.
+ */
+data class MapPlace(val id: String, val name: String, val location: PointDto, val found: Boolean, val number: Int? = null)
+
 /** @property found false for an artwork still to discover. */
-data class MapArtwork(val card: ArtworkCardDto, val location: PointDto, val found: Boolean)
+data class MapArtwork(val card: ArtworkCardDto, val location: PointDto, val found: Boolean) {
+    val place = MapPlace(card.artworkId, card.name, location, found)
+}
 
 /**
  * Artworks that the user has found: recognized while the user was in front of them. A picture of a book and a "Forse è…" do

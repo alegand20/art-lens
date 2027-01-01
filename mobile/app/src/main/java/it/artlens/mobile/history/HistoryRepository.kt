@@ -41,6 +41,10 @@ class HistoryRepository(private val dao: HistoryDao, private val cloud: (userId:
     suspend fun save(userId: String, note: HistoryNote, now: Instant = Instant.now()) =
         writing.withLock { dao.save(note.toRow(userId, now)) }
 
+    /** At the end of an itinerary. */
+    suspend fun saveMarked(userId: String, artworks: List<MarkedArtwork>) =
+        writing.withLock { artworks.forEach { dao.save(it.toRow(userId)) } }
+
     /** The user does not see it any more, the cloud removes it as soon as possible. */
     suspend fun remove(userId: String, requestId: String) = writing.withLock { dao.markToRemove(userId, requestId) }
 

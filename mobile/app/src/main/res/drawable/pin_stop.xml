@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stop to see of an itinerary, on the map: the point is on its place. The number is written over the white disc. Larger than the other signs, to read it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="46dp"
+    android:viewportWidth="28"
+    android:viewportHeight="36">
+    <path android:fillColor="#FFFFFF" android:pathData="M14,36L5.5,23.2A12.5,12.5 0 1,1 22.5,23.2Z" />
+    <path android:fillColor="#E8710A" android:pathData="M14,32.4L7,21.8A10.5,10.5 0 1,1 21,21.8Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M14,14m-7.8,0a7.8,7.8 0 1,1 15.6,0a7.8,7.8 0 1,1 -15.6,0" />
+</vector>

@@ -1,5 +1,10 @@
 package it.artlens.mobile.catalog
 
+import it.artlens.mobile.itinerary.ItineraryDto
+import it.artlens.mobile.itinerary.ItinerarySummaryDto
+import it.artlens.mobile.itinerary.Received
+import it.artlens.mobile.itinerary.itineraries
+import it.artlens.mobile.itinerary.itinerary
 import it.artlens.mobile.network.ApiClient
 import it.artlens.mobile.network.decode
 import it.artlens.mobile.search.SearchAnswer
@@ -8,6 +13,7 @@ import it.artlens.mobile.search.recognize
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.time.Duration
 
 /** Client of one edge node. @param token see [ApiClient]. */
@@ -31,7 +37,13 @@ class EdgeApi(
 
     /** @param jpeg see [it.artlens.mobile.search.uploadJpeg]. */
     suspend fun recognize(jpeg: ByteArray, request: SearchRequest): SearchAnswer =
-        api.recognize(jpeg, request, recognizeTimeout, isMock = { it.header(MOCK_HEADER) != null })
+        api.recognize(jpeg, request, recognizeTimeout, ::isMock)
+
+    suspend fun itineraries(position: PointDto?): Received<List<ItinerarySummaryDto>> = api.itineraries(position, ::isMock)
+
+    suspend fun itinerary(id: String): Received<ItineraryDto> = api.itinerary(id, ::isMock)
+
+    private fun isMock(response: Response): Boolean = response.header(MOCK_HEADER) != null
 
     private companion object {
         val CATALOG_TIMEOUT: Duration = Duration.ofSeconds(15)

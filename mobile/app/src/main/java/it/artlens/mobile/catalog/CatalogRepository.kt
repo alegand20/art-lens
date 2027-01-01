@@ -71,8 +71,7 @@ suspend fun <T> List<EdgeNode>.firstAnswer(onFailure: (EdgeNode, ApiException) -
             return ask(node)
         } catch (e: ApiException) {
             onFailure(node, e)
-            // The other nodes would refuse the same user.
-            if (e is ApiException.NoToken || e is ApiException.Unauthorized) throw e
+            if (e.isAboutUser) throw e
             problem = problem ?: e
         }
     }

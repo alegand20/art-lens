@@ -26,12 +26,20 @@ import it.artlens.mobile.location.PositionStatus
 import it.artlens.mobile.location.askToTurnLocationOn
 import it.artlens.mobile.openAppSettings
 
-/** What is missing to know the position, with the button to fix it. Nothing when the position is ready. */
+/**
+ * What is missing to know the position, with the button to fix it. Nothing when the position is ready.
+ *
+ * @param why what the position is for.
+ */
 @Composable
-fun PositionNotice(status: PositionStatus, onPermission: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun PositionNotice(
+    status: PositionStatus,
+    onPermission: () -> Unit,
+    @StringRes why: Int = R.string.position_no_permission,
+) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     when (status) {
         PositionStatus.NoPermission -> {
-            Text(stringResource(R.string.position_no_permission))
+            Text(stringResource(why))
             PermissionButton(R.string.position_allow, onPermission)
         }
         PositionStatus.Approximate -> {
