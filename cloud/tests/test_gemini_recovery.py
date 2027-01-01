@@ -1,5 +1,6 @@
 """Offline regressions for ambiguous titles and interrupted Vertex connections."""
 
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -155,8 +156,6 @@ def test_retry_cannot_bypass_quota(transport):
 
 
 def test_attempt_timings_include_failed_calls(transport, capsys, monkeypatch):
-    import json
-
     monkeypatch.setattr(gemini, "perf_counter", Mock(side_effect=[1, 1.1, 2, 2.25]))
     transport.side_effect = [requests.ConnectTimeout(), Mock(status_code=429)]
     with pytest.raises(Problem):
@@ -167,3 +166,53 @@ def test_attempt_timings_include_failed_calls(transport, capsys, monkeypatch):
         (e["request_id"], e["stage"], e["attempt"], e["gemini_ms"], e["status"])
         for e in timings
     ] == [("test", "comparison", 1, 100, None), ("test", "comparison", 2, 250, 429)]
+
+
+@pytest.mark.parametrize("stage", ["proposal", "comparison"])
+@pytest.mark.parametrize("reason", ["STOP", "MAX_TOKENS", "SAFETY", None])
+def test_finish_reason_before_validation(transport, capsys, stage, reason):
+    schema = gemini.PROPOSAL if stage == "proposal" else gemini.COMPARISON
+    response = Mock(status_code=200)
+    candidate = {
+        "finishReason": reason,
+        "content": {
+            "parts": [
+                {
+                    "text": '{"private":"answer"}'
+                    if reason == "STOP"
+                    else "private fragment"
+                }
+            ]
+        },
+    }
+    output = {"usageMetadata": {"thoughtsTokenCount": 981}}
+    if reason:
+        output["candidates"] = [candidate]
+    else:
+        output["promptFeedback"] = {
+            "blockReason": "SAFETY",
+            "blockReasonMessage": "private",
+        }
+    response.json.return_value = output
+    transport.return_value = response
+    engine = Gemini("demo", 1)
+    args = (Memory(), "test-id", "private prompt", [b"private"], schema)
+    if reason == "STOP":
+        assert engine.ask(*args) == {"private": "answer"}
+    else:
+        with pytest.raises(Problem) as exc:
+            engine.ask(*args)
+        assert exc.value.status == 503
+    assert transport.call_count == 1
+    assert (
+        transport.call_args.kwargs["json"]["generationConfig"]["maxOutputTokens"]
+        == 2048
+    )
+    logs = capsys.readouterr().out
+    assert "private" not in logs
+    events = [json.loads(line) for line in logs.splitlines()]
+    (usage,) = [e for e in events if e["event"] == "gemini_usage"]
+    assert usage["request_id"] == "test-id" and usage["stage"] == stage
+    assert usage["max_output_tokens"] == 2048 and usage["thinking_tokens"] == 981
+    assert usage["finish_reason"] == reason
+    assert usage["block_reason"] == (None if reason else "SAFETY")

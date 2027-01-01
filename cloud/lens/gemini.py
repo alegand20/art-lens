@@ -112,7 +112,7 @@ class Gemini:
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {
                 "thinkingConfig": {"thinkingLevel": "LOW"},
-                "maxOutputTokens": 1024,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "application/json",
                 "responseSchema": schema,
             },
@@ -122,12 +122,20 @@ class Gemini:
             raise Problem(429)
         response.raise_for_status()
         output = response.json()
-        usage = output.get("usageMetadata", {})
+        usage = output.get("usageMetadata") or {}
+        candidates = output.get("candidates") or []
+        candidate = candidates[0] if candidates else {}
+        finish_reason = candidate.get("finishReason")
+        feedback = output.get("promptFeedback") or {}
         print(
             json.dumps(
                 dict(
                     event="gemini_usage",
                     request_id=rid,
+                    stage="proposal" if schema == PROPOSAL else "comparison",
+                    finish_reason=finish_reason,
+                    block_reason=feedback.get("blockReason"),
+                    max_output_tokens=payload["generationConfig"]["maxOutputTokens"],
                     tokens=usage.get("totalTokenCount"),
                     input_tokens=usage.get("promptTokenCount"),
                     output_tokens=usage.get("candidatesTokenCount"),
@@ -136,8 +144,7 @@ class Gemini:
             ),
             flush=True,
         )
-        candidate = output["candidates"][0]
-        if candidate.get("finishReason") != "STOP":
+        if finish_reason != "STOP":
             raise Problem(503)
         return json.loads(
             next(
