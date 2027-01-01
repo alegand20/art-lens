@@ -43,6 +43,6 @@ data class StopDto(
     val location: PointDto,
     val artworks: List<ArtworkCardDto>,
 ) {
-    /** Then the names of the stop and of the artwork are the same. */
-    val isOneArtwork: Boolean get() = artworks.singleOrNull()?.artworkId == stopId
+    /** The stop is the artwork itself: a second name would be a repetition. The contract gives no meaning to [stopId]. */
+    val isOneArtwork: Boolean get() = artworks.singleOrNull()?.name == name
 }

@@ -129,6 +129,8 @@ class ItineraryBrowserTest {
         assertEquals(listOf(COLOSSEO, MUSEUM), stops.closestFirst(PointDto(41.8900, 12.4920)).map { it.stopId })
         assertEquals(stops, stops.closestFirst(null))
         assertEquals("a museum has its own name", listOf(true, false), stops.map { it.isOneArtwork })
+        assertTrue("whatever its ID is", stops.first().copy(stopId = "sample-arena").isOneArtwork)
+        assertFalse("a church with one painting", stops.first().copy(name = "Church").isOneArtwork)
     }
 
     @Test

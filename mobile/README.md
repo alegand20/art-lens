@@ -34,7 +34,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 | Map | The streets and the artworks around the user, or a radar without network. Below, "Vicino a te": the closest ones with distance and direction |
 | Artwork | Opened from the map or from the list: image, description and sources of one artwork, with "Fotografala" and "Indicazioni" |
 | Take photo | Camera, "Dal vivo" switch and one photo of the gallery, then who is searching, then the result |
-| Itineraries | The active one, then the sets of artworks to visit, with the number of stops and the distance. In development, see below |
+| Itineraries | The active one, then the sets of artworks to visit, with the number of stops and the distance. See below |
 | Itinerary | The stops with their artworks, the closest ones first. The user can leave out the ones that do not interest them, then "Avvia" |
 | Active itinerary | The map with the numbered stops, and their list in order. A touch on a stop opens its card, with "L'ho vista". "Concludi" and "Abbandona" are under the list |
 | History | Artworks found by the user, day by day, with three filters |
@@ -435,9 +435,9 @@ Tried on the emulator with the mock cloud and with the code of the real cloud ru
 
 ## How the itineraries work
 
-**In development**, on the branch `feature/itinerary`: everything works with the mocks, not yet tried with a real edge or
-on a phone. An itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is in
-`itinerary`.
+An itinerary is a set of artworks to visit, with a title. The contract 1.4.0 has the formats, the code is in `itinerary`.
+Tried on the Oppo A72 and with the code of the edge running on a computer. **Not yet tried** with the real cloud or while
+walking: see "Tried with the code of the edge and of the cloud".
 
 1. The app asks the edges for the list, in the same order used for the photos. The first list that is not empty is used.
 2. If no edge has itineraries, the app asks the cloud.
@@ -463,6 +463,7 @@ On the screens:
 - The app remembers the choice only for the last itinerary opened, until it is closed: nothing is saved before a visit
   starts.
 - A touch on an artwork shows its large image with author and license, the description and the sources.
+- A stop that is the artwork itself shows its name once. A museum or a church has its name above its artworks.
 - The titles are only in Italian, as the contract gives them.
 
 ### The active itinerary
@@ -506,6 +507,10 @@ entries wait on the phone, as the ones of the photos.
 
 A mark made by hand has `origin: itinerary`: nobody recognized the artwork, so it must be left out of the measures. The
 position is sent rounded to about 100 m, only to sort the list. For a mark only "close" or "not close" is saved.
+
+**The cloud must have version 1.4.0 before the itineraries are used.** An older one accepts a mark made by hand but forgets
+`origin`, so the artwork would count as recognized by the phone. Today this cannot happen by itself, because the itineraries
+come only from a cloud that knows them.
 
 `visits.db` is at version 2, which adds the marks. An itinerary started with version 1 stays: Room does the migration from
 the tables in `app/schemas`.
@@ -741,9 +746,36 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 | Length of three tours of the mock, compared with a separate program that tries all the orders | Emulator | The same |
 | Map, card, "Indicazioni" in Google Maps, history, profile | Oppo A72 | They work |
 | Radar without network, tried by hand | Oppo A72 | It works |
+| Itinerary started, one artwork marked, servers detached, another one marked, "Concludi", servers back | Oppo A72 | Two "Vista" that wait on the phone, then sent |
+| The same by hand, with a photo of the Colosseo on a monitor, the cable detached and the app opened again | Oppo A72 | Recognized by the phone, similarity 0.80. Two "Vista" and one photo in the history, all sent when the cable is back |
 | Map moved for some seconds by commands of `adb`, debug version | Oppo A72 | 247 frames, 3.6% late, 95% within 14 ms. About 300 MB of memory |
 
-Still to try: compass and position outdoors, near a real monument; the itineraries on a phone and with a real edge.
+### Tried with the code of the edge and of the cloud
+
+1 January 2027. The edge was the one of `feature/itinerary`, in Docker on a Mac without GPU, with 20 artworks, 40 reference
+photos and the three itineraries prepared for the cloud. It is not the node of the group. Three parts were simulated:
+
+- the cloud: the mock of the edge, or the mock of the app for the history;
+- the accounts: the edge in `AUTH_MODE=test` does not accept the simulated ones, so a small program changed the token;
+- the position, and the photo in front of the camera of the emulator.
+
+| What | Where | Result |
+|---|---|---|
+| List, stops, start, map, a painting marked in a museum with three, "Abbandona" | Oppo A72, text size 1.6 | It works |
+| "Roma antica": one artwork marked from 161 m, one from 1.6 km, one with a photo, then "Concludi" | Emulator | `on_site`, `image_only`, and a photo `on_site` recognized by the phone |
+| The same photo without a position | Emulator | Recognized by the edge. The stop is not marked, as decided |
+| Cloud off, edge on | Emulator | The itineraries still come from the edge |
+| Edge off, cloud on | Emulator | The itineraries of the mock cloud |
+| Both off, no active itinerary, app opened again | Emulator | An error with "Riprova" |
+| "I luoghi di Caravaggio" in English, then airplane mode and app opened again: a mark and "Finish" | Emulator | The itinerary is there, on the radar. The entry leaves when the app is opened again with the network |
+
+The three entries of "Roma antica" were also given to the check of the history of the real cloud code, on the computer. The
+JSON Schema library was replaced by a small program that reads the same contract. The code of `feature/itinerary-cloud`
+accepts them and refuses five wrong ones out of five. The mock cloud of the edge answers 400 to the marks made by hand: it
+does not know `origin` and `itinerary_id` yet. The app keeps them and writes that the cloud did not accept them.
+
+Still to try: compass and position outdoors, near a real monument; the itineraries while walking, with the edges and the
+cloud of the group.
 
 ## Repeat the benchmark
 
@@ -764,7 +796,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../nodes` | Client of the cloud and choice of the edge. It stays in the final app |
 | `app/src/main/.../search` | Path of a photo through edges and cloud, request and answer. It stays in the final app |
 | `app/src/main/.../history` | Saved history, exchange with the cloud and screen. It stays in the final app |
-| `app/src/main/.../itinerary` | Itineraries from edges and cloud, their list, their stops and the active one. In development |
+| `app/src/main/.../itinerary` | Itineraries from edges and cloud, their list, their stops and the active one |
 | `app/src/main/.../auth` | Accounts, token and login screen. It stays in the final app |
 | `app/src/main/.../location` | Position of the phone, compass and distances. It stays in the final app |
 | `app/src/main/.../camera` | Preview, permission and shot. It stays in the final app |
