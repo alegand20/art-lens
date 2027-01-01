@@ -189,3 +189,11 @@ In `infra/terraform.tfvars` imposta `freeze_catalog = true`, `auto_populate = fa
 Gemini continua a riconoscere e localizzare le opere. Il risultato resta disponibile per il polling e la cronologia. Il riconoscimento non pubblica schede, coordinate o immagini e il job di popolamento termina senza scrivere. Prima delle misure attendi che eventuali job precedenti siano conclusi. Durante le prove mantieni fisse le registrazioni dei nodi, evita importazioni manuali e confronta la versione del catalogo a inizio e fine sessione.
 
 Dopo le misure puoi ripristinare la pubblicazione delle scoperte con `freeze_catalog = false` e una nuova applicazione Terraform. Il popolamento automatico rimane controllato separatamente da `auto_populate`.
+
+### Metriche per richiesta
+
+Unisci gli eventi tramite `request_id`. Ogni `gemini_timing` registra `gemini_ms` per un singolo tentativo HTTP, con fase, numero di tentativo e stato HTTP (null in caso di errore di trasporto). Conta solo `gemini_attempt` per il numero di chiamate. Il tempo di attesa tra tentativi non fa parte delle singole durate.
+
+Per `api_request` con operazione `infer`, `wikidata_ms` e `wikipedia_ms` sono totali separati, compresi i tentativi falliti. Gli array `wikidata_calls_ms` e `wikipedia_calls_ms` contengono le singole durate se presenti. I tempi sono inclusi in `cloud_ms`.
+
+Somma `payload_bytes` di ogni scambio una sola volta, includendo il polling (`state`) sul percorso corretto. Comprende corpo multipart ricevuto e corpo della risposta generata, esclusi header, TLS e ritrasmissioni. La consegna della risposta non è garantita se il client si disconnette. `client_hint` stima il percorso da User-Agent. Verifica `edge_cloud_bytes` e `direct_cloud_bytes` con i log dei client prima delle misure definitive. Per `unknown` attribuisci i byte tramite il mittente effettivo. Il traffico di sync è distinto.

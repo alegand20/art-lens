@@ -3,6 +3,9 @@
 import hashlib
 import html
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
+from time import perf_counter
 from io import BytesIO
 from urllib.parse import quote, unquote, urlparse
 from uuid import NAMESPACE_URL, uuid5
@@ -25,7 +28,44 @@ ERRORS = (
 TYPES = ["monument", "statue", "fountain", "painting", "building", "other"]
 
 
+_timings = ContextVar("source_timings", default=None)
+
+
+@contextmanager
+def measure_sources(fields):
+    # FastAPI propagates the request context to its worker thread.
+    fields.update(wikidata_ms=0.0, wikipedia_ms=0.0)
+    token = _timings.set(fields)
+    try:
+        yield
+    finally:
+        _timings.reset(token)
+
+
+@contextmanager
+def _lookup(source):
+    fields = _timings.get()
+    if fields is None:
+        yield
+        return
+    start = perf_counter()
+    try:
+        yield
+    finally:
+        ms = round((perf_counter() - start) * 1000, 3)
+        key = source + "_ms"
+        fields[key] = round(fields[key] + ms, 3)
+        fields.setdefault(source + "_calls_ms", []).append(ms)
+
+
 def query(domain, **params):
+    if domain.endswith(".wikipedia"):
+        with _lookup("wikipedia"):
+            return _query(domain, **params)
+    return _query(domain, **params)
+
+
+def _query(domain, **params):
     r = requests.get(
         f"https://{domain}.org/w/api.php",
         params=dict(action="query", format="json", formatversion=2, **params),
@@ -106,6 +146,7 @@ def resolve_artwork(name, author):
     return ids.pop() if len(ids) == 1 else None
 
 
+@_lookup("wikidata")
 def entity(qid, *, timeout=5):
     if not re.fullmatch("Q[1-9][0-9]{0,15}", qid):
         raise ValueError("Invalid id")

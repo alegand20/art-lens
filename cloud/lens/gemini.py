@@ -4,6 +4,7 @@ import json
 import math
 import time
 from base64 import b64encode
+from time import perf_counter
 
 from requests import ConnectionError, Timeout
 from requests.exceptions import ConnectTimeout, SSLError
@@ -160,13 +161,21 @@ class Gemini:
                 _transport_log(
                     "gemini_attempt", rid, count, model=MODEL, attempt=attempt
                 )
+                stage = (
+                    "proposal"
+                    if payload["generationConfig"]["responseSchema"] == PROPOSAL
+                    else "comparison"
+                )
+                started = perf_counter()
+                response = None
                 try:
-                    return session.post(
+                    response = session.post(
                         url,
                         json=payload,
                         timeout=(3, read_timeout),
                         allow_redirects=False,
                     )
+                    return response
                 except (Timeout, ConnectionError) as error:
                     retry = (
                         attempt == 1
@@ -182,6 +191,16 @@ class Gemini:
                     )
                     if not retry:
                         raise InferenceTimeout from error
+                finally:
+                    _transport_log(
+                        "gemini_timing",
+                        rid,
+                        count,
+                        stage=stage,
+                        attempt=attempt,
+                        gemini_ms=round((perf_counter() - started) * 1000, 3),
+                        status=response.status_code if response is not None else None,
+                    )
             time.sleep(0.25)
 
     def __call__(self, meta, photo, store):

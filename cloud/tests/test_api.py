@@ -404,3 +404,54 @@ def test_rejected_card_never_saved(api):
     rejected["status"] = "uncertain"
     expect(api.put(H + "/" + RID, headers=U, json=rejected), 204)
     assert api.get(H, headers=U).json()["items"][0]["status"] == "uncertain"
+
+
+@pytest.mark.parametrize(
+    "agent,client_hint",
+    [("python-httpx2/1.0", "edge"), ("okhttp/4.0", "mobile"), ("other", "unknown")],
+)
+def test_request_measurements(agent, client_hint, monkeypatch, capsys):
+    from unittest.mock import Mock
+    import requests
+
+    monkeypatch.setattr(
+        sources, "perf_counter", Mock(side_effect=[1, 1.1, 2, 2.25, 3, 3.01])
+    )
+    response = Mock()
+    response.json.return_value = {"entities": {"Q1": {}}, "query": {"pages": []}}
+    monkeypatch.setattr(
+        sources.requests,
+        "get",
+        Mock(side_effect=[response, requests.Timeout(), response]),
+    )
+
+    def engine(*args):
+        sources.entity("Q1")
+        with pytest.raises(requests.Timeout):
+            sources.entity("Q2")
+        sources.query("it.wikipedia", titles="private")
+        return "unknown", None, None
+
+    api = client(Memory(), engine)
+    headers = {**U, "User-Agent": agent}
+    res = api.post(POST, files=files(), headers=headers)
+    assert res.status_code == 200
+    poll = api.get(GET, headers=headers)
+    cached = api.post(POST, files=files(), headers=headers)
+    log = capsys.readouterr().out
+    assert "private" not in log and "Bearer" not in log
+    rows = [json.loads(line) for line in log.splitlines()]
+    post, get, hit = [e for e in rows if e["event"] == "api_request"]
+    assert post["request_id"] == RID and post["client_hint"] == client_hint
+    assert post["wikidata_calls_ms"] == [100, 250] and post["wikidata_ms"] == 350
+    assert post["wikipedia_ms"] == 10
+    assert hit["wikidata_ms"] == 0 and cached.status_code == 200
+    assert get["request_bytes"] == 0 and get["response_bytes"] == len(poll.content)
+    assert post["request_bytes"] == len(res.request.content)
+    assert post["payload_bytes"] == len(res.request.content) + len(res.content)
+    if client_hint == "edge":
+        assert post["edge_cloud_bytes"] == post["payload_bytes"]
+    elif client_hint == "mobile":
+        assert post["direct_cloud_bytes"] == post["payload_bytes"]
+    else:
+        assert "edge_cloud_bytes" not in post and "direct_cloud_bytes" not in post

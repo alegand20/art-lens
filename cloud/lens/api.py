@@ -28,7 +28,7 @@ from .core import (
     utc,
     validate,
 )
-from .sources import ERRORS, jpeg
+from .sources import ERRORS, jpeg, measure_sources
 
 ERROR = {
     400: ("invalid_request", "Invalid request."),
@@ -84,6 +84,7 @@ async def multipart(req):
         total = 0
         async for part in req.stream():
             total += len(part)
+            req.state.fields["request_bytes"] = total
             if total > 5_250_000:
                 raise Problem(413)
             yield part
@@ -150,6 +151,27 @@ def create(store, verify, node_hashes, engine, *, schedule=None):
             response = failure(503)
         route = req.scope.get("route")
         status = response.status_code
+        if getattr(route, "name", None) in ("infer", "state"):
+            # Client family is only a hint, never a trusted identity.
+            agent = req.headers.get("user-agent", "").lower()
+            family = "unknown"
+            if agent.startswith(("python-httpx/", "python-httpx2/", "httpx2/")):
+                family = "edge"
+            elif agent.startswith(("okhttp/", "artlens/")):
+                family = "mobile"
+            fields = req.state.fields
+            fields["client_hint"] = family
+            if req.method == "GET":
+                fields["request_bytes"] = 0
+            length = response.headers.get("content-length")
+            if length is not None:
+                fields["response_bytes"] = int(length)
+                if "request_bytes" in fields:
+                    fields["payload_bytes"] = fields["request_bytes"] + int(length)
+                    if family == "edge":
+                        fields["edge_cloud_bytes"] = fields["payload_bytes"]
+                    elif family == "mobile":
+                        fields["direct_cloud_bytes"] = fields["payload_bytes"]
         print(
             json.dumps(
                 {
@@ -282,9 +304,10 @@ def create(store, verify, node_hashes, engine, *, schedule=None):
     async def infer(req: Request, uid=Depends(user)):
         data, photo = await multipart(req)
         req.state.fields["request_id"] = data["request_id"]
-        status, result = await run_in_threadpool(
-            recognize, store, engine, uid, data, photo
-        )
+        with measure_sources(req.state.fields):
+            status, result = await run_in_threadpool(
+                recognize, store, engine, uid, data, photo
+            )
         return JSONResponse(result, status_code=status)
 
     @app.get("/v1/recognitions/{request_id}")

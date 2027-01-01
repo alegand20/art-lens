@@ -152,3 +152,18 @@ def test_retry_cannot_bypass_quota(transport):
         run(db, cap=1)
     assert exc.value.status == 429
     assert db.get("system/gemini")["used"] == transport.call_count == 1
+
+
+def test_attempt_timings_include_failed_calls(transport, capsys, monkeypatch):
+    import json
+
+    monkeypatch.setattr(gemini, "perf_counter", Mock(side_effect=[1, 1.1, 2, 2.25]))
+    transport.side_effect = [requests.ConnectTimeout(), Mock(status_code=429)]
+    with pytest.raises(Problem):
+        run(Memory())
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    timings = [e for e in events if e["event"] == "gemini_timing"]
+    assert [
+        (e["request_id"], e["stage"], e["attempt"], e["gemini_ms"], e["status"])
+        for e in timings
+    ] == [("test", "comparison", 1, 100, None), ("test", "comparison", 2, 250, 429)]
