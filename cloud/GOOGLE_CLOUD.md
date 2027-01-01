@@ -184,7 +184,7 @@ Verifica la rimozione del servizio, del job e dei relativi accessi, compreso il 
 
 ### Misure della 1.0 con catalogo stabile
 
-In `infra/terraform.tfvars` imposta `freeze_catalog = true`, `auto_populate = false` e `gemini_call_limit = 300`. Pubblica la nuova immagine sia per il servizio sia per il job. Il contatore di Firestore è cumulativo e comprende anche i tentativi ripetuti. Il limite riguarda le chiamate del backend, non il numero di foto.
+In `infra/terraform.tfvars` imposta `freeze_catalog = true`, `auto_populate = false` e `gemini_call_limit = 1000`. Pubblica la nuova immagine sia per il servizio sia per il job. Il contatore di Firestore è cumulativo e comprende anche i tentativi ripetuti. Il limite riguarda le chiamate del backend, non il numero di foto.
 
 Gemini continua a riconoscere e localizzare le opere. Il risultato resta disponibile per il polling e la cronologia. Il riconoscimento non pubblica schede, coordinate o immagini e il job di popolamento termina senza scrivere. Prima delle misure attendi che eventuali job precedenti siano conclusi. Durante le prove mantieni fisse le registrazioni dei nodi, evita importazioni manuali e confronta la versione del catalogo a inizio e fine sessione.
 

@@ -58,8 +58,8 @@ variable "gemini_call_limit" {
   type        = number
   default     = 0
   validation {
-    condition     = var.gemini_call_limit >= 0 && var.gemini_call_limit <= 300 && floor(var.gemini_call_limit) == var.gemini_call_limit
-    error_message = "Set a total cap between 0 and 300 calls."
+    condition     = var.gemini_call_limit >= 0 && var.gemini_call_limit <= 1000 && floor(var.gemini_call_limit) == var.gemini_call_limit
+    error_message = "Set a total cap between 0 and 1000 calls."
   }
 }
 resource "google_project_service" "api" {

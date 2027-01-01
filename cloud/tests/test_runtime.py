@@ -86,7 +86,7 @@ def test_measurements_block_both_population_paths(monkeypatch):
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("NODE_HASHES", json.dumps({"rome": "a" * 64}))
-    monkeypatch.setenv("GEMINI_CALL_LIMIT", "300")
+    monkeypatch.setenv("GEMINI_CALL_LIMIT", "1000")
     monkeypatch.setenv("FREEZE_CATALOG", "true")
     monkeypatch.setenv("POPULATION_JOB", "should-not-run")
     with (
@@ -96,7 +96,7 @@ def test_measurements_block_both_population_paths(monkeypatch):
     ):
         runtime.production()
         engine = create.call_args.args[3]
-        assert engine.max_calls == 300 and engine.freeze_catalog
+        assert engine.max_calls == 1000 and engine.freeze_catalog
         assert create.call_args.kwargs["schedule"] is None
         monkeypatch.setattr("sys.argv", ["populate", "--cloud"])
         populate.main()
@@ -108,8 +108,8 @@ def test_measurements_limit_is_cumulative():
 
     db = Memory()
     db.put("system/gemini", {"used": 72})
-    for n in range(73, 301):
-        assert reserve(db, 300) == n
+    for n in range(73, 1001):
+        assert reserve(db, 1000) == n
     with pytest.raises(Problem) as exc:
-        reserve(db, 300)
-    assert exc.value.status == 429 and db.get("system/gemini")["used"] == 300
+        reserve(db, 1000)
+    assert exc.value.status == 429 and db.get("system/gemini")["used"] == 1000

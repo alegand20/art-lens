@@ -104,19 +104,19 @@ run "measurements" {
     billing_verified  = true
     image             = "europe-west1-docker.pkg.dev/project-mobile-1/art-lens/backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     node_hashes       = { rome = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }
-    gemini_call_limit = 300
+    gemini_call_limit = 1000
     freeze_catalog    = true
     auto_populate     = false
   }
   assert {
     condition = (
-      alltrue([for k, v in { FREEZE_CATALOG = "true", GEMINI_CALL_LIMIT = "300", POPULATION_JOB = "" } :
+      alltrue([for k, v in { FREEZE_CATALOG = "true", GEMINI_CALL_LIMIT = "1000", POPULATION_JOB = "" } :
         [for env in google_cloud_run_v2_service.api[0].template[0].containers[0].env : env.value if env.name == k] == [v]
       ]) &&
       [for env in google_cloud_run_v2_job.populate[0].template[0].template[0].containers[0].env : env.value if env.name == "FREEZE_CATALOG"] == ["true"] &&
       length(google_cloud_run_v2_job_iam_member.start_population) == 0
     )
-    error_message = "Measurements require a frozen catalogue and 300 cumulative attempts."
+    error_message = "Measurements require a frozen catalogue and 1000 cumulative attempts."
   }
 }
 
@@ -124,7 +124,7 @@ run "over_limit" {
   command = plan
   variables {
     billing_verified  = true
-    gemini_call_limit = 301
+    gemini_call_limit = 1001
   }
   expect_failures = [var.gemini_call_limit]
 }
