@@ -35,6 +35,8 @@ class SearchFailure(
  * the same `request_id`: this is how the cloud avoids paying Gemini twice for the same question.
  *
  * @param onEdgeFailure called for every edge that does not give an outcome.
+ * @param cloudAfterEdge false for the measures: an edge that does not work must stop them, because a photo that goes to the
+ * cloud instead would mix two configurations and pay Gemini for nothing.
  */
 class PhotoSearch(
     private val cloud: CloudApi,
@@ -42,6 +44,7 @@ class PhotoSearch(
     private val onEdgeFailure: (EdgeNode, ApiException) -> Unit = { _, _ -> },
     private val busyWaits: List<Duration> = BUSY_WAITS,
     private val outcomeWaits: List<Duration> = OUTCOME_WAITS,
+    private val cloudAfterEdge: Boolean = true,
 ) {
     /** One photo at a time, not to saturate the servers. */
     private val turn = Mutex()
@@ -98,6 +101,7 @@ class PhotoSearch(
                 return markMock(edge(node).recognize(jpeg, request))
             } catch (e: ApiException) {
                 onEdgeFailure(node, e)
+                if (!cloudAfterEdge && e !is ApiException.StillSearching) throw e
                 when (e) {
                     // The problem is the user or the photo: it would be the same everywhere.
                     is ApiException.NoToken, is ApiException.Unauthorized, is ApiException.Refused -> throw e

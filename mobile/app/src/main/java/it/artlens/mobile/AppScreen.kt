@@ -52,6 +52,7 @@ import it.artlens.mobile.camera.CameraScreen
 import it.artlens.mobile.catalog.ArtworkCardDto
 import it.artlens.mobile.history.HistoryScreen
 import it.artlens.mobile.map.MapScreen
+import it.artlens.mobile.measure.MeasureScreen
 import it.artlens.mobile.nearby.NearbyState
 import it.artlens.mobile.network.contractJson
 import it.artlens.mobile.nodes.isMockCloud
@@ -81,9 +82,10 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
     val saved = rememberSaveableStateHolder()
     LaunchedEffect(screens) { (Screen.entries - screens.toSet()).forEach(saved::removeState) }
 
+    val activity = LocalActivity.current
     LifecycleStartEffect(viewModel) {
         viewModel.startFollowing()
-        onStopOrDispose { viewModel.nearby.stopFollowing() }
+        onStopOrDispose { viewModel.stopFollowing(turning = activity?.isChangingConfigurations == true) }
     }
     BackHandler(enabled = screens.size > 1, onBack = back)
 
@@ -91,9 +93,10 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
         Column {
             val mockData = nearby.catalog?.isMock == true || nearby.mapCards?.isMock == true || BuildConfig.CLOUD_URL.toHttpUrl().isMockCloud
             val warnings = testWarnings(nearby, mockData)
-            val hasBar = screen != Screen.CAMERA
+            // A measure cannot be left by mistake.
+            val hasBar = screen != Screen.CAMERA && screen != Screen.MEASURES
             if (warnings.isNotEmpty()) TestWarnings(warnings)
-            StatusBarSymbols(white = warnings.isNotEmpty() || !hasBar)
+            StatusBarSymbols(white = warnings.isNotEmpty() || screen == Screen.CAMERA)
             // The warnings and the bar already leave the space for the ones of the phone.
             val above = if (warnings.isEmpty()) NO_INSETS else WindowInsets.statusBars
             val below = if (hasBar) WindowInsets.navigationBars else NO_INSETS
@@ -150,6 +153,13 @@ fun AppScreen(viewModel: PhotoViewModel = viewModel()) {
                                 screens = screens.photoTaken()
                                 viewModel.analyzeGallery(chosen)
                             },
+                            onMeasures = { open(Screen.MEASURES) },
+                            onBack = back,
+                        )
+                        Screen.MEASURES -> MeasureScreen(
+                            viewModel.measures,
+                            userId = user?.id,
+                            ready = photos.canTakePhotos && !nearby.downloading,
                             onBack = back,
                         )
                     }

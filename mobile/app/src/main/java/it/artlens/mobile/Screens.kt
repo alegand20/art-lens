@@ -11,6 +11,9 @@ enum class Screen {
     PROFILE,
     LICENSES,
     TEST_TOOLS,
+
+    /** From the test tools. */
+    MEASURES,
 }
 
 /** The open screens, one over the other. The last one is visible. They are few, so no navigation library is needed. */

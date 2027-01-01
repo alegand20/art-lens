@@ -12,20 +12,20 @@ import it.artlens.mobile.search.SearchStep
 @Composable
 fun failureText(failure: SearchFailure?): String {
     if (failure == null) return stringResource(R.string.photo_unreadable)
-    val reason = stringResource(failure.reason())
+    val reason = stringResource(failure.problem.reason())
     // The edges stop the search only for the user or for the photo.
     if (failure.step == SearchStep.EDGE) return reason
     return stringResource(if (failure.edgeSearched) R.string.failure_edge_not_found else R.string.failure_no_edge, reason)
 }
 
 @StringRes
-internal fun SearchFailure.reason(): Int = when (problem) {
+internal fun ApiException.reason(): Int = when (this) {
     is ApiException.NoToken -> R.string.failure_no_token
     is ApiException.Unauthorized -> R.string.failure_unauthorized
     is ApiException.Refused -> R.string.failure_refused
     is ApiException.Unreachable, is ApiException.TooSlow -> R.string.failure_no_answer
     is ApiException.StillSearching -> R.string.failure_still_searching
-    is ApiException.Unavailable -> if (problem.busy) R.string.failure_busy else R.string.failure_unavailable
+    is ApiException.Unavailable -> if (busy) R.string.failure_busy else R.string.failure_unavailable
     is ApiException.NotFound -> R.string.failure_not_received
     is ApiException.NoNode, is ApiException.CloudUnreachable, is ApiException.InvalidAnswer -> R.string.failure_invalid
 }

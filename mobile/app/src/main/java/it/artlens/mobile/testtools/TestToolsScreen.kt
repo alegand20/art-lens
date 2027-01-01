@@ -34,6 +34,7 @@ fun TestToolsScreen(
     photos: PhotoUiState,
     onPermission: () -> Unit,
     onPhotos: (List<Uri>) -> Unit,
+    onMeasures: () -> Unit,
     onBack: () -> Unit,
 ) {
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { if (it.isNotEmpty()) onPhotos(it) }
@@ -50,6 +51,7 @@ fun TestToolsScreen(
                 EdgePanel(state.manualEdge, enabled = canChange, nearby::useEdge, nearby::removeEdge)
             }
             Section(stringResource(R.string.tools_catalog)) { CatalogPanel(state, canChange, nearby::refreshCatalog) }
+            Section(stringResource(R.string.measure_title)) { ActionButton(stringResource(R.string.measure_open), onMeasures) }
             Section(stringResource(R.string.tools_last_photo)) {
                 ActionButton(
                     stringResource(R.string.tools_more_photos),

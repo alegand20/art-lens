@@ -29,7 +29,12 @@ data class RecognitionResultDto(
     val status: String,
     @SerialName("resolved_by") val resolvedBy: String?,
     val artwork: ArtworkCardDto?,
+    val metrics: MetricsDto? = null,
 )
+
+/** Times measured by the servers, null when one of them did not work on the photo. */
+@Serializable
+data class MetricsDto(@SerialName("edge_ms") val edgeMs: Double? = null, @SerialName("cloud_ms") val cloudMs: Double? = null)
 
 @Serializable
 data class ErrorDto(val error: ErrorBodyDto)

@@ -8,8 +8,9 @@ import it.artlens.mobile.network.ApiException
  *
  * @property resolvedBy `edge` or `cloud`.
  * @property mock true when the answer is invented by a mock.
+ * @property metrics only for the measures.
  */
-data class SearchAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Boolean) {
+data class SearchAnswer(val outcome: Outcome, val resolvedBy: String, val mock: Boolean, val metrics: MetricsDto? = null) {
     sealed interface Outcome {
         val artwork: ArtworkCardDto?
     }
@@ -40,5 +41,5 @@ fun RecognitionResultDto.toAnswer(request: SearchRequest, mock: Boolean): Search
         "unknown" -> SearchAnswer.Unknown
         else -> throw ApiException.InvalidAnswer("Unknown status")
     }
-    return SearchAnswer(outcome, resolvedBy ?: throw ApiException.InvalidAnswer("Missing resolved_by"), mock)
+    return SearchAnswer(outcome, resolvedBy ?: throw ApiException.InvalidAnswer("Missing resolved_by"), mock, metrics)
 }

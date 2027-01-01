@@ -587,6 +587,9 @@ never logged.
 | `QualityProblemTest` | Limits of the quality and when the user is told | Computer |
 | `UploadPhotoTest` | Position removed, rotation, size limit, on synthetic images | Phone or emulator |
 | `LoginViewModelTest` | Login screen with invented accounts: double tap, errors, password reset | Computer |
+| `DatasetTest` | Import of a dataset: wrong, incomplete or changed files, what is not kept | Computer |
+| `MeasureRunnerTest` | Every configuration, servers that do not work, interruptions, bytes | Computer |
+| `MeasureCsvTest` | Saved sessions after a sudden stop, CSV, what is never written in it | Computer |
 | `CatalogDatabaseTest` | Saving and replacing the catalogue and the list of the edges | Phone or emulator |
 | `CompassTest` | Direction of the camera in every position, order of the artworks, unreliable sensors | Computer |
 | `NearbyArtworksTest`, `TestPlaceTest` | Side and distance of the artworks, fake positions | Computer |
@@ -639,6 +642,57 @@ the Oppo, unless written otherwise. The answers of the mocks are invented: these
 
 Still to try: compass and position outdoors, near a real monument.
 
+## Measure a dataset
+
+"Misure", in the test tools, runs all the photos of a dataset one after the other and saves times and bytes. Only the
+photo, the position and the direction come from the dataset: the path is `photo/PhotoPipeline.kt`, the same of the photos
+of the user, with the same thresholds. Nothing goes in the history.
+
+1. Copy the ZIP of the dataset to the phone and choose it with "Importa lo ZIP". Every photo is compared with its checksum
+   in `sources.csv`. `ground_truth.csv` is ignored and no title is kept: the app cannot know the right answers.
+2. Tell who runs the edge, and wait for the OK. Then start one configuration:
+
+| Configuration | What the app does | Gemini |
+|---|---|---|
+| `phone-only` | Compares on the phone. It takes only the catalogue from the edge | Never |
+| `dinov2-megaloc-cloud` | The path of the app: phone, edge, cloud | What the edge does not find |
+| `gps-compass-sift-cloud` | Sends photo, position and direction to the edge, started with SIFT, without comparing and without candidates | What the edge does not find |
+| `cloud-only` | Sends everything to the cloud | Every photo |
+
+3. Before anything is sent the app shows the edge, the version of its catalogue and how many photos can reach Gemini.
+4. Keep the app open. At the end "Salva il CSV" writes one line for every photo of every session.
+
+What is different from a normal photo:
+
+- Only one edge is used, the one written by hand or the first of the cloud. If it does not work the session stops, and no
+  photo goes to the cloud instead: it would mix two configurations.
+- The catalogue around each photo is downloaded before its time starts, as when the user walks. It is in `catalog_ms` and
+  `catalog_bytes`.
+- A blurred or dark photo is sent anyway. `quality_problem` says when the app would have asked the user.
+
+After an interruption "Riprendi" goes on from the first photo that is not finished. Its `request_id` was saved before
+sending it, so the app first asks the cloud for the outcome: Gemini is not paid twice. That line has `recovered` true and no
+times, because nobody measured them. If the cloud does not have it, the same photo is sent again with the same `request_id`
+and `attempts` grows. "Salta la foto" writes `error` or `timeout`, never `unknown`.
+
+| Column | Meaning |
+|---|---|
+| `mock` | True when a server of the session was a mock: these lines are not results |
+| `status` | `recognized`, `uncertain`, `unknown`, `not_sent` (only `phone-only`), `error`, `timeout` |
+| `phone_outcome` | What the phone decided, for example `weak_match`, `nothing_nearby`, `picture` |
+| `total_ms` | From the photo to the answer, without the catalogue. `search_ms` is the part outside the phone |
+| `edge_ms`, `cloud_ms` | Measured by the servers, when they say it |
+| `edge_up_bytes` ... | Contents only, without headers, as the edge counts them. `polls` are the questions for the outcome |
+| `catalog_version_start`, `_end` | If they are different, the session must be done again |
+
+The phone cannot see the traffic between edge and cloud nor the calls to Gemini: they are in the logs of the edge and of the
+cloud, with the same `request_id`. An empty cell is not zero: nobody measured it. `phone-only` is a trial and not one of the
+configurations of `cloud/lens/metrics.py`.
+
+Tried on 1 January 2027 on the emulator with the mocks and 50 photos: edge stopped, app left, app killed during a search,
+phone turned. Every photo has one line, and the mock cloud never searched the same one twice. Still to do: the real servers
+and the real phone.
+
 ## Repeat the benchmark
 
 1. Run `MethodBenchmarkTest` once: it is skipped, but Android creates the folder
@@ -666,6 +720,7 @@ Times measured on the emulator are not results.
 | `app/src/main/.../photo` | Comparison and search of the photos, screen of the result. It stays in the final app |
 | `app/src/main/.../profile` | Account, sources and licences. It stays in the final app |
 | `app/src/main/.../testtools` | Fake position and technical data, for tests, measures and demo. It stays in the final app |
+| `app/src/main/.../measure` | Runs a dataset and saves times and bytes, for the experiments |
 | `app/src/androidTest/.../benchmark` | ORB and SIFT, kept only for the comparison. They are not in the app |
 | `benchmark` | Results, labels and summary script |
 | `tools` | Mock cloud, mock edge and its catalogue, download of the references, export of the model |
