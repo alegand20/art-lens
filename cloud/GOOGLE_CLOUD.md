@@ -181,3 +181,11 @@ terraform -chdir=infra show pausa.tfplan
 Verifica la rimozione del servizio, del job e dei relativi accessi, compreso il ruolo Vertex AI se attivo. Fermati se compaiono cancellazioni del database, del bucket, del repository o altre modifiche inattese. Solo dopo la revisione applica con `terraform -chdir=infra apply pausa.tfplan`. Verifica in console l’assenza di `art-lens` e `art-lens-populate`, quindi riporta `billing_verified` a `false` nel file locale. Lo spazio occupato dai dati conservati può ancora generare costi.
 
 **Ripresa.** Ricontrolla crediti e autorizzazioni, ripristina il digest e ripeti piano e controlli del servizio. Verifica l’URL restituito prima di riavviare i client. Conserva il catalogo già presente e i token. Evita un nuovo caricamento del catalogo se contiene opere aggiunte durante le prove.
+
+### Misure della 1.0 con catalogo stabile
+
+In `infra/terraform.tfvars` imposta `freeze_catalog = true`, `auto_populate = false` e `gemini_call_limit = 300`. Pubblica la nuova immagine sia per il servizio sia per il job. Il contatore di Firestore è cumulativo e comprende anche i tentativi ripetuti. Il limite riguarda le chiamate del backend, non il numero di foto.
+
+Gemini continua a riconoscere e localizzare le opere. Il risultato resta disponibile per il polling e la cronologia. Il riconoscimento non pubblica schede, coordinate o immagini e il job di popolamento termina senza scrivere. Prima delle misure attendi che eventuali job precedenti siano conclusi. Durante le prove mantieni fisse le registrazioni dei nodi, evita importazioni manuali e confronta la versione del catalogo a inizio e fine sessione.
+
+Dopo le misure puoi ripristinare la pubblicazione delle scoperte con `freeze_catalog = false` e una nuova applicazione Terraform. Il popolamento automatico rimane controllato separatamente da `auto_populate`.

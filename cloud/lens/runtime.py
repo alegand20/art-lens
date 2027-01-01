@@ -43,6 +43,7 @@ def production():
             raise Problem(401)
         return claims["uid"]
 
+    frozen = os.getenv("FREEZE_CATALOG") == "true"
     job = os.getenv("POPULATION_JOB")
     minimum = int(os.getenv("MIN_ARTWORKS", "20"))
     store = backend()
@@ -54,6 +55,10 @@ def production():
         store,
         verify,
         hashes,
-        Gemini("project-mobile-1", int(os.getenv("GEMINI_CALL_LIMIT", "0"))),
-        schedule=schedule if job else None,
+        Gemini(
+            "project-mobile-1",
+            int(os.getenv("GEMINI_CALL_LIMIT", "0")),
+            freeze_catalog=frozen,
+        ),
+        schedule=schedule if job and not frozen else None,
     )

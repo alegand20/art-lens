@@ -2,7 +2,7 @@ locals {
   project          = "project-mobile-1"
   region           = "europe-west1"
   gemini_enabled   = var.gemini_call_limit > 0
-  dispatch_enabled = var.image != "" && var.auto_populate
+  dispatch_enabled = var.image != "" && var.auto_populate && !var.freeze_catalog
   services = setunion(
     toset([
       "run.googleapis.com",
@@ -48,13 +48,18 @@ variable "node_hashes" {
     error_message = "Supply only SHA-256 digests of independent random node secrets."
   }
 }
+variable "freeze_catalog" {
+  description = "Disable publication by recognition and the population job during measurements."
+  type        = bool
+  default     = false
+}
 variable "gemini_call_limit" {
   description = "Cumulative Gemini call limit. A positive value also enables the Vertex AI API and grants the runtime role."
   type        = number
   default     = 0
   validation {
-    condition     = var.gemini_call_limit >= 0 && var.gemini_call_limit <= 200 && floor(var.gemini_call_limit) == var.gemini_call_limit
-    error_message = "Set a total cap between 0 and 200 calls."
+    condition     = var.gemini_call_limit >= 0 && var.gemini_call_limit <= 300 && floor(var.gemini_call_limit) == var.gemini_call_limit
+    error_message = "Set a total cap between 0 and 300 calls."
   }
 }
 resource "google_project_service" "api" {
@@ -148,6 +153,10 @@ resource "google_cloud_run_v2_service" "api" {
         value = local.dispatch_enabled ? google_cloud_run_v2_job.populate[0].id : ""
       }
       env {
+        name  = "FREEZE_CATALOG"
+        value = tostring(var.freeze_catalog)
+      }
+      env {
         name  = "GEMINI_CALL_LIMIT"
         value = tostring(var.gemini_call_limit)
       }
@@ -211,6 +220,10 @@ resource "google_cloud_run_v2_job" "populate" {
         env {
           name  = "ASSET_BUCKET"
           value = google_storage_bucket.refs.name
+        }
+        env {
+          name  = "FREEZE_CATALOG"
+          value = tostring(var.freeze_catalog)
         }
         env {
           name  = "MIN_ARTWORKS"

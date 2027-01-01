@@ -290,6 +290,9 @@ def main():
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
     if args.cloud:
+        if os.getenv("FREEZE_CATALOG") == "true":
+            print(json.dumps({"event": "population_frozen"}))
+            return
         from .runtime import backend
 
         store = backend()

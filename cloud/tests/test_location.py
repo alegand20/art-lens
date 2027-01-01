@@ -102,8 +102,9 @@ def flow(monkeypatch):
     work = painting()
     kind = "painting"
 
-    def run(obj, *places, category="painting", rid=RID):
+    def run(obj, *places, category="painting", rid=RID, frozen=False):
         nonlocal work, kind
+        mock.freeze_catalog = frozen
         work, kind = obj, category
         entities.update({o["id"]: o for o in (obj, *places)})
         meta = dict(fixture("recognize_metadata_image_only"), request_id=rid)
@@ -334,3 +335,28 @@ def test_conflicting_points_cannot_be_overridden_by_a_venue(flow):
     result = run(work, venue())
     assert result["artwork"]["location"] is None
     assert lookups == ["Q969377"]
+
+
+def test_measurement_discovery_keeps_catalog_and_assets_frozen(flow):
+    db, api, run, _, _ = flow
+    before = catalog(db)
+    work = painting(P276=[claim({"id": "Q3657340"})])
+    result = run(work, venue(), frozen=True)
+    assert result["status"] == "recognized" and result["artwork"]["location"]
+    assert result["artwork"]["references"] == []
+    assert catalog(db) == before and not db.assets
+    for node in ("rome", "other"):
+        assert pull(api, node, before["versions"][node])["unchanged"]
+    # Turning the flag off restores publication without resetting the store.
+    run(work, venue(), rid=str(uuid4()))
+    assert len(pull(api)["artworks"]) == 1 and db.assets
+
+
+def test_measurement_location_fix_is_response_only(flow):
+    db, api, run, _, _ = flow
+    work = painting(P276=[claim({"id": "Q3657340"})])
+    assert run(work)["artwork"]["location"] is None
+    before = catalog(db)
+    result = run(work, venue(), rid=str(uuid4()), frozen=True)
+    assert result["artwork"]["location"] and catalog(db) == before
+    assert pull(api)["artworks"] == []

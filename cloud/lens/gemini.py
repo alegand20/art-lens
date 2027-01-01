@@ -91,9 +91,10 @@ def _transient_connection(error):
 
 
 class Gemini:
-    def __init__(self, project, max_calls):
+    def __init__(self, project, max_calls, *, freeze_catalog=False):
         self.project = project
         self.max_calls = max_calls
+        self.freeze_catalog = freeze_catalog
 
     def ask(self, store, rid, prompt, images, schema):
         import google.auth
@@ -275,6 +276,9 @@ class Gemini:
         if check["same"] is not True or not check["distinctive_features"].strip():
             return "uncertain", brief, "visual_mismatch"
         item = sources.locate_verified(item, data)
+        if self.freeze_catalog:
+            # Keep the verified result for polling and history, but no shared assets or edits.
+            return "recognized", dict(item, references=[]), "visual_and_source"
         if data is not None:
             try:
                 store.upload(ref["image_id"], raw)

@@ -4,3 +4,4 @@ node_hashes       = {}
 image             = ""
 min_artworks      = 20
 auto_populate     = true
+freeze_catalog    = false

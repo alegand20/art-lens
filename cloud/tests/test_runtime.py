@@ -74,3 +74,42 @@ def test_metrics():
     assert result["cloud"]["false_matches"] == 1 and result["cloud"]["p95_ms"] == 50
     with pytest.raises(ValueError):
         summarize([row, row])
+
+
+def test_measurements_block_both_population_paths(monkeypatch):
+    from lens import populate
+
+    for key in (
+        "FIRESTORE_EMULATOR_HOST",
+        "STORAGE_EMULATOR_HOST",
+        "FIREBASE_AUTH_EMULATOR_HOST",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("NODE_HASHES", json.dumps({"rome": "a" * 64}))
+    monkeypatch.setenv("GEMINI_CALL_LIMIT", "300")
+    monkeypatch.setenv("FREEZE_CATALOG", "true")
+    monkeypatch.setenv("POPULATION_JOB", "should-not-run")
+    with (
+        patch("firebase_admin.initialize_app"),
+        patch.object(runtime, "backend", return_value=Memory()) as backend,
+        patch.object(runtime, "create") as create,
+    ):
+        runtime.production()
+        engine = create.call_args.args[3]
+        assert engine.max_calls == 300 and engine.freeze_catalog
+        assert create.call_args.kwargs["schedule"] is None
+        monkeypatch.setattr("sys.argv", ["populate", "--cloud"])
+        populate.main()
+        backend.assert_called_once()
+
+
+def test_measurements_limit_is_cumulative():
+    from lens.core import Problem, reserve
+
+    db = Memory()
+    db.put("system/gemini", {"used": 72})
+    for n in range(73, 301):
+        assert reserve(db, 300) == n
+    with pytest.raises(Problem) as exc:
+        reserve(db, 300)
+    assert exc.value.status == 429 and db.get("system/gemini")["used"] == 300
