@@ -46,6 +46,20 @@ class MeasureCsvTest {
     }
 
     @Test
+    fun `a photo that was redone has one line, with the problem of the first time`() {
+        val failed = row.copy(sampleId = "T2", requestId = "r2", status = "error", error = "skipped by hand")
+        val events = listOf(
+            MeasureEvent.Finished(row), MeasureEvent.Finished(failed), MeasureEvent.Closed("", 2), MeasureEvent.Reopened(""),
+            MeasureEvent.Finished(row.copy(sampleId = "T2", requestId = "r3")), MeasureEvent.Closed("", 2),
+        )
+        events.fold(store.create(start)) { session, event -> store.add(session, event) }
+        val lines = parseCsv(store.read().toCsv())
+        val cells = lines.drop(1).map { lines.first().zip(it).toMap() }
+        assertEquals(listOf("r1", "r3"), cells.map { it["request_id"] })
+        assertEquals(listOf("", "skipped by hand"), cells.map { it["redone_after"] })
+    }
+
+    @Test
     fun `a line cut by a sudden stop is forgotten and the session goes on`() {
         val first = store.add(store.create(start), MeasureEvent.Finished(row))
         store.add(first, MeasureEvent.Started("T2", "r2", "2027-01-02T10:00:02Z"))
@@ -74,5 +88,19 @@ class MeasureCsvTest {
         assertFalse(state.canResume(session, "another"))
         assertFalse(state.copy(dataset = Dataset("1.1.0", "other", emptyList())).canResume(session, "secret-user"))
         assertFalse(state.canResume(session + MeasureEvent.Closed("", null), "secret-user"))
+    }
+
+    @Test
+    fun `only technical problems of a finished session can be redone`() {
+        fun finished(vararg statuses: String, catalog: Long = 2) = statuses.foldIndexed(MeasureSession(start)) { index, session, status ->
+            session + MeasureEvent.Finished(row.copy(sampleId = "T$index", status = status))
+        } + MeasureEvent.Closed("", catalog)
+        val state = MeasureState(dataset = Dataset("1.1.0", "id", emptyList()))
+        assertFalse(state.canRedo(finished("recognized", "uncertain", "unknown", "not_sent"), "secret-user"))
+        assertEquals(true, state.canRedo(finished("recognized", "error"), "secret-user"))
+        assertEquals(true, state.canRedo(finished("timeout"), "secret-user"))
+        assertFalse("another user", state.canRedo(finished("error"), "another"))
+        assertFalse("another catalogue", state.canRedo(finished("error", catalog = 3), "secret-user"))
+        assertFalse("still to be finished", state.canRedo(finished("error") + MeasureEvent.Reopened(""), "secret-user"))
     }
 }

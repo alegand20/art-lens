@@ -98,16 +98,28 @@ sealed interface MeasureEvent {
     @Serializable
     @SerialName("closed")
     data class Closed(val at: String, val catalogVersion: Long?) : MeasureEvent
+
+    /** The photos with a technical problem are done again, the others stay as they are. */
+    @Serializable
+    @SerialName("reopened")
+    data class Reopened(val at: String) : MeasureEvent
 }
 
-/** @property pending the photo that started and did not finish. */
+/**
+ * @property pending the photo that started and did not finish.
+ * @property replaced the lines with a technical problem whose photo was done again. They are declared in the CSV.
+ */
 data class MeasureSession(
     val start: SessionStart,
     val rows: List<MeasureRow> = emptyList(),
     val pending: MeasureEvent.Started? = null,
     val attempts: Int = 0,
     val closed: MeasureEvent.Closed? = null,
+    val replaced: List<MeasureRow> = emptyList(),
 ) {
+    /** Nobody gave an outcome. A wrong, uncertain or unknown one is a result: doing it again would be cheating. */
+    val failed: List<MeasureRow> get() = rows.filter { it.status == MeasureRunner.ERROR || it.status == MeasureRunner.TIMEOUT }
+
     /** The artworks were not the same for all the photos: the session must be done again. */
     val catalogChanged: Boolean get() = closed != null && closed.catalogVersion != start.catalogVersion
 
@@ -117,6 +129,7 @@ data class MeasureSession(
         is MeasureEvent.Started -> copy(pending = event, attempts = if (pending?.sampleId == event.sampleId) attempts + 1 else 1)
         is MeasureEvent.Finished -> copy(rows = rows + event.row, pending = null, attempts = 0)
         is MeasureEvent.Closed -> copy(closed = event)
+        is MeasureEvent.Reopened -> copy(rows = rows - failed.toSet(), replaced = replaced + failed, closed = null)
     }
 }
 

@@ -298,6 +298,44 @@ class MeasureRunnerTest {
     }
 
     @Test
+    fun `only the photos with an error are done again, as new requests`() {
+        edgePhoto = { if (path.requests.size == 2) MockResponse(code = 413) else answer("recognition_unknown", it) }
+        val first = run(session(Configuration.SIFT))
+        assertEquals(listOf("unknown", "error", "unknown"), first.rows.map { it.status })
+        assertEquals(listOf("T2"), first.failed.map { it.sampleId })
+        store.add(first, MeasureEvent.Reopened("2027-01-02T11:00:00Z"))
+        edgePhoto = { answer("recognition_recognized", it) }
+        path.requests.clear()
+        val again = run(saved(first))
+        assertEquals("the other photos are not sent", 1, path.requests.size)
+        assertEquals(first.rows - first.failed.toSet(), again.rows.dropLast(1))
+        val redone = again.rows.last()
+        assertEquals("T2", redone.sampleId)
+        assertEquals("recognized", redone.status)
+        assertTrue("it is measured from the beginning", redone.totalMs != null && !redone.recovered && redone.attempts == 1)
+        assertNotEquals(first.failed.single().requestId, redone.requestId)
+        assertEquals(first.failed, again.replaced)
+        assertTrue(again.closed != null && again.failed.isEmpty())
+    }
+
+    @Test
+    fun `a photo that fails again after the redo stops the session and goes on later`() {
+        edgePhoto = { if (path.requests.size == 1) MockResponse(code = 413) else answer("recognition_unknown", it) }
+        val first = run(session(Configuration.SIFT))
+        store.add(first, MeasureEvent.Reopened("2027-01-02T11:00:00Z"))
+        edgePhoto = { cloudUnavailable() }
+        stopsWith(saved(first))
+        val stopped = saved(first)
+        assertNull(stopped.closed)
+        assertEquals("T1", stopped.pending!!.sampleId)
+        edgePhoto = { answer("recognition_recognized", it) }
+        val again = run(stopped)
+        assertEquals(setOf("T1", "T2", "T3"), again.rows.map { it.sampleId }.toSet())
+        assertEquals(3, again.rows.size)
+        assertEquals(2, again.rows.last().attempts)
+    }
+
+    @Test
     fun `a new catalogue during the session is declared`() {
         edgePhoto = {
             catalogVersion = 3

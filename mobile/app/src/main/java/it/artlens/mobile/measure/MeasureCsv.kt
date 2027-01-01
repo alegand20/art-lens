@@ -26,6 +26,7 @@ private val COLUMNS: List<Pair<String, (MeasureSession, MeasureRow) -> Any?>> = 
     "error" to { _, r -> r.error },
     "attempts" to { _, r -> r.attempts },
     "recovered" to { _, r -> r.recovered },
+    "redone_after" to { s, r -> s.replaced.filter { it.sampleId == r.sampleId }.joinToString("; ") { it.error ?: it.status } },
     "phone_outcome" to { _, r -> r.phoneOutcome },
     "phone_best_id" to { _, r -> r.phoneBestId },
     "phone_best_similarity" to { _, r -> r.phoneBestSimilarity },

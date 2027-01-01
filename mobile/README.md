@@ -675,10 +675,16 @@ sending it, so the app first asks the cloud for the outcome: Gemini is not paid 
 times, because nobody measured them. If the cloud does not have it, the same photo is sent again with the same `request_id`
 and `attempts` grows. "Salta la foto" writes `error` or `timeout`, never `unknown`.
 
+`cloud/lens/metrics.py` refuses these lines, so at the end of a session "Rifai solo le foto in errore" sends only them again,
+as new requests with their own times. The other lines do not change, and `redone_after` declares the problem of the first
+time. A wrong, uncertain or unknown outcome is a result and cannot be done again. The edge must still be in the mode of that
+session: the app cannot check it.
+
 | Column | Meaning |
 |---|---|
 | `mock` | True when a server of the session was a mock: these lines are not results |
 | `status` | `recognized`, `uncertain`, `unknown`, `not_sent` (only `phone-only`), `error`, `timeout` |
+| `redone_after` | Empty, or the technical problem after which the photo was done again |
 | `phone_outcome` | What the phone decided, for example `weak_match`, `nothing_nearby`, `picture` |
 | `total_ms` | From the photo to the answer, without the catalogue. `search_ms` is the part outside the phone |
 | `edge_ms`, `cloud_ms` | Measured by the servers, when they say it |
@@ -690,8 +696,8 @@ cloud, with the same `request_id`. An empty cell is not zero: nobody measured it
 configurations of `cloud/lens/metrics.py`.
 
 Tried on 1 January 2027 on the emulator with the mocks and 50 photos: edge stopped, app left, app killed during a search,
-phone turned. Every photo has one line, and the mock cloud never searched the same one twice. Still to do: the real servers
-and the real phone.
+phone turned. Every photo has one line, and the mock cloud never searched the same one twice. The redo was tried in the same
+way on 2 January. The results of the real phone with the real servers are not here: they belong to the experiments.
 
 ## Repeat the benchmark
 

@@ -66,8 +66,9 @@ sealed interface MeasureProblem {
  *
  * @property resumed null for a new session.
  * @property photos still to do.
+ * @property redo true when they are the ones with a technical problem of a finished session.
  */
-class MeasurePlan(val start: SessionStart, val resumed: MeasureSession?, val photos: Int)
+class MeasurePlan(val start: SessionStart, val resumed: MeasureSession?, val photos: Int, val redo: Boolean = false)
 
 data class MeasureState(
     val loaded: Boolean = false,
@@ -86,9 +87,13 @@ data class MeasureState(
 ) {
     fun last(configuration: Configuration): MeasureSession? = sessions.lastOrNull { it.start.configuration == configuration }
 
+    fun canResume(session: MeasureSession, userId: String?): Boolean = session.closed == null && isSame(session, userId)
+
+    fun canRedo(session: MeasureSession, userId: String?): Boolean =
+        session.closed != null && !session.catalogChanged && session.failed.isNotEmpty() && isSame(session, userId)
+
     /** Other photos or another user would mix different things. */
-    fun canResume(session: MeasureSession, userId: String?): Boolean =
-        session.closed == null && session.start.datasetId == dataset?.id && session.start.userId == userId
+    private fun isSame(session: MeasureSession, userId: String?) = session.start.datasetId == dataset?.id && session.start.userId == userId
 }
 
 /**
@@ -143,7 +148,11 @@ class Measures(
         }
     }
 
-    /** Asks the edge which one it is and its catalogue, then leaves a [MeasurePlan] to be confirmed. @param resumed null for a new session. */
+    /**
+     * Asks the edge which one it is and its catalogue, then leaves a [MeasurePlan] to be confirmed.
+     *
+     * @param resumed null for a new session, a finished one to redo the photos with an error.
+     */
     fun prepare(configuration: Configuration, resumed: MeasureSession?) = whenFree {
         val dataset = _state.value.dataset ?: return@whenFree
         val user = userId() ?: return@whenFree
@@ -154,7 +163,8 @@ class Measures(
                     _state.update { it.copy(problem = MeasureProblem.CatalogChanged(resumed.start.catalogVersion, version)) }
                     return@whenFree
                 }
-                MeasurePlan(resumed.start, resumed, dataset.samples.count { !resumed.isDone(it.id) })
+                val redo = resumed.closed != null
+                MeasurePlan(resumed.start, resumed, if (redo) resumed.failed.size else dataset.samples.count { !resumed.isDone(it.id) }, redo)
             } else {
                 val node = if (configuration.needsNode) nodesFor(CHECK_AREA).firstOrNull() ?: throw ApiException.NoNode() else null
                 MeasurePlan(newSession(configuration, dataset, user, node?.url, node?.let { check(it.url) }), null, dataset.samples.size)
@@ -197,10 +207,15 @@ class Measures(
         _state.update { it.copy(plan = null, problem = null, pausing = false, running = plan.start.id) }
         job = scope.launch {
             try {
-                val session = plan.resumed ?: withContext(Dispatchers.IO) { store.create(plan.start) }.also(::show)
+                val old = plan.resumed
+                val session = when {
+                    old == null -> withContext(Dispatchers.IO) { store.create(plan.start) }.also(::show)
+                    plan.redo -> save(old, MeasureEvent.Reopened(Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()))
+                    else -> old
+                }
                 val path = Path(dataset, recognizer, plan.start.nodeUrl?.toHttpUrl())
                 val runner = MeasureRunner(path, traffic, application::networkKind, { SystemClock.elapsedRealtimeNanos().nanoseconds }, ::save)
-                Log.i(TAG, "measure session=${plan.start.id} node=${plan.start.nodeId} catalog=${plan.start.catalogVersion} photos=${plan.photos} mock=${plan.start.mock}")
+                Log.i(TAG, "measure session=${plan.start.id} node=${plan.start.nodeId} catalog=${plan.start.catalogVersion} photos=${plan.photos} redo=${plan.redo} mock=${plan.start.mock}")
                 runner.run(session, dataset.samples, pause = { _state.value.pausing })
             } catch (e: MeasureStopped) {
                 Log.w(TAG, "measure session=${plan.start.id} stopped: ${e.message}")

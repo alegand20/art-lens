@@ -125,6 +125,7 @@ private fun ConfigurationPanel(
 ) {
     val last = state.last(configuration)
     val resumable = last?.takeIf { state.canResume(it, userId) }
+    val redoable = last?.takeIf { state.canRedo(it, userId) }
     HorizontalDivider()
     Text(configuration.label, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(configuration.explanation()), style = MaterialTheme.typography.bodyMedium)
@@ -132,6 +133,9 @@ private fun ConfigurationPanel(
         // The dataset may have changed in the meantime: then the total is not known any more.
         val total = if (last.start.datasetId == state.dataset?.id) state.dataset.samples.size else last.rows.size
         Text(stringResource(R.string.measure_progress, last.rows.size, total))
+        if (last.failed.isNotEmpty()) {
+            Text(stringResource(R.string.measure_failed, last.failed.joinToString { it.sampleId }), color = MaterialTheme.colorScheme.error)
+        }
         if (last.start.mock) Text(stringResource(R.string.measure_mock), color = MaterialTheme.colorScheme.error)
         if (last.catalogChanged) Text(catalogChanged(last.start.catalogVersion, last.closed?.catalogVersion), color = MaterialTheme.colorScheme.error)
     }
@@ -139,6 +143,7 @@ private fun ConfigurationPanel(
         ActionButton(stringResource(R.string.measure_resume), { onPrepare(resumable) }, main = true, enabled = enabled)
         resumable.pending?.let { ActionButton(stringResource(R.string.measure_skip, it.sampleId), { onSkip(resumable) }, enabled = enabled) }
     }
+    if (redoable != null) ActionButton(stringResource(R.string.measure_redo), { onPrepare(redoable) }, main = true, enabled = enabled)
     ActionButton(stringResource(if (last == null) R.string.measure_start else R.string.measure_again), { onPrepare(null) }, enabled = enabled)
 }
 
@@ -166,12 +171,13 @@ private fun ConfirmDialog(plan: MeasurePlan, again: Boolean, onStart: () -> Unit
             add(stringResource(R.string.measure_confirm_gemini, plan.photos))
         }
         if (again) add(stringResource(R.string.measure_confirm_again))
+        if (plan.redo) add(stringResource(R.string.measure_confirm_redo))
     }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.measure_confirm_title, start.configuration.label)) },
         text = { Text(lines.joinToString("\n\n"), Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = { TextButton(onStart) { Text(stringResource(if (plan.resumed == null) R.string.measure_start else R.string.measure_resume)) } },
+        confirmButton = { TextButton(onStart) { Text(stringResource(if (plan.resumed == null || plan.redo) R.string.measure_start else R.string.measure_resume)) } },
         dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
     )
 }
